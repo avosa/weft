@@ -33,6 +33,7 @@ run() {
     "$@"
 }
 
+run "unsafe" sh tools/unsafe-check.sh
 run "formatting" cargo fmt --all -- --check
 run "lints" cargo clippy --all-targets --all-features -- -D warnings
 run "tests" cargo test --all-features
@@ -48,5 +49,6 @@ run "generated iOS compiles" sh tools/verify-ios.sh
 run "generated Android compiles" sh tools/verify-android.sh
 run "generated web compiles" sh tools/verify-web.sh
 run "build plugins run" sh tools/verify-plugins.sh
+run "the playground module answers" sh tools/verify-wasm.sh
 
 printf '\033[1;32m==>\033[0m gate passed\n'

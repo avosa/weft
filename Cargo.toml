@@ -37,7 +37,9 @@ oxc_span = "0.164"
 
 [workspace.lints.rust]
 missing_docs = "warn"
-unsafe_code = "forbid"
+# Denied rather than forbidden so the one crate that crosses a C ABI can allow it with a reason.
+# tools/unsafe-check.sh keeps that exception to exactly one crate.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weft playground</title>
+    <link rel="stylesheet" href="playground.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Weft</h1>
+      <p>
+        One component, three native apps. Edit the source and watch all three outputs change.
+        This page runs the same compiler the command line does, as WebAssembly.
+      </p>
+      <p class="version">weft <span id="version">loading</span></p>
+    </header>
+
+    <main>
+      <section class="pane source">
+        <div class="pane-head">
+          <h2><label for="source">Component</label></h2>
+          <select id="example" aria-label="Load an example"></select>
+        </div>
+        <textarea id="source" spellcheck="false" aria-describedby="problems"></textarea>
+      </section>
+
+      <section class="pane outputs">
+        <div class="pane-head">
+          <h2>Outputs</h2>
+          <div class="tabs" id="tabs" role="tablist"></div>
+        </div>
+        <pre id="output" tabindex="0" role="tabpanel"><code></code></pre>
+      </section>
+    </main>
+
+    <section id="problems" class="problems" aria-live="polite"></section>
+
+    <footer>
+      <details>
+        <summary>Design tokens</summary>
+        <div class="tokens">
+          <label for="tokens">Light</label>
+          <textarea id="tokens" spellcheck="false"></textarea>
+          <label for="tokens-dark">Dark</label>
+          <textarea id="tokens-dark" spellcheck="false"></textarea>
+          <label for="adapters">Adapters</label>
+          <textarea id="adapters" spellcheck="false"></textarea>
+        </div>
+      </details>
+    </footer>
+
+    <script type="module" src="playground.js"></script>
+  </body>
+</html>

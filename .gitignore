@@ -32,10 +32,15 @@
 !/examples/**
 !/plugins/
 !/plugins/**
+!/playground/
+!/playground/**
 !/tools/
 !/tools/**
 !/tests/
 !/tests/**
+
+# The module tools/build-playground.sh writes; it is built, not committed.
+/playground/weft.wasm
 
 # The project-local toolchain tools/toolchain-sync installs, and build output anywhere.
 /.local/
