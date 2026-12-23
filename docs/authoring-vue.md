@@ -87,8 +87,36 @@ A different structure per class:
 </Adaptive>
 ```
 
+A class with no arm of its own draws the next smaller one, so the example above shows the stacked
+arm on a phone and at `medium`, and the side-by-side arm from `expanded` up. Every class is
+covered, on every platform: an unwritten class in the middle never draws nothing.
+
 By default a component adapts to the space its parent gives it, not to the screen. `by-window` on
-an `<Adaptive>` reads the whole window instead, which a very few components genuinely need.
+an `<Adaptive>` reads the whole window instead, which a very few components genuinely need. Each
+platform is handed it by a second reader: the window scene on iOS, the configuration on Android,
+and the window's own resize on the web.
+
+The same two things written in the other two languages:
+
+```swift
+VStack(spacing: weftWidth.pick(compact: WeftSpace.sm, expanded: WeftSpace.lg)) {
+  switch weftWidth {
+  case .compact: Text("stacked")
+  case .expanded: Text("side by side")
+  }
+}
+```
+
+```kotlin
+Column(verticalArrangement = Arrangement.spacedBy(weftWidth.pick(compact = WeftSpace.sm, expanded = WeftSpace.lg))) {
+    when (weftWidth) {
+        WeftWidthClass.Compact -> { Text("stacked") }
+        WeftWidthClass.Expanded -> { Text("side by side") }
+    }
+}
+```
+
+`weftWindowWidth` in place of `weftWidth` is what `by-window` is in Vue.
 
 ## Handlers
 

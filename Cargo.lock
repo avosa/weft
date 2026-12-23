@@ -840,6 +840,7 @@ dependencies = [
  "diag",
  "ir",
  "read-tree",
+ "serde_json",
  "tree-sitter",
  "tree-sitter-kotlin-ng",
 ]

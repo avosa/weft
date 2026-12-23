@@ -141,6 +141,23 @@ cut, which happens when the first application adopts Weft.
   and compared before anything reaches the disk, so an import that would lose something fails
   instead of quietly dropping it.
 
+- The `SwiftUI` and Compose readers read a value per width class, written
+  `weftWidth.pick(compact: …, expanded: …)`, and a structure per width class, written as a `switch`
+  or a `when` over the width. All three languages now express everything the IR holds, which is
+  what "three equal authoring languages" has to mean. The conformance suite covers it.
+- `by-window` is honoured on every platform. The window's width is a different measurement from
+  the parent's, so each platform gets a second reader for it: the window scene on iOS, the
+  configuration on Android, and the window's resize on the web. Until now the flag was read from
+  the source and then ignored.
+
+### Fixed
+
+- A width class with no arm of its own drew nothing. All three emitters wrote one case per written
+  arm, so a component with a `compact` and an `expanded` arm went blank at `medium`, and `SwiftUI`
+  and Compose drew the larger arm there rather than the smaller one. Every class now belongs to
+  the arm it inherits, in one grouped case, and `Responsive::groups` is where that rule lives.
+- A width class inside a generated `v-if` was escaped as `&quot;`.
+
 ### Changed
 
 - Crates are named for what they do, with no prefix: `diag`, `config`, `ir`, `tokens`,

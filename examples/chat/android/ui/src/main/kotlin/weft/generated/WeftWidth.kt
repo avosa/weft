@@ -6,7 +6,9 @@ package weft.generated
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * How much width a view has been given. One set of five classes on every platform, in
@@ -55,4 +57,14 @@ fun WeftWidthReader(content: @Composable (WeftWidthClass) -> Unit) {
     BoxWithConstraints {
         content(WeftWidthClass.of(maxWidth))
     }
+}
+
+/**
+ * Hands the class of the window's width to the content. A component asks for this instead of
+ * the parent's width when it adapts to the device rather than to the space it was given.
+ */
+@Composable
+fun WeftWindowWidthReader(content: @Composable (WeftWidthClass) -> Unit) {
+    val configuration = LocalConfiguration.current
+    content(WeftWidthClass.of(configuration.screenWidthDp.dp))
 }

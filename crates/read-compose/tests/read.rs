@@ -34,8 +34,14 @@ fun Roster(
 
 /// Read a component, failing with whatever the reader reported.
 fn read(source: &str) -> ir::Component {
+    read_named("Roster", source)
+}
+
+/// Read a component whose function is called `name`, which its file has to match.
+fn read_named(name: &str, source: &str) -> ir::Component {
     let mut report = diag::Report::new();
-    let component = read_compose::read(Path::new("Roster.ui.kt"), source, &mut report);
+    let path = std::path::PathBuf::from(format!("{name}.ui.kt"));
+    let component = read_compose::read(&path, source, &mut report);
     assert!(
         !report.has_errors(),
         "{}",
@@ -106,4 +112,73 @@ fn a_conditional_keeps_its_fallback() {
     };
     assert_eq!(branches.len(), 1);
     assert!(fallback.is_some(), "the else arm is the list");
+}
+
+const PANEL: &str = "
+@Composable
+fun Panel(title: String) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(
+            weftWidth.pick(compact = WeftSpace.sm, expanded = WeftSpace.lg)
+        ),
+    ) {
+        when (weftWindowWidth) {
+            WeftWidthClass.Compact, WeftWidthClass.Medium -> {
+                Text(title)
+            }
+            WeftWidthClass.Expanded, WeftWidthClass.Large, WeftWidthClass.Xlarge -> {
+                Text(title, style = WeftType.headline)
+            }
+        }
+    }
+}
+";
+
+#[test]
+fn a_value_per_width_class_reads_as_one_attribute() {
+    let component = read_named("Panel", PANEL);
+    let Node::Element { element } = &component.body else {
+        panic!("a stack")
+    };
+    let spacing = element.attribute("spacing").expect("the spacing");
+    assert!(!spacing.is_uniform(), "{spacing:?}");
+    assert_eq!(
+        spacing.at(ir::WidthClass::Expanded).and_then(Value::token),
+        Some(&ir::TokenRef::new(ir::TokenKind::Dimension, "lg"))
+    );
+    // A class between two written ones inherits the smaller.
+    assert_eq!(
+        spacing.at(ir::WidthClass::Medium).and_then(Value::token),
+        Some(&ir::TokenRef::new(ir::TokenKind::Dimension, "sm"))
+    );
+}
+
+#[test]
+fn a_grouped_branch_belongs_to_the_class_it_begins_at() {
+    let component = read_named("Panel", PANEL);
+    let Node::Element { element } = &component.body else {
+        panic!("a stack")
+    };
+    let Some(Node::Adaptive {
+        arms, by_window, ..
+    }) = element.children.first()
+    else {
+        panic!("an adaptive node, not {:?}", element.children.first())
+    };
+    assert!(by_window, "`weftWindowWidth` is the window, not the parent");
+    let written: Vec<ir::WidthClass> = arms.classes().collect();
+    assert_eq!(
+        written,
+        vec![ir::WidthClass::Compact, ir::WidthClass::Expanded]
+    );
+}
+
+#[test]
+fn a_when_on_something_else_says_what_a_when_is_for() {
+    let mut report = diag::Report::new();
+    let source = PANEL.replace("weftWindowWidth", "someOtherThing");
+    let component = read_compose::read(Path::new("Panel.ui.kt"), &source, &mut report);
+    assert!(component.is_none());
+    let rendered = report.render(diag::Color::Never, false);
+    assert!(rendered.contains("weftWidth"), "{rendered}");
 }

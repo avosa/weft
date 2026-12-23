@@ -33,8 +33,14 @@ struct Roster: WeftComponent {
 
 /// Read a component, failing with whatever the reader reported.
 fn read(source: &str) -> ir::Component {
+    read_named("Roster", source)
+}
+
+/// Read a component whose struct is called `name`, which its file has to match.
+fn read_named(name: &str, source: &str) -> ir::Component {
     let mut report = diag::Report::new();
-    let component = read_swift::read(Path::new("Roster.ui.swift"), source, &mut report);
+    let path = std::path::PathBuf::from(format!("{name}.ui.swift"));
+    let component = read_swift::read(&path, source, &mut report);
     assert!(
         !report.has_errors(),
         "{}",
@@ -101,4 +107,76 @@ fn a_conditional_keeps_its_fallback() {
     };
     assert_eq!(branches.len(), 1);
     assert!(fallback.is_some(), "the else arm is the list");
+}
+
+const PANEL: &str = "
+struct Panel: WeftComponent {
+  let title: String
+
+  var body: some View {
+    VStack(spacing: weftWidth.pick(compact: WeftSpace.sm, expanded: WeftSpace.lg)) {
+      switch weftWindowWidth {
+      case .compact, .medium:
+        Text(title)
+      case .expanded, .large, .xlarge:
+        Text(title)
+          .weftType(WeftType.headline)
+      }
+    }
+  }
+}
+";
+
+#[test]
+fn a_value_per_width_class_reads_as_one_attribute() {
+    let component = read_named("Panel", PANEL);
+    let Node::Element { element } = &component.body else {
+        panic!("a stack")
+    };
+    let spacing = element.attribute("spacing").expect("the spacing");
+    assert!(!spacing.is_uniform(), "{spacing:?}");
+    assert_eq!(
+        spacing.at(ir::WidthClass::Compact).and_then(Value::token),
+        Some(&ir::TokenRef::new(ir::TokenKind::Dimension, "sm"))
+    );
+    assert_eq!(
+        spacing.at(ir::WidthClass::Expanded).and_then(Value::token),
+        Some(&ir::TokenRef::new(ir::TokenKind::Dimension, "lg"))
+    );
+    // A class between two written ones inherits the smaller.
+    assert_eq!(
+        spacing.at(ir::WidthClass::Medium).and_then(Value::token),
+        Some(&ir::TokenRef::new(ir::TokenKind::Dimension, "sm"))
+    );
+}
+
+#[test]
+fn a_grouped_case_belongs_to_the_class_it_begins_at() {
+    let component = read_named("Panel", PANEL);
+    let Node::Element { element } = &component.body else {
+        panic!("a stack")
+    };
+    let Some(Node::Adaptive {
+        arms, by_window, ..
+    }) = element.children.first()
+    else {
+        panic!("an adaptive node, not {:?}", element.children.first())
+    };
+    assert!(by_window, "`weftWindowWidth` is the window, not the parent");
+    // The classes a case covers beyond its first are the ones that inherit it.
+    let written: Vec<ir::WidthClass> = arms.classes().collect();
+    assert_eq!(
+        written,
+        vec![ir::WidthClass::Compact, ir::WidthClass::Expanded]
+    );
+}
+
+#[test]
+fn a_switch_on_something_else_says_what_a_switch_is_for() {
+    let mut report = diag::Report::new();
+    let source = PANEL.replace("weftWindowWidth", "someOtherThing");
+    let component = read_swift::read(Path::new("Panel.ui.swift"), &source, &mut report);
+    assert!(component.is_none());
+    let rendered = report.render(diag::Color::Never, false);
+    assert!(rendered.contains("weftWidth"), "{rendered}");
 }

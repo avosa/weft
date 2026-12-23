@@ -258,7 +258,9 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     for import in [
         "androidx.compose.foundation.layout.BoxWithConstraints",
         "androidx.compose.runtime.Composable",
+        "androidx.compose.ui.platform.LocalConfiguration",
         "androidx.compose.ui.unit.Dp",
+        "androidx.compose.ui.unit.dp",
     ] {
         w.line(format!("import {import}"));
     }
@@ -266,6 +268,8 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     width_class(&mut w);
     w.blank();
     width_reader(&mut w);
+    w.blank();
+    window_width_reader(&mut w);
     w.finish()
 }
 
@@ -378,6 +382,30 @@ fn width_reader(w: &mut Writer) {
             w.block("BoxWithConstraints {", "}", |w| {
                 w.line("content(WeftWidthClass.of(maxWidth))");
             });
+        },
+    );
+}
+
+/// The reader for the window's width, which a component asks for by name.
+///
+/// The configuration carries the window in density-independent units and recomposes when it
+/// changes, so a rotation or a resized window moves the class on its own.
+fn window_width_reader(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "Hands the class of the window's width to the content. A component asks for this instead \
+         of the parent's width when it adapts to the device rather than to the space it was \
+         given.",
+    );
+    w.line("@Composable");
+    w.block(
+        "fun WeftWindowWidthReader(content: @Composable (WeftWidthClass) -> Unit) {",
+        "}",
+        |w| {
+            w.line("val configuration = LocalConfiguration.current");
+            w.line("content(WeftWidthClass.of(configuration.screenWidthDp.dp))");
         },
     );
 }

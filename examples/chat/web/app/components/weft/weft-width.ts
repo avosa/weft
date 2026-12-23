@@ -68,3 +68,20 @@ export function useWeftWidth(): Ref<WeftWidthClass> {
 
   return current
 }
+
+/** Reads the width of the window, for a component that adapts to the device rather than to the space its parent gives it. */
+export function useWeftWindowWidth(): Ref<WeftWidthClass> {
+  const current = ref<WeftWidthClass>('compact')
+  const read = () => { current.value = weftClassOf(window.innerWidth) }
+
+  onMounted(() => {
+    read()
+    window.addEventListener('resize', read, { passive: true })
+  })
+
+  onUnmounted(() => {
+    window.removeEventListener('resize', read)
+  })
+
+  return current
+}

@@ -7,7 +7,7 @@
 use emit::{Writer, quoted};
 use ir::{
     Accessibility, Action, Attribute, Element, Expr, Node, Primitive, Target, TextPart, Value,
-    Width, WidthClass,
+    Width,
 };
 use pass::Adapters;
 
@@ -91,16 +91,26 @@ impl Template<'_> {
                 ];
                 self.branch(w, body, &attributes);
             }
-            Node::Adaptive { arms, .. } => {
+            Node::Adaptive {
+                arms, by_window, ..
+            } => {
                 // One element per class, each shown only at the widths it covers, so the switch
                 // is declarative and needs no script.
-                for class in WidthClass::ALL {
-                    if !arms.classes().any(|written| written == class) {
-                        continue;
-                    }
-                    let Some(body) = arms.at(class) else { continue };
-                    let attribute =
-                        Written::plain("v-if", format!("weftWidth === {}", quoted(class.as_str())));
+                let read = if *by_window {
+                    "weftWindowWidth"
+                } else {
+                    "weftWidth"
+                };
+                // One element per written arm, shown at every class that inherits it, so a class
+                // between two arms draws the smaller one rather than nothing.
+                for (classes, body) in arms.groups() {
+                    let test: Vec<String> = classes
+                        .iter()
+                        // The attribute is written in double quotes, so a class inside it is in
+                        // single ones; double quotes there come out as an escape.
+                        .map(|class| format!("{read} === {}", expr::single_quoted(class.as_str())))
+                        .collect();
+                    let attribute = Written::plain("v-if", test.join(" || "));
                     self.branch(w, body, &[attribute]);
                 }
             }

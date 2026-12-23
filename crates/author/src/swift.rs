@@ -1,7 +1,7 @@
 //! Writing a component as the `SwiftUI` a person edits.
 
 use emit::Writer;
-use ir::{Action, Component, Element, ElementKind, Node, TextPart, Type, Value, Width};
+use ir::{Action, Component, Element, ElementKind, Node, Responsive, TextPart, Type, Value, Width};
 
 use crate::expr::{Dialect, quoted, write as expression};
 
@@ -100,12 +100,28 @@ fn node(out: &mut Writer, node: &Node) {
                 |out| self::node(out, body),
             );
         }
-        // A width switch is the one thing SwiftUI reads from the environment, so it is a group
-        // with the compact arm in it; the reader puts no arms in the IR from Swift.
-        Node::Adaptive { arms, .. } => {
-            if let Some(arm) = arms.base() {
-                self::node(out, arm);
-            }
+        Node::Adaptive {
+            arms, by_window, ..
+        } => {
+            let subject = if *by_window {
+                "weftWindowWidth"
+            } else {
+                "weftWidth"
+            };
+            out.block(format!("switch {subject} {{"), "}", |out| {
+                for (class, arm) in arms.entries() {
+                    out.line(format!("case .{}:", class.as_str()));
+                    out.indented(|out| self::node(out, arm));
+                }
+                // The classes inherit upward, so anything above the largest written arm draws it.
+                let largest = arms.classes().last().and_then(|class| arms.at(class));
+                if arms.classes().count() < ir::WidthClass::ALL.len()
+                    && let Some(largest) = largest
+                {
+                    out.line("default:");
+                    out.indented(|out| self::node(out, largest));
+                }
+            });
         }
     }
 }
@@ -125,10 +141,8 @@ fn view(out: &mut Writer, element: &Element) {
         arguments.push(text(parts));
     }
     for attribute in &element.attributes {
-        if let Some(label) = argument_label(&attribute.name)
-            && let Some(value) = attribute.value.base()
-        {
-            arguments.push(format!("{label}: {}", value_text(value)));
+        if let Some(label) = argument_label(&attribute.name) {
+            arguments.push(format!("{label}: {}", written(&attribute.value)));
         }
     }
     if let Some(handler) = element.handlers.first() {
@@ -208,14 +222,14 @@ fn modifiers(element: &Element) -> Vec<String> {
         if argument_label(&attribute.name).is_some() || attribute.name == "slot" {
             continue;
         }
-        let Some(value) = attribute.value.base() else {
-            continue;
-        };
-        if let Value::Width { width } = value {
+        if let Some(Value::Width { width }) = attribute.value.base() {
             out.push(frame(width));
             continue;
         }
-        let written = value_text(value);
+        if attribute.value.is_empty() {
+            continue;
+        }
+        let written = self::written(&attribute.value);
         out.push(match attribute.name.as_str() {
             "padding" => format!(".padding({written})"),
             "background" => format!(".background({written})"),
@@ -250,6 +264,18 @@ fn frame(width: &Width) -> String {
         Width::Max { limit } => format!(".frame(maxWidth: {})", emit::number(*limit)),
         Width::Fixed { value } => format!(".frame(width: {})", emit::number(*value)),
     }
+}
+
+/// An attribute's value, as one expression even when it differs by width class.
+fn written(value: &Responsive<Value>) -> String {
+    if value.is_uniform() {
+        return value.base().map_or_else(|| "nil".to_owned(), value_text);
+    }
+    let arms: Vec<String> = value
+        .entries()
+        .map(|(class, value)| format!("{}: {}", class.as_str(), value_text(value)))
+        .collect();
+    format!("weftWidth.pick({})", arms.join(", "))
 }
 
 /// A value as the Swift expression that reads back as it.

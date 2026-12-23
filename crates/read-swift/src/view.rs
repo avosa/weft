@@ -5,8 +5,8 @@
 
 use diag::{Code, Diagnostic};
 use ir::{
-    Action, Attribute, Branch, Element, ElementKind, Expr, Node as IrNode, Primitive, TextPart,
-    Value, Width,
+    Action, Attribute, Branch, Element, ElementKind, Expr, Node as IrNode, Primitive, Responsive,
+    TextPart, Value, Width, WidthClass,
 };
 use read_tree::{Node, Scope};
 
@@ -39,6 +39,11 @@ impl View<'_> {
                 "for_statement" => {
                     Self::flush(&mut pending, &mut nodes);
                     nodes.push(self.each(statement)?);
+                    continue;
+                }
+                "switch_statement" => {
+                    Self::flush(&mut pending, &mut nodes);
+                    nodes.push(self.adaptive(statement)?);
                     continue;
                 }
                 _ => {}
@@ -171,6 +176,65 @@ impl View<'_> {
         })
     }
 
+    /// `switch weftWidth { case .compact: … }`, which draws a different tree at each width.
+    ///
+    /// The arms inherit upward, so the `default:` an emitter writes holds the largest arm again
+    /// and says nothing new. Reading it back would double that arm, so it is read only when it is
+    /// the whole switch.
+    fn adaptive(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        let subject = node
+            .children()
+            .into_iter()
+            .find(|child| matches!(child.kind(), "simple_identifier" | "navigation_expression"))
+            .map(|child| child.text().trim().to_owned())
+            .unwrap_or_default();
+        let by_window = match subject.as_str() {
+            "weftWidth" => false,
+            "weftWindowWidth" => true,
+            other => {
+                return Err(Diagnostic::error(Code::UnsupportedStatement)
+                    .message(format!("`switch {other}` is not something Weft reads"))
+                    .at(self.path, node.span(), "here")
+                    .help(
+                        "a switch in a Weft component is over `weftWidth`, or `weftWindowWidth` \
+                         to read the window rather than the space the parent gives",
+                    ));
+            }
+        };
+
+        let mut arms: Responsive<IrNode> = Responsive::default();
+        let mut fallback: Option<IrNode> = None;
+        for entry in node.children_of("switch_entry") {
+            let Some(body) = entry.child_of("statements") else {
+                continue;
+            };
+            let Some(pattern) = entry.child_of("switch_pattern") else {
+                fallback = Some(self.statements(body)?);
+                continue;
+            };
+            let written = pattern.text().trim().trim_start_matches('.').to_owned();
+            let class = written.parse::<WidthClass>().map_err(|error| {
+                Diagnostic::error(Code::UnknownWidthClass)
+                    .message(error.to_string())
+                    .at(self.path, pattern.span(), "here")
+                    .help("the classes are compact, medium, expanded, large and xlarge")
+            })?;
+            arms.insert(class, self.statements(body)?);
+        }
+
+        if arms.is_empty() {
+            let Some(fallback) = fallback else {
+                return Err(self.needs(node, "something to draw at some width"));
+            };
+            arms.insert(WidthClass::Compact, fallback);
+        }
+        Ok(IrNode::Adaptive {
+            arms,
+            by_window,
+            span: node.span(),
+        })
+    }
+
     /// Every statement in a block, as one node.
     fn statements(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
         let mut nodes = Vec::new();
@@ -184,6 +248,11 @@ impl View<'_> {
                 "for_statement" => {
                     Self::flush(&mut pending, &mut nodes);
                     nodes.push(self.each(statement)?);
+                    continue;
+                }
+                "switch_statement" => {
+                    Self::flush(&mut pending, &mut nodes);
+                    nodes.push(self.adaptive(statement)?);
                     continue;
                 }
                 _ => {}
@@ -307,11 +376,11 @@ impl View<'_> {
                     Some(other) => other,
                     None => unreachable!("the label was matched above"),
                 };
-                element.attributes.push(Attribute::uniform(
-                    attribute,
-                    self.value(value)?,
-                    node.span(),
-                ));
+                element.attributes.push(Attribute {
+                    name: attribute.to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
             // An unlabelled first argument to `Text` is its content.
             None if name == "Text" => {
@@ -321,16 +390,18 @@ impl View<'_> {
                 });
             }
             None => {
-                element.attributes.push(Attribute::uniform(
-                    "value",
-                    self.value(value)?,
-                    node.span(),
-                ));
+                element.attributes.push(Attribute {
+                    name: "value".to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
             Some(other) => {
-                element
-                    .attributes
-                    .push(Attribute::uniform(other, self.value(value)?, node.span()));
+                element.attributes.push(Attribute {
+                    name: other.to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
         }
         Ok(())
@@ -339,7 +410,14 @@ impl View<'_> {
     /// One modifier, as whatever it sets on the element.
     fn apply(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
         let first = modifier.arguments.first().copied();
-        let value = |view: &Self| -> Result<Value, Diagnostic> {
+        let value = |view: &Self| -> Result<Responsive<Value>, Diagnostic> {
+            first
+                .ok_or_else(|| view.needs(modifier.node, "a value"))
+                .and_then(|node| view.responsive(node))
+        };
+        // What a screen reader is told is one value: a label that changed with the width would be
+        // a different label, not a different layout.
+        let single = |view: &Self| -> Result<Value, Diagnostic> {
             first
                 .ok_or_else(|| view.needs(modifier.node, "a value"))
                 .and_then(|node| view.value(node))
@@ -347,40 +425,46 @@ impl View<'_> {
 
         match modifier.name {
             "padding" => {
-                element
-                    .attributes
-                    .push(Attribute::uniform("padding", value(self)?, modifier.span));
+                element.attributes.push(Attribute {
+                    name: "padding".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
             }
             "background" => {
-                element.attributes.push(Attribute::uniform(
-                    "background",
-                    value(self)?,
-                    modifier.span,
-                ));
+                element.attributes.push(Attribute {
+                    name: "background".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
             }
             "foregroundStyle" | "foregroundColor" => {
-                element.attributes.push(Attribute::uniform(
-                    "foreground",
-                    value(self)?,
-                    modifier.span,
-                ));
+                element.attributes.push(Attribute {
+                    name: "foreground".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
             }
             "weftType" | "font" => {
-                element
-                    .attributes
-                    .push(Attribute::uniform("type", value(self)?, modifier.span));
+                element.attributes.push(Attribute {
+                    name: "type".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
             }
             "lineLimit" => {
-                element.attributes.push(Attribute::uniform(
-                    "line-limit",
-                    value(self)?,
-                    modifier.span,
-                ));
+                element.attributes.push(Attribute {
+                    name: "line-limit".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
             }
             "opacity" => {
-                element
-                    .attributes
-                    .push(Attribute::uniform("opacity", value(self)?, modifier.span));
+                element.attributes.push(Attribute {
+                    name: "opacity".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
             }
             "clipShape" => {
                 // `.clipShape(.rect(cornerRadius: x))` is how Weft writes a radius.
@@ -389,19 +473,19 @@ impl View<'_> {
                     .iter()
                     .find_map(|node| node.find("value_argument"))
                 {
-                    element.attributes.push(Attribute::uniform(
-                        "radius",
-                        self.value(radius)?,
-                        modifier.span,
-                    ));
+                    element.attributes.push(Attribute {
+                        name: "radius".to_owned(),
+                        value: self.responsive(radius)?,
+                        span: modifier.span,
+                    });
                 }
             }
             "frame" => Self::frame(element, modifier),
             "accessibilityLabel" => {
-                element.a11y.label = Some(value(self)?);
+                element.a11y.label = Some(single(self)?);
             }
             "accessibilityHint" => {
-                element.a11y.hint = Some(value(self)?);
+                element.a11y.hint = Some(single(self)?);
             }
             "accessibilityHidden" => element.a11y.hidden = true,
             "accessibilityElement" => element.a11y.merge_children = true,
@@ -517,6 +601,45 @@ impl View<'_> {
     }
 
     /// One value, read as a token where it is one.
+    /// One attribute's value, which may be a different value at each width class.
+    ///
+    /// `weftWidth.pick(compact: a, expanded: b)` is the spelling every emitter writes and every
+    /// reader reads, so a responsive value survives a round trip through any of the three.
+    fn responsive(&self, node: Node<'_>) -> Result<Responsive<Value>, Diagnostic> {
+        let inner = Self::unlabelled(node).unwrap_or(node);
+        let Some(arguments) = pick_arguments(inner) else {
+            return Ok(Responsive::uniform(self.value(node)?));
+        };
+        let mut out: Responsive<Value> = Responsive::default();
+        for argument in arguments {
+            let label = argument
+                .child_of("value_argument_label")
+                .map(|label| label.text().trim().to_owned())
+                .ok_or_else(|| self.needs(argument, "a width class, such as `compact:`"))?;
+            let class = label.parse::<WidthClass>().map_err(|error| {
+                Diagnostic::error(Code::UnknownWidthClass)
+                    .message(error.to_string())
+                    .at(self.path, argument.span(), "here")
+                    .help("the classes are compact, medium, expanded, large and xlarge")
+            })?;
+            out.insert(class, self.value(argument)?);
+        }
+        if out.is_empty() {
+            return Ok(Responsive::uniform(self.value(node)?));
+        }
+        Ok(out)
+    }
+
+    /// The value inside a labelled argument, where the node is one.
+    fn unlabelled(node: Node<'_>) -> Option<Node<'_>> {
+        if node.kind() != "value_argument" {
+            return None;
+        }
+        node.children()
+            .into_iter()
+            .find(|child| child.kind() != "value_argument_label")
+    }
+
     fn value(&self, node: Node<'_>) -> Result<Value, Diagnostic> {
         let inner = if node.kind() == "value_argument" {
             node.children()
@@ -553,6 +676,27 @@ struct Modifier<'a> {
     arguments: Vec<Node<'a>>,
     node: Node<'a>,
     span: diag::Span,
+}
+
+/// The arguments of a `weftWidth.pick(…)` call, when the node is one.
+fn pick_arguments(node: Node<'_>) -> Option<Vec<Node<'_>>> {
+    if node.kind() != "call_expression" {
+        return None;
+    }
+    let target = node.children().into_iter().next()?;
+    if target.kind() != "navigation_expression" {
+        return None;
+    }
+    let written = target.text().trim();
+    if written != "weftWidth.pick" && written != "weftWindowWidth.pick" {
+        return None;
+    }
+    let arguments = node
+        .child_of("call_suffix")
+        .and_then(|suffix| suffix.child_of("value_arguments"))
+        .map(|values| values.children_of("value_argument"))
+        .unwrap_or_default();
+    Some(arguments)
 }
 
 /// Peel a modifier chain apart, innermost first.

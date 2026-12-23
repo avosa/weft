@@ -6,8 +6,8 @@
 
 use diag::{Code, Diagnostic};
 use ir::{
-    Action, Attribute, Branch, Element, ElementKind, Expr, Node as IrNode, Primitive, TextPart,
-    Value, Width,
+    Action, Attribute, Branch, Element, ElementKind, Expr, Node as IrNode, Primitive, Responsive,
+    TextPart, Value, Width, WidthClass,
 };
 use read_tree::{Node, Scope};
 
@@ -34,6 +34,11 @@ impl View<'_> {
                 "property_declaration" | "lambda_parameters" | "comment" | "{" | "}" => continue,
                 "if_expression" => {
                     self.conditional(statement, &mut pending, &mut nodes)?;
+                    continue;
+                }
+                "when_expression" => {
+                    Self::flush(&mut pending, &mut nodes);
+                    nodes.push(self.adaptive(statement)?);
                     continue;
                 }
                 _ => {}
@@ -272,11 +277,11 @@ impl View<'_> {
             }
             Some("verticalArrangement" | "horizontalArrangement") => {
                 if let Some(spacing) = value.find("value_argument") {
-                    element.attributes.push(Attribute::uniform(
-                        "spacing",
-                        self.value(spacing)?,
-                        node.span(),
-                    ));
+                    element.attributes.push(Attribute {
+                        name: "spacing".to_owned(),
+                        value: self.responsive(spacing)?,
+                        span: node.span(),
+                    });
                 }
             }
             Some("horizontalAlignment" | "verticalAlignment" | "contentAlignment") => {
@@ -290,25 +295,25 @@ impl View<'_> {
                 ));
             }
             Some("style") => {
-                element.attributes.push(Attribute::uniform(
-                    "type",
-                    self.value(value)?,
-                    node.span(),
-                ));
+                element.attributes.push(Attribute {
+                    name: "type".to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
             Some("color") => {
-                element.attributes.push(Attribute::uniform(
-                    "foreground",
-                    self.value(value)?,
-                    node.span(),
-                ));
+                element.attributes.push(Attribute {
+                    name: "foreground".to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
             Some("maxLines") => {
-                element.attributes.push(Attribute::uniform(
-                    "line-limit",
-                    self.value(value)?,
-                    node.span(),
-                ));
+                element.attributes.push(Attribute {
+                    name: "line-limit".to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
             Some("contentDescription") => {
                 if value.text().trim() != "null" {
@@ -324,16 +329,18 @@ impl View<'_> {
                 });
             }
             Some(other) => {
-                element
-                    .attributes
-                    .push(Attribute::uniform(other, self.value(value)?, node.span()));
+                element.attributes.push(Attribute {
+                    name: other.to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
             None => {
-                element.attributes.push(Attribute::uniform(
-                    "value",
-                    self.value(value)?,
-                    node.span(),
-                ));
+                element.attributes.push(Attribute {
+                    name: "value".to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
             }
         }
         Ok(())
@@ -379,9 +386,11 @@ impl View<'_> {
             link.arguments.first().copied()
         };
         if let Some(argument) = argument {
-            element
-                .attributes
-                .push(Attribute::uniform(name, self.value(argument)?, link.span));
+            element.attributes.push(Attribute {
+                name: name.to_owned(),
+                value: self.responsive(argument)?,
+                span: link.span,
+            });
         }
         Ok(())
     }
@@ -478,6 +487,111 @@ impl View<'_> {
         Err(self.needs(node, "a handler that reports an event or changes state"))
     }
 
+    /// One attribute's value, which may be a different value at each width class.
+    ///
+    /// `weftWidth.pick(compact = a, expanded = b)` is the spelling every emitter writes and every
+    /// reader reads, so a responsive value survives a round trip through any of the three.
+    fn responsive(&self, node: Node<'_>) -> Result<Responsive<Value>, Diagnostic> {
+        let inner = if node.kind() == "value_argument" {
+            node.children().into_iter().next_back().unwrap_or(node)
+        } else {
+            node
+        };
+        let Some(arguments) = pick_arguments(inner) else {
+            return Ok(Responsive::uniform(self.value(node)?));
+        };
+        let mut out: Responsive<Value> = Responsive::default();
+        for argument in arguments {
+            let children = argument.children();
+            let label = children
+                .first()
+                .map(|child| child.text().trim().to_owned())
+                .filter(|_| children.len() > 1)
+                .ok_or_else(|| self.needs(argument, "a width class, such as `compact =`"))?;
+            let class = label.parse::<WidthClass>().map_err(|error| {
+                Diagnostic::error(Code::UnknownWidthClass)
+                    .message(error.to_string())
+                    .at(self.path, argument.span(), "here")
+                    .help("the classes are compact, medium, expanded, large and xlarge")
+            })?;
+            out.insert(class, self.value(argument)?);
+        }
+        if out.is_empty() {
+            return Ok(Responsive::uniform(self.value(node)?));
+        }
+        Ok(out)
+    }
+
+    /// `when (weftWidth) { … }`, which draws a different tree at each width.
+    ///
+    /// The arms inherit upward, so the `else` an emitter writes holds the largest arm again and
+    /// says nothing new. Reading it back would double that arm, so it is read only when it is the
+    /// whole switch.
+    fn adaptive(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        let subject = node
+            .child_of("when_subject")
+            .map(|subject| {
+                subject
+                    .text()
+                    .trim()
+                    .trim_start_matches('(')
+                    .trim_end_matches(')')
+                    .trim()
+                    .to_owned()
+            })
+            .unwrap_or_default();
+        let by_window = match subject.as_str() {
+            "weftWidth" => false,
+            "weftWindowWidth" => true,
+            other => {
+                return Err(Diagnostic::error(Code::UnsupportedStatement)
+                    .message(format!("`when ({other})` is not something Weft reads"))
+                    .at(self.path, node.span(), "here")
+                    .help(
+                        "a `when` in a Weft component is over `weftWidth`, or `weftWindowWidth` \
+                         to read the window rather than the space the parent gives",
+                    ));
+            }
+        };
+
+        let mut arms: Responsive<IrNode> = Responsive::default();
+        let mut fallback: Option<IrNode> = None;
+        for entry in node.children_of("when_entry") {
+            let body = entry.child_of("block").unwrap_or(entry);
+            let pattern = entry
+                .children()
+                .into_iter()
+                .find(|child| child.kind() == "navigation_expression");
+            let Some(pattern) = pattern else {
+                fallback = Some(self.block(body)?);
+                continue;
+            };
+            let written = pattern.text().trim().rsplit('.').next().unwrap_or_default();
+            let class = written
+                .to_lowercase()
+                .parse::<WidthClass>()
+                .map_err(|error| {
+                    Diagnostic::error(Code::UnknownWidthClass)
+                        .message(error.to_string())
+                        .at(self.path, pattern.span(), "here")
+                        .help("the classes are compact, medium, expanded, large and xlarge")
+                })?;
+            arms.insert(class, self.block(body)?);
+        }
+
+        if arms.is_empty() {
+            let Some(fallback) = fallback else {
+                return Err(self.needs(node, "something to draw at some width"));
+            };
+            arms.insert(WidthClass::Compact, fallback);
+        }
+        Ok(IrNode::Adaptive {
+            arms,
+            by_window,
+            span: node.span(),
+        })
+    }
+
     /// One value, read as a token where it is one.
     fn value(&self, node: Node<'_>) -> Result<Value, Diagnostic> {
         let inner = if node.kind() == "value_argument" {
@@ -544,6 +658,26 @@ fn primitive_of(name: &str) -> Option<Primitive> {
         "HorizontalDivider" | "Divider" => Primitive::Divider,
         _ => return None,
     })
+}
+
+/// The arguments of a `weftWidth.pick(…)` call, when the node is one.
+fn pick_arguments(node: Node<'_>) -> Option<Vec<Node<'_>>> {
+    if node.kind() != "call_expression" {
+        return None;
+    }
+    let target = node.children().into_iter().next()?;
+    if target.kind() != "navigation_expression" {
+        return None;
+    }
+    let written = target.text().trim();
+    if written != "weftWidth.pick" && written != "weftWindowWidth.pick" {
+        return None;
+    }
+    Some(
+        node.child_of("value_arguments")
+            .map(|values| values.children_of("value_argument"))
+            .unwrap_or_default(),
+    )
 }
 
 /// Whether a statement walks a list.

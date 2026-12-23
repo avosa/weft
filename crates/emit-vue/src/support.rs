@@ -195,6 +195,8 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     classes(&mut w);
     picker(&mut w);
     reader(&mut w);
+    w.blank();
+    window_width_reader(&mut w);
     w.finish()
 }
 
@@ -296,6 +298,33 @@ fn reader(w: &mut Writer) {
             w.block("onUnmounted(() => {", "})", |w| {
                 w.line("observer?.disconnect()");
                 w.line("observer = undefined");
+            });
+            w.blank();
+            w.line("return current");
+        },
+    );
+}
+
+/// The reader for the window's width, which a component asks for by name.
+fn window_width_reader(w: &mut Writer) {
+    w.line(
+        "/** Reads the width of the window, for a component that adapts to the device rather \
+         than to the space its parent gives it. */",
+    );
+    w.block(
+        "export function useWeftWindowWidth(): Ref<WeftWidthClass> {",
+        "}",
+        |w| {
+            w.line("const current = ref<WeftWidthClass>('compact')");
+            w.line("const read = () => { current.value = weftClassOf(window.innerWidth) }");
+            w.blank();
+            w.block("onMounted(() => {", "})", |w| {
+                w.line("read()");
+                w.line("window.addEventListener('resize', read, { passive: true })");
+            });
+            w.blank();
+            w.block("onUnmounted(() => {", "})", |w| {
+                w.line("window.removeEventListener('resize', read)");
             });
             w.blank();
             w.line("return current");

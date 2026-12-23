@@ -29,6 +29,7 @@ await mkdir(work, { recursive: true })
 await mkdir(snapshots, { recursive: true })
 
 // The width a component reads comes from a generated module; a fixed one makes a render a test.
+// The window and the parent are the same width here, which is what a full-width render means.
 await writeFile(
   join(work, 'weft-width.ts'),
   `import { ref } from 'vue'
@@ -37,6 +38,7 @@ export type WeftWidthClass = (typeof weftWidthClasses)[number]
 export let weftFixedWidth: WeftWidthClass = 'compact'
 export function weftSetWidth(width: WeftWidthClass) { weftFixedWidth = width }
 export function useWeftWidth() { return ref(weftFixedWidth) }
+export function useWeftWindowWidth() { return ref(weftFixedWidth) }
 export function weftPick<T>(values: Partial<Record<WeftWidthClass, T>>, width: WeftWidthClass) {
   const index = weftWidthClasses.indexOf(width)
   for (let i = index; i >= 0; i -= 1) {

@@ -199,6 +199,25 @@ impl<T> Responsive<T> {
         self.by_class.iter().map(|(c, v)| (*c, v))
     }
 
+    /// Each written value with every class that resolves to it, smallest first.
+    ///
+    /// A class with nothing written for it inherits the next smaller one, so an emitter writing a
+    /// case per written value has to know which classes that case covers. Writing only the
+    /// classes that were written leaves the ones between them drawing nothing.
+    pub fn groups(&self) -> Vec<(Vec<WidthClass>, &T)> {
+        let mut out: Vec<(Vec<WidthClass>, &T)> = Vec::new();
+        for class in WidthClass::ALL {
+            let Some(value) = self.at(class) else {
+                continue;
+            };
+            match out.last_mut() {
+                Some((classes, found)) if std::ptr::eq(*found, value) => classes.push(class),
+                _ => out.push((vec![class], value)),
+            }
+        }
+        out
+    }
+
     /// Whether the same value is used at every width.
     pub fn is_uniform(&self) -> bool {
         self.by_class.len() <= 1
@@ -334,5 +353,36 @@ mod tests {
         assert_eq!(text, r#"{"medium":2}"#);
         let back: Responsive<u32> = serde_json::from_str(&text).unwrap();
         assert_eq!(back, value);
+    }
+
+    #[test]
+    fn every_class_belongs_to_the_arm_it_inherits_from() {
+        let value = Responsive::from_classes([
+            (WidthClass::Compact, "narrow"),
+            (WidthClass::Expanded, "wide"),
+        ]);
+        let groups = value.groups();
+        assert_eq!(groups.len(), 2);
+        assert_eq!(
+            groups[0],
+            (vec![WidthClass::Compact, WidthClass::Medium], &"narrow")
+        );
+        assert_eq!(
+            groups[1],
+            (
+                vec![WidthClass::Expanded, WidthClass::Large, WidthClass::XLarge],
+                &"wide"
+            )
+        );
+        // Every class is covered exactly once, which is what makes a switch exhaustive.
+        let covered: usize = groups.iter().map(|(classes, _)| classes.len()).sum();
+        assert_eq!(covered, WidthClass::ALL.len());
+    }
+
+    #[test]
+    fn one_value_everywhere_is_one_group() {
+        let value = Responsive::uniform("only");
+        assert_eq!(value.groups().len(), 1);
+        assert_eq!(value.groups()[0].0.len(), WidthClass::ALL.len());
     }
 }
