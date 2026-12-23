@@ -47,5 +47,6 @@ run "generated example" cargo run --quiet --bin weft -- --root examples/chat bui
 run "generated iOS compiles" sh tools/verify-ios.sh
 run "generated Android compiles" sh tools/verify-android.sh
 run "generated web compiles" sh tools/verify-web.sh
+run "build plugins run" sh tools/verify-plugins.sh
 
 printf '\033[1;32m==>\033[0m gate passed\n'

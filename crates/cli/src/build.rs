@@ -4,10 +4,34 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use diag::{Color, Report};
-use ir::Document;
+use ir::{Document, Target};
 use plugin::{Context, Generated, SupportContext};
 
 use crate::{check, report};
+
+/// What a build was asked to do, beyond reading the configuration.
+#[derive(Debug, Default, Clone)]
+pub struct Options {
+    /// Also write the intermediate representation, which another tool can read.
+    pub write_ir: bool,
+    /// Report what would be written without writing it.
+    pub dry_run: bool,
+    /// Fail when anything on disk is not what this Weft would write.
+    pub check: bool,
+    /// Generate only these targets, rather than every target the project lists.
+    pub only: Vec<String>,
+    /// Write into this directory rather than where the configuration says.
+    ///
+    /// A build tool that sandboxes its writes, as `SwiftPM` does, hands a directory it owns.
+    pub out: Option<PathBuf>,
+}
+
+impl Options {
+    /// Whether anything will actually be written.
+    pub fn writes(&self) -> bool {
+        !self.dry_run && !self.check
+    }
+}
 
 /// What a build wrote, so it can be reported and tested.
 #[derive(Debug, Default)]
@@ -43,16 +67,29 @@ impl Written {
 }
 
 /// Generate every target's source for the project rooted at or above `root`.
-pub fn run(root: &Path, color: Color, write_ir: bool, dry_run: bool, check: bool) -> ExitCode {
-    let dry_run = dry_run || check;
+pub fn run(root: &Path, color: Color, options: &Options) -> ExitCode {
     let mut diagnostics = Report::new();
     let Some(loaded) = check::load(root, &mut diagnostics) else {
         report::print(&diagnostics, color);
         return ExitCode::FAILURE;
     };
 
+    let targets = match narrow(&loaded, &options.only) {
+        Ok(targets) => targets,
+        Err(message) => {
+            report::fail(&message, "name a target the project lists, such as `ios`");
+            return ExitCode::FAILURE;
+        }
+    };
+    if options.out.is_some() && targets.len() != 1 {
+        report::fail(
+            "`--out` writes one target into one directory",
+            "narrow the build with `--target`, or leave `--out` off",
+        );
+        return ExitCode::FAILURE;
+    }
+
     // A build cannot proceed on a target nothing writes, where a check could.
-    let targets = loaded.weft.config.targets().to_vec();
     let missing = loaded.registry.missing_targets(&targets);
     if !missing.is_empty() {
         let config_path = loaded.weft.config_path();
@@ -64,19 +101,49 @@ pub fn run(root: &Path, color: Color, write_ir: bool, dry_run: bool, check: bool
             diag::Severity::Error,
         ));
     }
-
     if report::print(&diagnostics, color) {
         return ExitCode::FAILURE;
     }
 
+    let (written, failures) = generate(&loaded, &targets, options);
+    if report::print(&failures, color) {
+        return ExitCode::FAILURE;
+    }
+
+    if options.check && written.is_stale() {
+        for path in written.stale() {
+            report::fail(
+                &format!("{} is not what this Weft would write", path.display()),
+                "run `weft build` and review the diff",
+            );
+        }
+        return ExitCode::FAILURE;
+    }
+
+    let named: Vec<String> = targets.iter().map(ToString::to_string).collect();
+    report::done(&format!(
+        "{} for {}: {}",
+        if options.writes() {
+            "wrote"
+        } else {
+            "would write"
+        },
+        named.join(", "),
+        written.summary()
+    ));
+    ExitCode::SUCCESS
+}
+
+/// Write every target's files, and the IR document where it was asked for.
+fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (Written, Report) {
     let mut written = Written::default();
     let mut failures = Report::new();
 
-    for target in &targets {
+    for target in targets {
         let Some(emitter) = loaded.registry.emitter(target) else {
             continue;
         };
-        let directory = loaded.weft.path(loaded.weft.config.output_dir(target));
+        let directory = output_for(loaded, target, options);
 
         let support = SupportContext {
             config: &loaded.weft.config,
@@ -86,7 +153,7 @@ pub fn run(root: &Path, color: Color, write_ir: bool, dry_run: bool, check: bool
             weft_version: crate::WEFT_VERSION,
         };
         match emitter.emit_support(&support) {
-            Ok(files) => place(&directory, &files, dry_run, &mut written, &mut failures),
+            Ok(files) => place(&directory, &files, options, &mut written, &mut failures),
             Err(problems) => failures.extend(problems),
         }
 
@@ -99,13 +166,13 @@ pub fn run(root: &Path, color: Color, write_ir: bool, dry_run: bool, check: bool
                 weft_version: crate::WEFT_VERSION,
             };
             match emitter.emit(&context) {
-                Ok(files) => place(&directory, &files, dry_run, &mut written, &mut failures),
+                Ok(files) => place(&directory, &files, options, &mut written, &mut failures),
                 Err(problems) => failures.extend(problems),
             }
         }
     }
 
-    if write_ir {
+    if options.write_ir {
         let directory = loaded.weft.path("weft/ir");
         let files: Vec<Generated> = loaded
             .components
@@ -117,51 +184,58 @@ pub fn run(root: &Path, color: Color, write_ir: bool, dry_run: bool, check: bool
                 )
             })
             .collect();
-        place(&directory, &files, dry_run, &mut written, &mut failures);
+        place(&directory, &files, options, &mut written, &mut failures);
     }
 
-    if report::print(&failures, color) {
-        return ExitCode::FAILURE;
-    }
+    (written, failures)
+}
 
-    if check && written.is_stale() {
-        for path in written.stale() {
-            report::fail(
-                &format!("{} is not what this Weft would write", path.display()),
-                "run `weft build` and review the diff",
-            );
+/// Where one target writes, which `--out` overrides.
+fn output_for(loaded: &check::Project, target: &Target, options: &Options) -> PathBuf {
+    match &options.out {
+        Some(out) if out.is_absolute() => out.clone(),
+        Some(out) => loaded.weft.path(out),
+        None => loaded.weft.path(loaded.weft.config.output_dir(target)),
+    }
+}
+
+/// The targets to generate, narrowed by `--target` where it was given.
+fn narrow(loaded: &check::Project, only: &[String]) -> Result<Vec<Target>, String> {
+    let listed = loaded.weft.config.targets();
+    if only.is_empty() {
+        return Ok(listed.to_vec());
+    }
+    let mut out = Vec::new();
+    for name in only {
+        let target: Target = name
+            .parse()
+            .map_err(|error: ir::BadIdentifier| error.to_string())?;
+        if !listed.contains(&target) {
+            let names: Vec<String> = listed.iter().map(ToString::to_string).collect();
+            return Err(format!(
+                "this project does not list `{target}`; it lists {}",
+                names.join(", ")
+            ));
         }
-        return ExitCode::FAILURE;
+        out.push(target);
     }
-
-    report::done(&format!(
-        "{} for {}: {}",
-        if dry_run { "would write" } else { "wrote" },
-        targets
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(", "),
-        written.summary()
-    ));
-    ExitCode::SUCCESS
+    Ok(out)
 }
 
 /// Write each file, leaving one that is already exactly right untouched.
 ///
-/// Not rewriting an unchanged file keeps a build from churning timestamps, which is what makes
-/// an incremental Xcode or Gradle build skip work it does not need to do.
+/// Not rewriting an unchanged file keeps a build from churning timestamps, which is what makes an
+/// incremental Xcode or Gradle build skip work it does not need to do.
 fn place(
     directory: &Path,
     files: &[Generated],
-    dry_run: bool,
+    options: &Options,
     written: &mut Written,
     failures: &mut Report,
 ) {
     for file in files {
         let path = directory.join(&file.path);
-        let existing = std::fs::read_to_string(&path).ok();
-        match existing {
+        match std::fs::read_to_string(&path).ok() {
             Some(text) if text == file.text => {
                 written.unchanged.push(path);
                 continue;
@@ -169,7 +243,7 @@ fn place(
             Some(_) => written.changed.push(path.clone()),
             None => written.created.push(path.clone()),
         }
-        if dry_run {
+        if !options.writes() {
             continue;
         }
         if let Some(parent) = path.parent()

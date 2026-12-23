@@ -74,6 +74,9 @@ weft build    # write the generated source
 weft dev      # watch and regenerate
 ```
 
+Or let each build do it: a `SwiftPM` build-tool plugin, a Gradle task and a Vite plugin all wrap
+the same binary. See [plugins/](plugins/).
+
 [docs/diagnostics.md](docs/diagnostics.md) lists every one.
 
 ## Install

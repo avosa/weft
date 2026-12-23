@@ -146,6 +146,7 @@ dependencies = [
  "pass",
  "plugin",
  "read-vue",
+ "serde_json",
  "tokens",
  "toml",
 ]
