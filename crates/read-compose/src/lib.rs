@@ -238,6 +238,27 @@ fn read_parameters(
     }
 }
 
+/// What a `remember { … }` holds, or the node itself when it is not one.
+fn remembered(node: Node<'_>) -> Node<'_> {
+    let is_remember = node
+        .children()
+        .into_iter()
+        .next()
+        .is_some_and(|child| child.text().trim() == "remember");
+    if !is_remember {
+        return node;
+    }
+    node.child_of("annotated_lambda")
+        .and_then(|annotated| annotated.child_of("lambda_literal"))
+        .and_then(|lambda| {
+            lambda
+                .children()
+                .into_iter()
+                .find(|child| !matches!(child.kind(), "{" | "}" | "lambda_parameters"))
+        })
+        .unwrap_or(node)
+}
+
 /// Read every `remember { mutableStateOf(…) }` in the body as local state.
 fn read_state(path: &Path, body: Node<'_>, signature: &mut Signature, report: &mut Report) {
     for property in body.children_of("property_declaration") {
@@ -294,11 +315,13 @@ fn read_state(path: &Path, body: Node<'_>, signature: &mut Signature, report: &m
             continue;
         }
 
-        // A plain `val` is a derived value.
+        // A plain `val` is a derived value. Compose keeps one across recompositions with
+        // `remember { … }`, which is how Weft writes it, so the expression is inside the lambda.
         let expr = property
             .children()
             .into_iter()
             .next_back()
+            .map(remembered)
             .map(|node| expr::read(node, &signature.scope, path));
         match expr {
             Some(Ok(expr)) => {

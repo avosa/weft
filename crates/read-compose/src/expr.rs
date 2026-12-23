@@ -13,7 +13,8 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
             span,
         }),
         // The grammar has one literal for every number, so the text decides which it is.
-        "number_literal" | "integer_literal" | "real_literal" => {
+        "number_literal" | "integer_literal" | "real_literal" | "float_literal"
+        | "long_literal" | "hex_literal" => {
             let text = node.text().trim_end_matches(['f', 'F', 'L']);
             if let Ok(value) = text.parse::<i64>() {
                 Ok(Expr::Int { value, span })

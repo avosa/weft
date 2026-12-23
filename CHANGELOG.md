@@ -150,6 +150,17 @@ cut, which happens when the first application adopts Weft.
   configuration on Android, and the window's resize on the web. Until now the flag was read from
   the source and then ignored.
 
+- `[models]` in `weft.config`: where the app's model types come from, per target. A model type is
+  the app's and every platform names its own module for it, so the project says all three once and
+  each emitter writes the import its target needs. The Compose emitter wrote no model import at
+  all before this, which only compiled when the model happened to share the generated package.
+- `conformance/gallery` and `conformance/signature`, which cover the rest of the subset in all
+  three languages: every primitive that takes children, an image, a divider, a spacer, a scrolling
+  container, the accessibility attributes, every width form, a conditional chain, and the whole
+  component signature with a list, an optional, state and a derived value.
+- The `SwiftUI` check builds the example's model as a real Swift module, so a generated import
+  that does not resolve fails the gate the way it would fail an app.
+
 ### Fixed
 
 - A width class with no arm of its own drew nothing. All three emitters wrote one case per written
@@ -157,6 +168,17 @@ cut, which happens when the first application adopts Weft.
   and Compose drew the larger arm there rather than the smaller one. Every class now belongs to
   the arm it inherits, in one grouped case, and `Responsive::groups` is where that rule lives.
 - A width class inside a generated `v-if` was escaped as `&quot;`.
+- The Compose emitter dropped `a11y-hint` entirely. A hint says what activating the element does,
+  which `TalkBack` reads from the label on the click action, and that is what is written now.
+- A corner radius inside a shape was read as the shape itself, because the search that found it
+  matched the node it started from. `read-tree` grew `inner`, which looks below a node only.
+- The Compose reader rejected `0.8`: the Kotlin grammar calls a fractional literal `float_literal`,
+  which was not among the kinds it accepted. It also rejected a labelled length, `max = 320.dp`,
+  and a derived value wrapped in `remember { … }`, which is how Compose spells one.
+- A Vue component with an optional prop was written back out as `note?: string | undefined`, which
+  reads as a union of types. The question mark says it once. The reader also now accepts
+  `string | undefined`, which is the other way a person writes it.
+- A `Column` that scrolls reads back as Weft's scrolling container rather than as a stack.
 
 ### Changed
 

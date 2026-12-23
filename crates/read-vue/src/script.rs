@@ -516,6 +516,9 @@ fn lower_type(ty: &ast::TSType, imports: &[Import]) -> Result<Type, String> {
         ast::TSType::TSUnionType(union) => {
             let mut cases = Vec::new();
             let mut optional = false;
+            // `string | undefined` is how TypeScript says optional without a question mark, so
+            // one type beside `undefined` is that type, optional.
+            let mut only: Option<Type> = None;
             for member in &union.types {
                 match member {
                     ast::TSType::TSLiteralType(literal) => match &literal.literal {
@@ -527,17 +530,25 @@ fn lower_type(ty: &ast::TSType, imports: &[Import]) -> Result<Type, String> {
                     ast::TSType::TSUndefinedKeyword(_) | ast::TSType::TSNullKeyword(_) => {
                         optional = true;
                     }
+                    other if only.is_none() => only = Some(lower_type(other, imports)?),
                     _ => return Err("a union of types rather than of names".to_owned()),
                 }
             }
-            if cases.is_empty() {
-                return Err("a union with no names in it".to_owned());
-            }
-            let enumeration = Type::Enum { cases };
-            if optional {
-                Type::optional(enumeration)
-            } else {
-                enumeration
+            match (only, cases.is_empty()) {
+                (Some(_), false) => {
+                    return Err("a union of names and a type at once".to_owned());
+                }
+                (Some(ty), true) if optional => Type::optional(ty),
+                (Some(_), true) => return Err("a union of one type with nothing".to_owned()),
+                (None, true) => return Err("a union with no names in it".to_owned()),
+                (None, false) => {
+                    let enumeration = Type::Enum { cases };
+                    if optional {
+                        Type::optional(enumeration)
+                    } else {
+                        enumeration
+                    }
+                }
             }
         }
         ast::TSType::TSFunctionType(function) => {

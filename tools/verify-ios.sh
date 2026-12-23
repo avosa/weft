@@ -29,9 +29,20 @@ cp "$project"/ios/Generated/Weft/*.swift "$work/"
 cp tools/ios-host/*.swift "$work/"
 
 target="arm64-apple-ios$(sed -n 's/^ios_min *= *"\{0,1\}\([0-9.]*\).*/\1/p' "$project/weft.config" | head -1)-simulator"
+
+# The app's model is a real module, because the generated code imports it by the name the project
+# names in weft.config. An import that does not resolve is a build failure in an app, so it is one
+# here too.
+mkdir -p "$work/modules"
+xcrun --sdk iphonesimulator swiftc -emit-module \
+    -sdk "$sdk" -target "$target" -swift-version 6 \
+    -module-name ChatModels -emit-module-path "$work/modules/ChatModels.swiftmodule" \
+    tools/ios-host/ChatModels/*.swift
+
 echo "verify-ios: typechecking $(ls "$work"/*.swift | wc -l | tr -d ' ') files for $target"
 xcrun --sdk iphonesimulator swiftc -typecheck \
     -sdk "$sdk" -target "$target" -swift-version 6 -D DEBUG \
+    -I "$work/modules" \
     "$work"/*.swift
 
 echo "verify-ios: the generated SwiftUI compiles, previews included"

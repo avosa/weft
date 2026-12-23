@@ -46,7 +46,7 @@ impl Emitter for Compose {
         w.blank();
         w.line(format!("package {}", support::package(context.config)));
         w.blank();
-        for import in imports(component) {
+        for import in imports(component, context) {
             w.line(format!("import {import}"));
         }
         w.blank();
@@ -193,11 +193,34 @@ impl Compose {
     }
 }
 
+/// Every model type the component uses, imported from the package the project names.
+///
+/// Kotlin imports the type rather than the package it is in, and a name that is not a Kotlin
+/// package, such as a JavaScript one, means the model comes from the app's own package.
+fn model_imports(component: &Component, context: &Context<'_>) -> Vec<String> {
+    let named = context
+        .config
+        .models
+        .module(&Target::known(Target::ANDROID));
+    let mut out = Vec::new();
+    for import in &component.imports {
+        let module = named.unwrap_or(import.module.as_str()).trim();
+        let is_kotlin_package = !module.is_empty()
+            && module
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+        if is_kotlin_package {
+            out.push(format!("{module}.{}", import.name));
+        }
+    }
+    out
+}
+
 /// Every import the generated file needs, and nothing it does not.
 ///
 /// Kotlin warns on an unused import, so the list follows what the component actually uses rather
 /// than covering everything a component might.
-fn imports(component: &Component) -> Vec<String> {
+fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     use ir::Primitive;
 
     let mut out = vec![
@@ -293,6 +316,8 @@ fn imports(component: &Component) -> Vec<String> {
         add("androidx.compose.runtime.remember");
         add("androidx.compose.runtime.setValue");
     }
+
+    out.extend(model_imports(component, context));
 
     out.sort();
     out.dedup();

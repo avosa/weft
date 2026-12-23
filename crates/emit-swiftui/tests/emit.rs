@@ -65,6 +65,11 @@ fn adapters() -> pass::Adapters {
 
 /// Read a component through the Vue reader, run every pass, and emit Swift.
 fn emit(source: &str, wide: bool) -> String {
+    emit_with(source, wide, &config::Config::default())
+}
+
+/// The same, with a configuration the test chooses.
+fn emit_with(source: &str, wide: bool, config: &config::Config) -> String {
     let mut report = Report::new();
     let path = Path::new("weft/components/Card.ui.vue");
     let mut component = read_vue::read(path, source, &mut report)
@@ -77,10 +82,9 @@ fn emit(source: &str, wide: bool) -> String {
         report.render(Color::Never, false)
     );
 
-    let config = config::Config::default();
     let context = Context {
         component: &component,
-        config: &config,
+        config,
         tokens: &tokens,
         adapters: &adapters,
         weft_version: "0.0.0",
@@ -394,4 +398,32 @@ const props = defineProps<{ title: string }>()
     );
     // The parent's width, not the window's: nothing here asked for the window.
     assert!(!swift.contains("WeftWindowWidthReader"), "{swift}");
+}
+
+#[test]
+fn a_model_comes_from_the_module_the_project_names() {
+    let source = r#"
+<script setup lang="ts">
+import type { Post } from '@app/models'
+
+const props = defineProps<{ post: Post }>()
+</script>
+
+<template>
+  <Text :type="type.body" :foreground="color.ink">{{ post.title }}</Text>
+</template>
+"#;
+    // A JavaScript package name is no Swift module, so nothing is imported for it.
+    assert!(
+        !emit(source, false).contains("import @"),
+        "{}",
+        emit(source, false)
+    );
+
+    let mut config = config::Config::default();
+    config
+        .models
+        .set(ir::Target::known(ir::Target::IOS), "AppModels");
+    let written = emit_with(source, false, &config);
+    assert!(written.contains("import AppModels"), "{written}");
 }

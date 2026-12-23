@@ -68,6 +68,16 @@ impl<'a> Node<'a> {
             .find_map(|child| child.find(kind))
     }
 
+    /// The first node of this kind below here, not counting this node itself.
+    ///
+    /// `find` answers with the node it is asked on when the kind matches, which is right for
+    /// "is there one of these here" and wrong for "what is inside this one".
+    pub fn inner(&self, kind: &str) -> Option<Node<'a>> {
+        self.children()
+            .into_iter()
+            .find_map(|child| child.find(kind))
+    }
+
     /// Every named child of this kind, however deep, in order.
     pub fn find_all(&self, kind: &str) -> Vec<Node<'a>> {
         let mut found = Vec::new();

@@ -284,10 +284,17 @@ impl View<'_> {
                     });
                 }
             }
-            Some("horizontalAlignment" | "verticalAlignment" | "contentAlignment") => {
-                let keyword = value.text().rsplit('.').next().unwrap_or_default();
+            // An alignment and an image's fit are names from a fixed set. Kotlin spells each as
+            // a member of its own enum, and the member is the name.
+            Some("horizontalAlignment" | "verticalAlignment" | "contentAlignment" | "fit") => {
+                let keyword = value.text().trim().rsplit('.').next().unwrap_or_default();
+                let name = if label.as_deref() == Some("fit") {
+                    "fit"
+                } else {
+                    "align"
+                };
                 element.attributes.push(Attribute::uniform(
-                    "align",
+                    name,
                     Value::Keyword {
                         keyword: lower(keyword),
                     },
@@ -352,6 +359,12 @@ impl View<'_> {
             match link.name.as_str() {
                 "padding" | "background" | "alpha" | "clip" => self.valued(element, &link)?,
                 "fillMaxWidth" | "widthIn" | "width" => Self::sized(element, &link),
+                // A Column that scrolls is Weft's scroll container, not a stack.
+                "verticalScroll" | "horizontalScroll" => {
+                    element.kind = ElementKind::Primitive {
+                        primitive: Primitive::Scroll,
+                    };
+                }
                 "semantics" => self.semantics(element, &link)?,
                 "clearAndSetSemantics" => element.a11y.hidden = true,
                 // The platform minimum, which every emitter writes itself.
@@ -362,7 +375,7 @@ impl View<'_> {
                         .at(self.path, link.span, "here")
                         .help(
                             "the modifiers are padding, background, clip, alpha, fillMaxWidth, \
-                             widthIn, width and the semantics ones",
+                             widthIn, width, verticalScroll and the semantics ones",
                         ));
                 }
             }
@@ -381,7 +394,7 @@ impl View<'_> {
         let argument = if link.name == "clip" {
             link.arguments
                 .first()
-                .and_then(|node| node.find("value_argument"))
+                .and_then(|node| node.inner("value_argument"))
         } else {
             link.arguments.first().copied()
         };
@@ -423,11 +436,42 @@ impl View<'_> {
         {
             element.a11y.merge_children = true;
         }
-        // The properties ride in the trailing lambda, not in the arguments.
-        if let Some(assignment) = link.lambda.and_then(|lambda| lambda.find("assignment"))
-            && let Some(value) = assignment.children().into_iter().next_back()
-        {
-            element.a11y.label = Some(self.value(value)?);
+        // The properties ride in the trailing lambda, not in the arguments: the description is
+        // an assignment, and the hint is the label on the click action.
+        let Some(lambda) = link.lambda else {
+            return Ok(());
+        };
+        for assignment in lambda.find_all("assignment") {
+            if !assignment
+                .text()
+                .trim_start()
+                .starts_with("contentDescription")
+            {
+                continue;
+            }
+            if let Some(value) = assignment.children().into_iter().next_back() {
+                element.a11y.label = Some(self.value(value)?);
+            }
+        }
+        for call in lambda.find_all("call_expression") {
+            let name = call
+                .children()
+                .into_iter()
+                .next()
+                .map(|child| child.text().trim().to_owned())
+                .unwrap_or_default();
+            if name != "onClick" {
+                continue;
+            }
+            let labelled = call
+                .child_of("value_arguments")
+                .map(|values| values.children_of("value_argument"))
+                .unwrap_or_default()
+                .into_iter()
+                .find(|argument| argument.text().trim_start().starts_with("label"));
+            if let Some(argument) = labelled {
+                element.a11y.hint = Some(self.value(argument)?);
+            }
         }
         Ok(())
     }
@@ -758,8 +802,10 @@ fn lower(name: &str) -> String {
 
 /// A number written with a unit suffix.
 fn number(node: Node<'_>) -> Option<f64> {
-    node.text()
-        .trim()
+    let text = node.text();
+    // A labelled argument carries its label, as in `max = 320.dp`; the number is the value.
+    let text = text.rsplit('=').next().unwrap_or(text);
+    text.trim()
         .trim_end_matches(".dp")
         .trim_end_matches('f')
         .parse()

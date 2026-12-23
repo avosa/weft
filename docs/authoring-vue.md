@@ -188,3 +188,35 @@ Both are safe by construction. The written source is read back and compared agai
 from before anything is written, and anything the move would lose stops it. Two things the other
 languages cannot express are worth knowing about: text that mixes literals with more than one
 value, and a loop key that is not the item itself.
+
+## What each language can express
+
+All three languages read and write the same component, with two exceptions that come from the
+languages themselves rather than from Weft:
+
+| | Vue | `SwiftUI` | Compose |
+| --- | --- | --- | --- |
+| A union of names, `'small' \| 'large'` | yes | as text | as text |
+| A whole number apart from a fractional one | as a number | `Int` | `Int` |
+
+`TypeScript` has one number type, so a component authored in Vue arrives on the natives with
+`Double`; author in Swift or Kotlin when a prop has to be a whole number. Neither native has a
+union of names, so an enum prop crosses as the text of its case and the cases stay with Weft.
+
+Both show up where it matters: `weft transfer` and `weft import` read back what they write and
+refuse a move that would lose either of them, rather than quietly dropping it.
+
+## Models
+
+A model type is the app's, and every platform names its own module for it. The project says all
+three once:
+
+```toml
+[models]
+ios = "ChatModels"
+android = "com.chat.models"
+web = "@chat/models"
+```
+
+Each emitter writes the import its target needs: a Swift module, a Kotlin type import, a
+`TypeScript` type import. A component carries the type's name and nothing about where it lives.

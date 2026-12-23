@@ -525,22 +525,32 @@ fn action_body(action: &Action) -> String {
 }
 
 /// The semantics parts an element's accessibility asks for.
+///
+/// A hint says what activating the element does, which `TalkBack` reads from the label on the
+/// click action: "double tap to open". Dropping it would lose the one sentence a screen reader
+/// user needs most.
 fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<String> {
     let mut parts = Vec::new();
     if a11y.hidden {
         parts.push(".clearAndSetSemantics {}".to_owned());
         return parts;
     }
-    let description = a11y.label.as_ref().map(text);
-    match (a11y.merge_children, description) {
-        (true, Some(label)) => parts.push(format!(
-            ".semantics(mergeDescendants = true) {{ contentDescription = {label} }}"
-        )),
-        (true, None) => parts.push(".semantics(mergeDescendants = true) {}".to_owned()),
-        (false, Some(label)) => {
-            parts.push(format!(".semantics {{ contentDescription = {label} }}"));
-        }
-        (false, None) => {}
+    let mut body: Vec<String> = Vec::new();
+    if let Some(label) = a11y.label.as_ref().map(text) {
+        body.push(format!("contentDescription = {label}"));
+    }
+    if let Some(hint) = a11y.hint.as_ref().map(text) {
+        body.push(format!("onClick(label = {hint}, action = null)"));
+    }
+    let inside = if body.is_empty() {
+        String::new()
+    } else {
+        format!(" {} ", body.join("; "))
+    };
+    if a11y.merge_children {
+        parts.push(format!(".semantics(mergeDescendants = true) {{{inside}}}"));
+    } else if !inside.is_empty() {
+        parts.push(format!(".semantics {{{inside}}}"));
     }
     parts
 }

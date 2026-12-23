@@ -85,3 +85,31 @@ fn a_loop_without_a_key_keys_on_the_item() {
     };
     assert_eq!(shape::binding(key), Some(Binding::LoopItem));
 }
+
+#[test]
+fn a_type_beside_undefined_is_that_type_optional() {
+    let source = ROSTER.replace(
+        "defineProps<{ names: string[] }>()",
+        "defineProps<{ names: string[]; note: string | undefined }>()",
+    );
+    let component = read(&source);
+    let note = component.prop("note").expect("the note");
+    assert_eq!(note.ty, ir::Type::optional(ir::Type::Text));
+    assert!(note.is_optional());
+}
+
+#[test]
+fn a_union_of_names_beside_undefined_is_an_optional_enum() {
+    let source = ROSTER.replace(
+        "defineProps<{ names: string[] }>()",
+        "defineProps<{ names: string[]; size: 'small' | 'large' | undefined }>()",
+    );
+    let component = read(&source);
+    let size = component.prop("size").expect("the size");
+    assert_eq!(
+        size.ty,
+        ir::Type::optional(ir::Type::Enum {
+            cases: vec!["small".to_owned(), "large".to_owned()],
+        })
+    );
+}

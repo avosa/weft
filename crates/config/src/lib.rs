@@ -11,7 +11,8 @@ mod supported;
 mod version;
 
 pub use config::{
-    CONFIG_FILE, Config, Design, LOCK_FILE, Output, Project as ProjectPaths, Targets, TokenLayer,
+    CONFIG_FILE, Config, Design, LOCK_FILE, Models, Output, Project as ProjectPaths, Targets,
+    TokenLayer,
 };
 pub use load::{
     Project, check_reference, check_versions, find_root, key_span, load, parse, resolve_auto,

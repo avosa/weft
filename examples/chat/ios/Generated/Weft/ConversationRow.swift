@@ -3,6 +3,7 @@
 // Weft IR 1. Run `weft build` to regenerate.
 
 import SwiftUI
+import ChatModels
 
 struct ConversationRow: View {
     let conversation: Conversation

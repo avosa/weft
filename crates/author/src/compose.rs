@@ -175,7 +175,11 @@ fn view(out: &mut Writer, element: &Element) {
     if let Some(handler) = element.handlers.first() {
         arguments.push(format!("onClick = {}", action(&handler.action)));
     }
-    let chain = modifier_chain(element);
+    let mut chain = modifier_chain(element);
+    // A Column that scrolls is how Compose spells Weft's scroll container.
+    if element.kind.primitive() == Some(Primitive::Scroll) {
+        chain.insert(0, ".verticalScroll(rememberScrollState())".to_owned());
+    }
     if !chain.is_empty() {
         arguments.push(format!("modifier = Modifier{}", chain.join("")));
     }
@@ -263,6 +267,11 @@ fn named_arguments(element: &Element) -> Vec<String> {
                     emit::upper_camel(&written_keyword(value))
                 )
             }
+            // An image's fit is a name from a fixed set, and Kotlin spells it as an enum member.
+            "fit" => format!(
+                "fit = WeftFit.{}",
+                emit::upper_camel(&written_keyword(value))
+            ),
             "type" => format!("style = {written}"),
             "foreground" => format!("color = {written}"),
             "line-limit" => format!("maxLines = {written}"),
@@ -309,8 +318,8 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             out.push(match width {
                 Width::Fit => String::new(),
                 Width::Fill => ".fillMaxWidth()".to_owned(),
-                Width::Max { limit } => format!(".widthIn(max = {})", emit::number(*limit)),
-                Width::Fixed { value } => format!(".width({})", emit::number(*value)),
+                Width::Max { limit } => format!(".widthIn(max = {}.dp)", emit::number(*limit)),
+                Width::Fixed { value } => format!(".width({}.dp)", emit::number(*value)),
             });
             continue;
         }
@@ -320,17 +329,31 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             other => format!(".{other}({written})"),
         });
     }
-    if let Some(label) = &element.a11y.label {
-        out.push(format!(
-            ".semantics {{ contentDescription = {} }}",
-            value_text(label)
-        ));
-    }
-    if element.a11y.merge_children {
-        out.push(".semantics(mergeDescendants = true) {}".to_owned());
-    }
     if element.a11y.hidden {
         out.push(".clearAndSetSemantics {}".to_owned());
+        out.retain(|modifier| !modifier.is_empty());
+        return out;
+    }
+    let mut body: Vec<String> = Vec::new();
+    if let Some(label) = &element.a11y.label {
+        body.push(format!("contentDescription = {}", value_text(label)));
+    }
+    // A hint is what activating the element does, which TalkBack reads from the action's label.
+    if let Some(hint) = &element.a11y.hint {
+        body.push(format!(
+            "onClick(label = {}, action = null)",
+            value_text(hint)
+        ));
+    }
+    let inside = if body.is_empty() {
+        String::new()
+    } else {
+        format!(" {} ", body.join("; "))
+    };
+    if element.a11y.merge_children {
+        out.push(format!(".semantics(mergeDescendants = true) {{{inside}}}"));
+    } else if !inside.is_empty() {
+        out.push(format!(".semantics {{{inside}}}"));
     }
     out.retain(|modifier| !modifier.is_empty());
     out
@@ -357,8 +380,8 @@ fn value_text(value: &Value) -> String {
         Value::Width { width } => match width {
             Width::Fit => "Modifier".to_owned(),
             Width::Fill => "Modifier.fillMaxWidth()".to_owned(),
-            Width::Max { limit } => format!("Modifier.widthIn(max = {})", emit::number(*limit)),
-            Width::Fixed { value } => format!("Modifier.width({})", emit::number(*value)),
+            Width::Max { limit } => format!("Modifier.widthIn(max = {}.dp)", emit::number(*limit)),
+            Width::Fixed { value } => format!("Modifier.width({}.dp)", emit::number(*value)),
         },
     }
 }

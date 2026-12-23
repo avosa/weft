@@ -28,6 +28,9 @@ pub struct Config {
     pub design: Design,
     /// Where each emitter writes.
     pub output: Output,
+    /// Where the app's model types come from, per target.
+    #[serde(default)]
+    pub models: Models,
 }
 
 /// Project-level paths.
@@ -156,6 +159,34 @@ impl Design {
 #[serde(transparent)]
 pub struct Output {
     directories: BTreeMap<Target, PathBuf>,
+}
+
+/// Where a target imports the app's model types from.
+///
+/// A model type is the app's, and every platform names its own module for it: a Swift module, a
+/// Kotlin package, a JavaScript package. One component cannot carry three names, so the project
+/// says them once here and every emitter writes the import its target needs.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Models {
+    modules: BTreeMap<Target, String>,
+}
+
+impl Models {
+    /// The module this target imports models from, when the project names one.
+    pub fn module(&self, target: &Target) -> Option<&str> {
+        self.modules.get(target).map(String::as_str)
+    }
+
+    /// Whether the project names a module for any target at all.
+    pub fn is_empty(&self) -> bool {
+        self.modules.is_empty()
+    }
+
+    /// Name a target's module.
+    pub fn set(&mut self, target: Target, module: impl Into<String>) {
+        self.modules.insert(target, module.into());
+    }
 }
 
 impl Output {
