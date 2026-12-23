@@ -10,8 +10,9 @@ if [ -x ".local/rust/current/bin/cargo" ]; then
     export PATH
 fi
 
+root="$(pwd)"
 cargo build --quiet --bin weft
-weft="$(pwd)/target/debug/weft"
+weft="$root/target/debug/weft"
 
 if command -v swift > /dev/null 2>&1; then
     echo "verify-plugins: SwiftPM"
@@ -35,6 +36,43 @@ fi
 if command -v bun > /dev/null 2>&1; then
     echo "verify-plugins: Vite"
     (cd plugins/vite && bun install --silent > /dev/null 2>&1 && bun run check)
+
+    # Type-checking a plugin says nothing about whether a build runs it, so a real Vite build
+    # runs it against a project and the generated Vue is read back.
+    work="$(mktemp -d)"
+    "$weft" --root "$work" init > /dev/null
+    cat > "$work/package.json" <<'PACKAGE'
+{
+  "name": "weft-vite-check",
+  "private": true,
+  "type": "module"
+}
+PACKAGE
+    cat > "$work/vite.config.ts" <<CONFIG
+import { defineConfig } from 'vite'
+import weft from '$root/plugins/vite/src/index.ts'
+
+export default defineConfig({
+  plugins: [weft({ build: true })],
+  build: { write: false, rollupOptions: { input: 'main.ts' } },
+})
+CONFIG
+    printf 'export const hello = 1\n' > "$work/main.ts"
+    if (cd "$work" && bun add --silent vite > /dev/null 2>&1 \
+        && WEFT="$weft" bunx vite build > /dev/null 2>&1); then
+        placed="$(sed -n 's/^web *= *"\([^"]*\)".*/\1/p' "$work/weft.config" | head -1)"
+        generated="$work/$placed/Greeting.vue"
+        if [ -f "$generated" ] && grep -q "weft-vstack" "$generated"; then
+            echo "verify-plugins: the Vite build generated Vue into $placed"
+        else
+            echo "verify-plugins: the Vite build wrote no Greeting.vue under $placed" >&2
+            rm -rf "$work"
+            exit 1
+        fi
+    else
+        echo "verify-plugins: vite could not run; that check was skipped" >&2
+    fi
+    rm -rf "$work"
 else
     echo "verify-plugins: no bun; the Vite check was skipped" >&2
 fi
@@ -46,6 +84,51 @@ if command -v gradle > /dev/null 2>&1; then
     else
         echo "verify-plugins: gradle could not build; the check was skipped" >&2
     fi
+
+    # Compiling a plugin says nothing about whether its task generates, so the task is run
+    # against a project and the generated Kotlin is read back.
+    work="$(mktemp -d)"
+    "$weft" --root "$work" init --language compose > /dev/null
+    cat > "$work/settings.gradle.kts" <<SETTINGS
+rootProject.name = "weft-generate-check"
+
+pluginManagement {
+    includeBuild("$root/plugins/gradle")
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+SETTINGS
+    printf 'plugins {\n    id("dev.weft")\n}\n' > "$work/build.gradle.kts"
+    if (cd "$work" && WEFT="$weft" gradle --quiet weftGenerate > /dev/null 2>&1); then
+        # Where the project says, not where the plugin guesses: the declared output decides
+        # whether Gradle thinks the task is up to date.
+        placed="$(sed -n 's/^android *= *"\([^"]*\)".*/\1/p' "$work/weft.config" | head -1)"
+        generated="$work/$placed/Greeting.kt"
+        if [ -f "$generated" ] && grep -q "fun Greeting" "$generated"; then
+            echo "verify-plugins: the Gradle task generated Compose into $placed"
+        else
+            echo "verify-plugins: weftGenerate wrote no Greeting.kt under $placed" >&2
+            rm -rf "$work"
+            exit 1
+        fi
+        # A second run has nothing to do, which is what the declared inputs and output are for.
+        again="$(cd "$work" && WEFT="$weft" gradle weftGenerate 2>&1 || true)"
+        case "$again" in
+          *"Task :weftGenerate UP-TO-DATE"*)
+            echo "verify-plugins: and the second run had nothing to do"
+            ;;
+          *)
+            echo "verify-plugins: weftGenerate ran again on an unchanged project" >&2
+            rm -rf "$work"
+            exit 1
+            ;;
+        esac
+    else
+        echo "verify-plugins: gradle could not run the task; that check was skipped" >&2
+    fi
+    rm -rf "$work"
 else
     echo "verify-plugins: no gradle; the Gradle check was skipped" >&2
 fi

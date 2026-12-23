@@ -21,3 +21,11 @@ Each plugin can put that binary there, in its own idiom: `npx weft-sync` from th
 own when there is nothing to run, because a web build already reaches the network; the other two
 ask, because a Gradle build is often offline by policy and a `SwiftPM` prebuild plugin has no
 network at all. [docs/install.md](../docs/install.md) has the whole picture.
+
+## What proves each one
+
+`tools/verify-plugins.sh` compiles all three and then runs them: the `SwiftPM` plugin through a
+consumer package whose only source Weft writes, the Gradle task against a project it generates
+Kotlin into, and a real Vite build that leaves the generated Vue behind. A second Gradle run has
+to report nothing to do, because the task declares its inputs and its output and Gradle caches on
+them. The Vite dev server's watcher is the one path a script does not drive.

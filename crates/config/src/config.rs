@@ -29,7 +29,10 @@ pub struct Config {
     /// Where each emitter writes.
     pub output: Output,
     /// Where the app's model types come from, per target.
-    #[serde(default)]
+    ///
+    /// A project with no model types needs none of this, so an empty table is left out of the
+    /// file rather than written as a heading with nothing under it.
+    #[serde(default, skip_serializing_if = "Models::is_empty")]
     pub models: Models,
 }
 
