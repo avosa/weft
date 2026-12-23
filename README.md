@@ -1,0 +1,76 @@
+<div align="center">
+
+# Weft
+
+**One component, three native apps. Weft compiles a component written in Vue, SwiftUI or
+Compose into ordinary SwiftUI, Jetpack Compose and Vue 3 source code, ahead of time, with no
+runtime, bridge or JavaScript engine inside your apps.**
+
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE.md)
+[![platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20Web-informational.svg)](#what-you-get)
+
+[What you get](#what-you-get) &nbsp;&middot;&nbsp;
+[How it works](#how-it-works) &nbsp;&middot;&nbsp;
+[Authoring](#authoring) &nbsp;&middot;&nbsp;
+[Documentation](docs/) &nbsp;&middot;&nbsp;
+[Contributing](CONTRIBUTING.md)
+
+</div>
+
+## What you get
+
+Three native apps that share one design and one component, and still feel like themselves.
+Nothing extra ships: the output is plain Swift, Kotlin and TypeScript that your existing build
+compiles, debugs and profiles like any other screen.
+
+| | |
+| --- | --- |
+| In your app | Nothing. No engine, no interpreter, no JavaScript runtime, no custom element set |
+| Native look | Real `SwiftUI`, Compose and HTML components, or your own, through adapters |
+| Authoring | Vue 3, `SwiftUI` or Compose, whichever a developer already knows |
+| Shared exactly | Layout, spacing, radii, colours, type scale, content, brand components |
+| Native on purpose | System fonts, toggles, pickers, sheets, back gestures, ripples, text scaling |
+| Adaptive | Five width classes from phone to desktop monitor, enforced by the compiler |
+| Leaving | `weft eject` turns any generated file into ordinary hand-written code |
+
+## How it works
+
+Three readers turn each authoring language into one typed, versioned intermediate
+representation. Three emitters turn that into idiomatic source for each platform, generated
+against the exact toolchain versions your project declares.
+
+```
+Vue, SwiftUI or Compose  ->  Weft IR  ->  SwiftUI views, Compose functions, Vue components
+```
+
+One Rust core powers every surface, so a component compiles identically in Xcode, Android
+Studio, VS Code, CI and the browser playground. See [docs/architecture.md](docs/architecture.md).
+
+## Authoring
+
+Each component has exactly one source file, in one language. The other two are generated,
+marked read-only, and overwritten on every build. `weft transfer` changes which language owns a
+component; Weft never syncs an edit from a generated file back to the source.
+
+## Errors that teach
+
+Every diagnostic names the line, explains the rule in plain English and suggests the fix.
+
+```
+$ weft explain E0200
+```
+
+[docs/diagnostics.md](docs/diagnostics.md) lists every one.
+
+## Install
+
+Weft is pre-release and builds from source.
+
+```sh
+cargo build --release
+./target/release/weft explain --list
+```
+
+## Licence
+
+Apache 2.0. See [LICENSE.md](LICENSE.md) and [NOTICE.md](NOTICE.md).
