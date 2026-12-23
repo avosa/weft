@@ -147,6 +147,7 @@ dependencies = [
  "plugin",
  "read-vue",
  "tokens",
+ "toml",
 ]
 
 [[package]]

@@ -1,0 +1,478 @@
+//! `weft init`: look at what the project already is, and write the one file Weft needs.
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use config::{CONFIG_FILE, Config, TokenLayer};
+use diag::Color;
+use ir::Target;
+
+use crate::report;
+
+/// What was found in a project, which decides what `init` writes.
+#[derive(Debug, Default)]
+pub struct Found {
+    /// Whether an Xcode project or a Swift package is here.
+    pub ios: Option<PathBuf>,
+    /// Whether a Gradle build is here.
+    pub android: Option<PathBuf>,
+    /// Whether a `package.json` is here, and whether it names Nuxt.
+    pub web: Option<PathBuf>,
+    /// Whether the web project is a Nuxt one, which changes where components go.
+    pub nuxt: bool,
+}
+
+impl Found {
+    /// The targets a project looks like it wants.
+    pub fn targets(&self) -> Vec<Target> {
+        let mut out = Vec::new();
+        if self.ios.is_some() {
+            out.push(Target::known(Target::IOS));
+        }
+        if self.android.is_some() {
+            out.push(Target::known(Target::ANDROID));
+        }
+        if self.web.is_some() {
+            out.push(Target::known(Target::WEB));
+        }
+        // A project Weft recognises nothing in still gets all three, because that is the shape
+        // the question is usually asked in.
+        if out.is_empty() {
+            Target::builtin()
+        } else {
+            out
+        }
+    }
+
+    /// A line per thing found, for the report.
+    pub fn lines(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Some(path) = &self.ios {
+            out.push(format!("  ios      {}", path.display()));
+        }
+        if let Some(path) = &self.android {
+            out.push(format!("  android  {}", path.display()));
+        }
+        if let Some(path) = &self.web {
+            let what = if self.nuxt { "nuxt" } else { "vite" };
+            out.push(format!("  web      {} ({what})", path.display()));
+        }
+        out
+    }
+}
+
+/// Look for the projects Weft generates into.
+pub fn look(root: &Path) -> Found {
+    let mut found = Found::default();
+    let candidates = |names: &[&str]| -> Option<PathBuf> {
+        for name in names {
+            let direct = root.join(name);
+            if direct.exists() {
+                return Some(PathBuf::from(name));
+            }
+        }
+        // One level down covers the usual monorepo shape, where each app has its own directory.
+        let entries = std::fs::read_dir(root).ok()?;
+        let mut children: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        children.sort();
+        for child in children {
+            for name in names {
+                if child.join(name).exists() {
+                    return child
+                        .join(name)
+                        .strip_prefix(root)
+                        .ok()
+                        .map(Path::to_path_buf);
+                }
+            }
+        }
+        None
+    };
+
+    found.ios = candidates(&["Package.swift"]).or_else(|| find_xcode(root));
+    found.android = candidates(&["settings.gradle.kts", "settings.gradle"]);
+    found.web = candidates(&["package.json"]);
+    if let Some(package) = &found.web
+        && let Ok(text) = std::fs::read_to_string(root.join(package))
+    {
+        found.nuxt = text.contains("\"nuxt\"");
+    }
+    found
+}
+
+/// An Xcode project directory, which is a bundle rather than a file.
+fn find_xcode(root: &Path) -> Option<PathBuf> {
+    let entries = std::fs::read_dir(root).ok()?;
+    let mut children: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).collect();
+    children.sort();
+    children
+        .into_iter()
+        .find(|path| {
+            path.extension()
+                .is_some_and(|e| e == "xcodeproj" || e == "xcworkspace")
+        })
+        .and_then(|path| path.strip_prefix(root).ok().map(Path::to_path_buf))
+}
+
+/// The configuration a project of this shape wants.
+pub fn configure(found: &Found, name: &str) -> Config {
+    let mut config = Config {
+        project: config::ProjectPaths {
+            name: name.to_owned(),
+            components: vec![PathBuf::from("weft/components")],
+            adapters: PathBuf::from("weft/adapters"),
+            targets: found.targets(),
+        },
+        ..Config::default()
+    };
+
+    // Nuxt scans its own components directory, so pointing the output there is the whole
+    // integration; a plain Vite project imports from wherever it is told.
+    if found.nuxt {
+        config.output.place(
+            Target::known(Target::WEB),
+            web_root(found).join("app/components/weft"),
+        );
+    } else if let Some(package) = &found.web {
+        let root = package.parent().unwrap_or(Path::new("."));
+        config
+            .output
+            .place(Target::known(Target::WEB), root.join("src/weft/generated"));
+    }
+    if let Some(gradle) = &found.android {
+        let root = gradle.parent().unwrap_or(Path::new("."));
+        config.output.place(
+            Target::known(Target::ANDROID),
+            root.join("ui/src/main/kotlin/weft/generated"),
+        );
+    }
+    if let Some(swift) = &found.ios {
+        let root = swift.parent().unwrap_or(Path::new("."));
+        config
+            .output
+            .place(Target::known(Target::IOS), root.join("Generated/Weft"));
+    }
+
+    config.design.tokens = PathBuf::from("weft/tokens.json");
+    config.design.layers = vec![TokenLayer {
+        file: PathBuf::from("weft/tokens.dark.json"),
+        theme: ir::Theme::Dark,
+        width: None,
+    }];
+    config
+}
+
+/// The directory a web project lives in.
+fn web_root(found: &Found) -> PathBuf {
+    found
+        .web
+        .as_ref()
+        .and_then(|package| package.parent().map(Path::to_path_buf))
+        .unwrap_or_default()
+}
+
+/// Run the command.
+pub fn run(root: &Path, color: Color, force: bool) -> ExitCode {
+    let config_path = root.join(CONFIG_FILE);
+    if config_path.exists() && !force {
+        report::fail(
+            &format!("{} already exists", config_path.display()),
+            "run `weft init --force` to write it again, or edit the file you have",
+        );
+        return ExitCode::FAILURE;
+    }
+
+    let found = look(root);
+    let name = root
+        .canonicalize()
+        .ok()
+        .and_then(|path| path.file_name().map(|n| n.to_string_lossy().to_string()))
+        .unwrap_or_else(|| "app".to_owned());
+    let config = configure(&found, &name);
+
+    let mut written: Vec<PathBuf> = Vec::new();
+    if let Err(error) = write(&config_path, &config.to_toml(), &mut written) {
+        report::fail(&error, "check the directory is writable");
+        return ExitCode::FAILURE;
+    }
+    for (path, text) in sample(&config) {
+        let full = root.join(&path);
+        if full.exists() && !force {
+            continue;
+        }
+        if let Err(error) = write(&full, &text, &mut written) {
+            report::fail(&error, "check the directory is writable");
+            return ExitCode::FAILURE;
+        }
+    }
+
+    report::done(&format!(
+        "weft {} in {}",
+        crate::WEFT_VERSION,
+        root.display()
+    ));
+    if found.lines().is_empty() {
+        report::done("found no app to generate into yet, so all three targets are listed");
+    } else {
+        report::done("found");
+        for line in found.lines() {
+            report::done(&line);
+        }
+    }
+    report::done("wrote");
+    for path in &written {
+        report::done(&format!("  {}", path.display()));
+    }
+    report::done("");
+    report::done("Next: `weft check`, then `weft build`.");
+    let _ = color;
+    ExitCode::SUCCESS
+}
+
+/// Write one file, remembering it for the report.
+fn write(path: &Path, text: &str, written: &mut Vec<PathBuf>) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("{} could not be created: {error}", parent.display()))?;
+    }
+    std::fs::write(path, text)
+        .map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+    written.push(path.to_path_buf());
+    Ok(())
+}
+
+/// The sample a new project starts from: a token file, a dark layer, and one component.
+fn sample(config: &Config) -> Vec<(PathBuf, String)> {
+    let component = config
+        .project
+        .components
+        .first()
+        .cloned()
+        .unwrap_or_else(|| PathBuf::from("weft/components"));
+    vec![
+        (config.design.tokens.clone(), TOKENS.to_owned()),
+        (
+            config.design.layers.first().map_or_else(
+                || PathBuf::from("weft/tokens.dark.json"),
+                |layer| layer.file.clone(),
+            ),
+            DARK.to_owned(),
+        ),
+        (component.join("Greeting.ui.vue"), GREETING.to_owned()),
+        (
+            config.project.adapters.join("README.md"),
+            ADAPTERS.to_owned(),
+        ),
+    ]
+}
+
+const TOKENS: &str = r##"{
+  "$description": "The light appearance, at every width. Your reference platform's design.",
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#ffffff", "$description": "Behind everything" },
+    "ink": { "$value": "#1c1c1e", "$description": "Body text" },
+    "inkMuted": { "$value": "#6c6c70" },
+    "accent": { "$value": "#0a84ff" }
+  },
+  "space": {
+    "$type": "dimension",
+    "sm": { "$value": "8px" },
+    "md": { "$value": "12px" },
+    "lg": { "$value": "20px" }
+  },
+  "radius": {
+    "$type": "dimension",
+    "md": { "$value": "12px" }
+  },
+  "type": {
+    "$type": "typography",
+    "headline": { "$value": { "fontSize": "17px", "fontWeight": "semibold", "lineHeight": 1.3 } },
+    "body": { "$value": { "fontSize": "17px", "lineHeight": 1.4 } }
+  }
+}
+"##;
+
+const DARK: &str = r##"{
+  "$description": "The dark appearance. Only what differs from the base.",
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#000000" },
+    "ink": { "$value": "#f2f2f7" },
+    "inkMuted": { "$value": "#98989f" },
+    "accent": { "$value": "#0a84ff" }
+  }
+}
+"##;
+
+const GREETING: &str = r#"<script setup lang="ts">
+const props = defineProps<{ name: string }>()
+const emit = defineEmits<{ greet: [] }>()
+</script>
+
+<template>
+  <VStack :spacing="space.md" :padding="space.lg" :background="color.surface" width="fill">
+    <Text :type="type.headline" :foreground="color.ink">Hello, {{ name }}</Text>
+    <Text :type="type.body" :foreground="color.inkMuted">
+      One source. Three apps. Edit this file and run `weft build`.
+    </Text>
+    <Button a11y-label="Say hello" @tap="emit('greet')">
+      <Text :type="type.headline" :foreground="color.accent">Say hello</Text>
+    </Button>
+  </VStack>
+</template>
+"#;
+
+const ADAPTERS: &str = r#"# Adapters
+
+An adapter says what a component name becomes on each target, and whether it is **brand**
+(identical everywhere, driven by tokens) or **platform** (the native control).
+
+```toml
+# goss.toml
+[Avatar]
+kind = "brand"
+ios = "GossAvatar"
+android = "GossAvatar"
+web = "GAvatar"
+
+[MapView]
+kind = "extern"
+```
+
+Any key that is not `kind` or `doc` names a target, so a target Weft does not yet write is
+adapted for the same way as one it does.
+"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "weft-init-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_project_with_nothing_in_it_gets_all_three_targets() {
+        let found = Found::default();
+        assert_eq!(found.targets().len(), 3);
+        assert_eq!(found.lines(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn finds_each_app_at_the_root_and_one_level_down() {
+        let dir = temp();
+        std::fs::write(dir.join("Package.swift"), "// swift-tools-version:6.3\n").unwrap();
+        std::fs::create_dir_all(dir.join("web")).unwrap();
+        std::fs::write(
+            dir.join("web/package.json"),
+            "{\"dependencies\":{\"vue\":\"3.5\"}}",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.join("android")).unwrap();
+        std::fs::write(dir.join("android/settings.gradle.kts"), "").unwrap();
+
+        let found = look(&dir);
+        assert_eq!(found.ios.as_deref(), Some(Path::new("Package.swift")));
+        assert_eq!(
+            found.android.as_deref(),
+            Some(Path::new("android/settings.gradle.kts"))
+        );
+        assert_eq!(found.web.as_deref(), Some(Path::new("web/package.json")));
+        assert!(!found.nuxt);
+        assert_eq!(found.targets().len(), 3);
+    }
+
+    #[test]
+    fn a_nuxt_project_writes_where_nuxt_already_looks() {
+        let dir = temp();
+        std::fs::create_dir_all(dir.join("web")).unwrap();
+        std::fs::write(
+            dir.join("web/package.json"),
+            "{\"devDependencies\":{\"nuxt\":\"^4\"}}",
+        )
+        .unwrap();
+        let found = look(&dir);
+        assert!(found.nuxt);
+        let config = configure(&found, "app");
+        assert_eq!(
+            config.output_dir(&Target::known(Target::WEB)),
+            PathBuf::from("web/app/components/weft")
+        );
+    }
+
+    #[test]
+    fn a_plain_vite_project_writes_under_its_own_source() {
+        let dir = temp();
+        std::fs::write(
+            dir.join("package.json"),
+            "{\"dependencies\":{\"vue\":\"3.5\"}}",
+        )
+        .unwrap();
+        let config = configure(&look(&dir), "app");
+        assert_eq!(
+            config.output_dir(&Target::known(Target::WEB)),
+            PathBuf::from("src/weft/generated")
+        );
+    }
+
+    #[test]
+    fn the_sample_is_a_component_a_token_file_and_a_dark_layer() {
+        let config = configure(&Found::default(), "app");
+        let files: Vec<String> = sample(&config)
+            .into_iter()
+            .map(|(path, _)| path.display().to_string())
+            .collect();
+        assert!(files.contains(&"weft/tokens.json".to_owned()), "{files:?}");
+        assert!(
+            files.contains(&"weft/tokens.dark.json".to_owned()),
+            "{files:?}"
+        );
+        assert!(
+            files.contains(&"weft/components/Greeting.ui.vue".to_owned()),
+            "{files:?}"
+        );
+    }
+
+    #[test]
+    fn the_written_config_round_trips() {
+        let config = configure(&Found::default(), "app");
+        let back: Config = toml::from_str(&config.to_toml()).unwrap();
+        assert_eq!(config, back);
+    }
+
+    #[test]
+    fn the_sample_component_passes_every_rule() {
+        let dir = temp();
+        assert_eq!(run(&dir, Color::Never, false), ExitCode::SUCCESS);
+        let mut report = diag::Report::new();
+        let loaded = crate::check::load(&dir, &mut report);
+        let loaded = loaded.unwrap_or_else(|| panic!("{}", report.render(Color::Never, false)));
+        assert!(
+            !report.has_errors(),
+            "{}",
+            report.render(Color::Never, false)
+        );
+        assert_eq!(loaded.components.len(), 1);
+        assert_eq!(loaded.components[0].name, "Greeting");
+    }
+
+    #[test]
+    fn a_second_init_refuses_unless_forced() {
+        let dir = temp();
+        assert_eq!(run(&dir, Color::Never, false), ExitCode::SUCCESS);
+        assert_eq!(run(&dir, Color::Never, false), ExitCode::FAILURE);
+        assert_eq!(run(&dir, Color::Never, true), ExitCode::SUCCESS);
+    }
+}

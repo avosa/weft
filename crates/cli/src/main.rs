@@ -1,11 +1,16 @@
 //! The `weft` command line.
 
+mod audit;
 mod build;
 mod check;
+mod dev;
 mod doctor;
+mod init;
+mod manage;
 mod registry;
 mod report;
 mod targets;
+mod upgrade;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -70,8 +75,29 @@ enum Command {
         #[arg(long)]
         list: bool,
     },
+    /// Write the one file Weft needs, and a component to start from.
+    Init {
+        /// Write over what is already there.
+        #[arg(long)]
+        force: bool,
+    },
     /// Read every component and run every rule, writing nothing.
     Check,
+    /// Read an existing codebase and report what already fits the subset. Changes nothing.
+    Audit {
+        /// The directory to look in.
+        directory: PathBuf,
+
+        /// Only look at files one language claims.
+        #[arg(long)]
+        language: Option<String>,
+    },
+    /// Watch the sources and regenerate as they change.
+    Dev {
+        /// Generate once and return, which is what a test does.
+        #[arg(long)]
+        once: bool,
+    },
     /// Generate every target's source.
     Build {
         /// Also write the intermediate representation, which another tool can read.
@@ -88,8 +114,34 @@ enum Command {
     },
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
+    /// Resolve the toolchain profile and pin it, for an upgrade of anything.
+    Upgrade {
+        /// Rewrite weft.lock rather than only reporting.
+        #[arg(long)]
+        write: bool,
+    },
     /// List the targets this build can write, and the languages it can read.
     Targets,
+    /// Take a generated file out of Weft's hands, as ordinary code nobody regenerates.
+    Eject {
+        /// The generated file.
+        file: PathBuf,
+    },
+    /// Make another language the source for a component.
+    Transfer {
+        /// The component's name.
+        component: String,
+
+        /// The language to make the source.
+        #[arg(long = "to")]
+        to: String,
+    },
+    /// Rewrite every Weft source file in the project's own formatting.
+    Fmt {
+        /// Report what would change without changing it.
+        #[arg(long)]
+        check: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -109,10 +161,20 @@ fn main() -> ExitCode {
                 explain(code.as_deref().unwrap_or_default(), color)
             }
         }
+        Command::Init { force } => init::run(&root, color, force),
         Command::Check => check::run(&root, color),
+        Command::Audit {
+            directory,
+            language,
+        } => audit::run(&root, &directory, language, color),
+        Command::Dev { once } => dev::run(&root, color, once),
         Command::Build { ir, dry_run, check } => build::run(&root, color, ir, dry_run, check),
         Command::Doctor => doctor::run(&root, color),
+        Command::Upgrade { write } => upgrade::run(&root, color, write),
         Command::Targets => targets::run(),
+        Command::Eject { file } => manage::eject(&root, &file, color),
+        Command::Transfer { component, to } => manage::transfer(&root, &component, &to, color),
+        Command::Fmt { check } => manage::fmt(&root, color, check),
     }
 }
 

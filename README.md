@@ -65,6 +65,15 @@ Every diagnostic names the line, explains the rule in plain English and suggests
 $ weft explain E0200
 ```
 
+## Day one
+
+```sh
+weft init     # look at the project, write one config file and a component to start from
+weft check    # read every component and run every rule
+weft build    # write the generated source
+weft dev      # watch and regenerate
+```
+
 [docs/diagnostics.md](docs/diagnostics.md) lists every one.
 
 ## Install
