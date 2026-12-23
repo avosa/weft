@@ -1,0 +1,203 @@
+//! Writing an expression the way a person writes it in each of the three languages.
+
+use emit::number;
+use ir::{BinaryOp, Builtin, Expr};
+
+/// Which language an expression is being written for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dialect {
+    /// `TypeScript`, as a Vue template and `<script setup>` read it.
+    TypeScript,
+    /// Swift, as the `SwiftUI` reader reads it.
+    Swift,
+    /// Kotlin, as the Compose reader reads it.
+    Kotlin,
+}
+
+impl Dialect {
+    /// How a token is spelled: `color.ink` in a template, `WeftColor.ink` in native code.
+    pub fn token_name(self, written: &str) -> String {
+        let Some((group, name)) = written.split_once('.') else {
+            return written.to_owned();
+        };
+        match self {
+            Self::TypeScript => written.to_owned(),
+            Self::Swift | Self::Kotlin => {
+                format!("Weft{}.{name}", emit::upper_camel(group))
+            }
+        }
+    }
+
+    /// How the absence of a value is spelled.
+    const fn nothing(self) -> &'static str {
+        match self {
+            Self::TypeScript => "undefined",
+            Self::Swift => "nil",
+            Self::Kotlin => "null",
+        }
+    }
+
+    /// How a binary operator is spelled.
+    const fn operator(self, op: BinaryOp) -> &'static str {
+        match op {
+            BinaryOp::Add => "+",
+            BinaryOp::Subtract => "-",
+            BinaryOp::Multiply => "*",
+            BinaryOp::Divide => "/",
+            BinaryOp::Remainder => "%",
+            // TypeScript has two equalities and only one of them is sane.
+            BinaryOp::Equal => match self {
+                Self::TypeScript => "===",
+                _ => "==",
+            },
+            BinaryOp::NotEqual => match self {
+                Self::TypeScript => "!==",
+                _ => "!=",
+            },
+            BinaryOp::Less => "<",
+            BinaryOp::LessOrEqual => "<=",
+            BinaryOp::Greater => ">",
+            BinaryOp::GreaterOrEqual => ">=",
+            BinaryOp::And => "&&",
+            BinaryOp::Or => "||",
+            BinaryOp::Coalesce => match self {
+                Self::Kotlin => "?:",
+                _ => "??",
+            },
+        }
+    }
+}
+
+/// One expression, parenthesised only where precedence needs it.
+pub fn write(expr: &Expr, dialect: Dialect) -> String {
+    match expr {
+        Expr::Text { value, .. } => quoted(value, dialect),
+        Expr::Int { value, .. } => value.to_string(),
+        Expr::Number { value, .. } => number(*value),
+        Expr::Bool { value, .. } => value.to_string(),
+        Expr::Nothing { .. } => dialect.nothing().to_owned(),
+        Expr::Token { token, .. } => dialect.token_name(&token.written()),
+        Expr::Ref { name, path, .. } => {
+            let mut text = name.clone();
+            for part in path {
+                text.push('.');
+                text.push_str(part);
+            }
+            text
+        }
+        Expr::Index { list, index, .. } => {
+            format!("{}[{}]", write(list, dialect), write(index, dialect))
+        }
+        Expr::Call {
+            builtin,
+            receiver,
+            args,
+            ..
+        } => call(*builtin, receiver, args, dialect),
+        Expr::Unary { op, operand, .. } => {
+            let inner = write(operand, dialect);
+            let inner = if needs_brackets(operand) {
+                format!("({inner})")
+            } else {
+                inner
+            };
+            format!("{}{inner}", op.symbol())
+        }
+        Expr::Binary {
+            op, left, right, ..
+        } => binary(*op, left, right, dialect),
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => conditional(condition, then, otherwise, dialect),
+    }
+}
+
+/// A call, in the spelling each reader reads it back from.
+fn call(builtin: Builtin, receiver: &Expr, args: &[Expr], dialect: Dialect) -> String {
+    let target = write(receiver, dialect);
+    let written: Vec<String> = args.iter().map(|arg| write(arg, dialect)).collect();
+    let joined = written.join(", ");
+    match dialect {
+        // A template reads a call with no arguments as a property: `items.count`.
+        Dialect::TypeScript => {
+            if builtin.arity() == 0 {
+                format!("{target}.{}", builtin.name())
+            } else {
+                format!("{target}.{}({joined})", builtin.name())
+            }
+        }
+        Dialect::Swift => match builtin {
+            Builtin::Count => format!("{target}.count"),
+            Builtin::IsEmpty => format!("{target}.isEmpty"),
+            Builtin::Trim => format!("{target}.trimmingCharacters()"),
+            Builtin::Uppercase => format!("{target}.uppercased()"),
+            Builtin::Lowercase => format!("{target}.lowercased()"),
+            Builtin::Round => format!("{target}.rounded()"),
+            Builtin::Text => format!("String({target})"),
+            other => format!("{target}.{}({joined})", other.name()),
+        },
+        Dialect::Kotlin => match builtin {
+            Builtin::Count => format!("{target}.size"),
+            Builtin::IsEmpty => format!("{target}.isEmpty()"),
+            Builtin::Trim => format!("{target}.trim()"),
+            Builtin::Uppercase => format!("{target}.uppercase()"),
+            Builtin::Lowercase => format!("{target}.lowercase()"),
+            Builtin::Round => format!("round({target})"),
+            Builtin::Min => format!("minOf({target}, {joined})"),
+            Builtin::Max => format!("maxOf({target}, {joined})"),
+            Builtin::Clamp => format!("{target}.coerceIn({joined})"),
+            Builtin::Text => format!("{target}.toString()"),
+        },
+    }
+}
+
+/// A binary operation, bracketed only where a tighter operator is nested inside a looser one.
+fn binary(op: BinaryOp, left: &Expr, right: &Expr, dialect: Dialect) -> String {
+    let side = |expr: &Expr, right_hand: bool| -> String {
+        let text = write(expr, dialect);
+        let tighter = match expr {
+            Expr::Binary { op: inner, .. } => {
+                inner.precedence() < op.precedence()
+                    || (right_hand && inner.precedence() == op.precedence())
+            }
+            Expr::Conditional { .. } => true,
+            _ => false,
+        };
+        if tighter { format!("({text})") } else { text }
+    };
+    format!(
+        "{} {} {}",
+        side(left, false),
+        dialect.operator(op),
+        side(right, true)
+    )
+}
+
+/// A choice between two values, which Kotlin writes as an `if` expression.
+fn conditional(condition: &Expr, then: &Expr, otherwise: &Expr, dialect: Dialect) -> String {
+    let condition = write(condition, dialect);
+    let then = write(then, dialect);
+    let otherwise = write(otherwise, dialect);
+    match dialect {
+        Dialect::Kotlin => format!("if ({condition}) {then} else {otherwise}"),
+        _ => format!("{condition} ? {then} : {otherwise}"),
+    }
+}
+
+/// Whether an expression needs brackets before an operator can be put in front of it.
+fn needs_brackets(expr: &Expr) -> bool {
+    matches!(expr, Expr::Binary { .. } | Expr::Conditional { .. })
+}
+
+/// A string literal, in the quotes the language uses.
+pub fn quoted(text: &str, dialect: Dialect) -> String {
+    let escaped = text.replace('\\', "\\\\");
+    match dialect {
+        // A Vue attribute is written in double quotes, so the expression inside uses single ones.
+        Dialect::TypeScript => format!("'{}'", escaped.replace('\'', "\\'")),
+        _ => format!("\"{}\"", escaped.replace('"', "\\\"")),
+    }
+}

@@ -26,6 +26,7 @@ read-swift = { workspace = true }
 read-vue = { workspace = true }
 tokens = { workspace = true }
 clap = { workspace = true }
+author = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]

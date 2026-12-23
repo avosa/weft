@@ -1,0 +1,389 @@
+//! Writing a component as the Jetpack Compose a person edits.
+
+use emit::Writer;
+use ir::{Action, Component, Element, ElementKind, Node, Primitive, TextPart, Type, Value, Width};
+
+use crate::expr::{Dialect, quoted, write as expression};
+
+const KOTLIN: Dialect = Dialect::Kotlin;
+
+/// The whole file: the composable, its parameters, its state and its body.
+pub fn write(component: &Component) -> String {
+    let mut out = Writer::spaces();
+    for import in &component.imports {
+        out.line(format!("import {}.{}", import.module, import.name));
+    }
+    if !component.imports.is_empty() {
+        out.blank();
+    }
+    out.line("@Composable");
+    let parameters = self::parameters(component);
+    if parameters.is_empty() {
+        out.line(format!("fun {}() {{", component.name));
+    } else {
+        out.line(format!("fun {}(", component.name));
+        out.indented(|out| {
+            for parameter in &parameters {
+                out.line(format!("{parameter},"));
+            }
+        });
+        out.line(") {");
+    }
+    out.indented(|out| {
+        for state in &component.state {
+            out.line(format!(
+                "var {} by remember {{ mutableStateOf({}) }}",
+                state.name,
+                expression(&state.initial, KOTLIN)
+            ));
+        }
+        for computed in &component.computed {
+            out.line(format!(
+                "val {} = remember {{ {} }}",
+                computed.name,
+                expression(&computed.expr, KOTLIN)
+            ));
+        }
+        node(out, &component.body);
+    });
+    out.line("}");
+    out.finish()
+}
+
+/// The props and the events, as the parameters a composable takes.
+fn parameters(component: &Component) -> Vec<String> {
+    let mut out = Vec::new();
+    for prop in &component.props {
+        out.push(format!("{}: {}", prop.name, kotlin_type(&prop.ty)));
+    }
+    for event in &component.events {
+        let params: Vec<String> = event.params.iter().map(|p| kotlin_type(&p.ty)).collect();
+        out.push(format!(
+            "on{}: ({}) -> Unit = {{}}",
+            emit::upper_camel(&event.name),
+            params.join(", ")
+        ));
+    }
+    out
+}
+
+/// One node of the view tree.
+fn node(out: &mut Writer, node: &Node) {
+    match node {
+        Node::Element { element } => view(out, element),
+        Node::Text { parts, .. } => out.line(format!("Text({})", text(parts))),
+        Node::Fragment { children, .. } => {
+            for child in children {
+                self::node(out, child);
+            }
+        }
+        Node::Conditional {
+            branches, fallback, ..
+        } => {
+            for (index, branch) in branches.iter().enumerate() {
+                let word = if index == 0 { "if" } else { "} else if" };
+                out.line(format!(
+                    "{word} ({}) {{",
+                    expression(&branch.condition, KOTLIN)
+                ));
+                out.indented(|out| self::node(out, &branch.body));
+            }
+            if let Some(fallback) = fallback {
+                out.line("} else {");
+                out.indented(|out| self::node(out, fallback));
+            }
+            out.line("}");
+        }
+        Node::Each {
+            item,
+            list,
+            key,
+            body,
+            ..
+        } => {
+            out.block(
+                format!(
+                    "items({}, key = {{ {} }}) {{ {item} ->",
+                    expression(list, KOTLIN),
+                    key_of(key, item)
+                ),
+                "}",
+                |out| self::node(out, body),
+            );
+        }
+        // Compose reads no width arms from a file, so the base arm is what a person wrote.
+        Node::Adaptive { arms, .. } => {
+            if let Some(arm) = arms.base() {
+                self::node(out, arm);
+            }
+        }
+    }
+}
+
+/// A loop's key, which is `it` when it is the item itself.
+fn key_of(key: &ir::Expr, item: &str) -> String {
+    let written = expression(key, KOTLIN);
+    if written == item {
+        "it".to_owned()
+    } else {
+        written
+    }
+}
+
+/// One element: its call, its arguments and its block.
+fn view(out: &mut Writer, element: &Element) {
+    let name = match &element.kind {
+        ElementKind::Primitive { primitive } => match primitive {
+            Primitive::VStack | Primitive::Scroll => "Column",
+            Primitive::HStack => "Row",
+            Primitive::ZStack => "Box",
+            Primitive::List => "LazyColumn",
+            Primitive::Divider => "HorizontalDivider",
+            Primitive::Image => "WeftImage",
+            other => other.name(),
+        }
+        .to_owned(),
+        ElementKind::Component { name } | ElementKind::Extern { name } => name.clone(),
+    };
+
+    let mut arguments: Vec<String> = Vec::new();
+    if let Some(parts) = inline_text(element) {
+        arguments.push(text(parts));
+    }
+    if let Some(handler) = element.handlers.first() {
+        arguments.push(format!("onClick = {}", action(&handler.action)));
+    }
+    let chain = modifier_chain(element);
+    if !chain.is_empty() {
+        arguments.push(format!("modifier = Modifier{}", chain.join("")));
+    }
+    for attribute in &element.attributes {
+        let Some(value) = attribute.value.base() else {
+            continue;
+        };
+        if modifier_name(&attribute.name).is_some() || attribute.name == "slot" {
+            continue;
+        }
+        let written = value_text(value);
+        arguments.push(match attribute.name.as_str() {
+            "spacing" => {
+                let axis = if element.kind.primitive() == Some(Primitive::HStack) {
+                    "horizontalArrangement"
+                } else {
+                    "verticalArrangement"
+                };
+                format!("{axis} = Arrangement.spacedBy({written})")
+            }
+            "align" => {
+                let axis = if element.kind.primitive() == Some(Primitive::HStack) {
+                    "verticalAlignment"
+                } else {
+                    "horizontalAlignment"
+                };
+                format!(
+                    "{axis} = Alignment.{}",
+                    emit::upper_camel(&written_keyword(value))
+                )
+            }
+            "type" => format!("style = {written}"),
+            "foreground" => format!("color = {written}"),
+            "line-limit" => format!("maxLines = {written}"),
+            other => format!("{} = {written}", emit::lower_camel(other)),
+        });
+    }
+
+    let children: Vec<&Node> = element
+        .children
+        .iter()
+        .filter(|child| !matches!(child, Node::Text { .. }) || inline_text(element).is_none())
+        .collect();
+
+    // One line where it fits the width the project writes at, and one argument per line where
+    // it does not, which is how Kotlin is laid out by hand.
+    let one_line = format!("{name}({})", arguments.join(", "));
+    let fits = out.depth() * 4 + one_line.len() + 2 <= 96;
+
+    if children.is_empty() {
+        if arguments.is_empty() {
+            out.line(format!("{name}()"));
+        } else if fits {
+            out.line(one_line);
+        } else {
+            out.line(format!("{name}("));
+            out.indented(|out| {
+                for argument in &arguments {
+                    out.line(format!("{argument},"));
+                }
+            });
+            out.line(")");
+        }
+        return;
+    }
+
+    if arguments.is_empty() {
+        out.line(format!("{name} {{"));
+    } else if fits {
+        out.line(format!("{one_line} {{"));
+    } else {
+        out.line(format!("{name}("));
+        out.indented(|out| {
+            for argument in &arguments {
+                out.line(format!("{argument},"));
+            }
+        });
+        out.line(") {");
+    }
+    out.indented(|out| {
+        for child in children {
+            node(out, child);
+        }
+    });
+    out.line("}");
+}
+
+/// The text an element writes as its first argument rather than as a child.
+fn inline_text(element: &Element) -> Option<&[TextPart]> {
+    if element.kind.primitive() != Some(Primitive::Text) {
+        return None;
+    }
+    match element.children.first() {
+        Some(Node::Text { parts, .. }) => Some(parts),
+        _ => None,
+    }
+}
+
+/// The modifier an attribute is written as, where it is written as one.
+fn modifier_name(name: &str) -> Option<&'static str> {
+    match name {
+        "padding" => Some("padding"),
+        "background" => Some("background"),
+        "opacity" => Some("alpha"),
+        "radius" => Some("clip"),
+        "width" => Some("width"),
+        _ => None,
+    }
+}
+
+/// Every modifier the element carries, in the order a reader reads them back.
+fn modifier_chain(element: &Element) -> Vec<String> {
+    let mut out = Vec::new();
+    for attribute in &element.attributes {
+        let Some(modifier) = modifier_name(&attribute.name) else {
+            continue;
+        };
+        let Some(value) = attribute.value.base() else {
+            continue;
+        };
+        if let Value::Width { width } = value {
+            out.push(match width {
+                Width::Fit => String::new(),
+                Width::Fill => ".fillMaxWidth()".to_owned(),
+                Width::Max { limit } => format!(".widthIn(max = {})", emit::number(*limit)),
+                Width::Fixed { value } => format!(".width({})", emit::number(*value)),
+            });
+            continue;
+        }
+        let written = value_text(value);
+        out.push(match modifier {
+            "clip" => format!(".clip(RoundedCornerShape({written}))"),
+            other => format!(".{other}({written})"),
+        });
+    }
+    if let Some(label) = &element.a11y.label {
+        out.push(format!(
+            ".semantics {{ contentDescription = {} }}",
+            value_text(label)
+        ));
+    }
+    if element.a11y.merge_children {
+        out.push(".semantics(mergeDescendants = true) {}".to_owned());
+    }
+    if element.a11y.hidden {
+        out.push(".clearAndSetSemantics {}".to_owned());
+    }
+    out.retain(|modifier| !modifier.is_empty());
+    out
+}
+
+/// A value as the Kotlin expression that reads back as it.
+fn value_text(value: &Value) -> String {
+    match value {
+        Value::Token { token } => KOTLIN.token_name(&token.written()),
+        Value::Expr { expr } => expression(expr, KOTLIN),
+        Value::Keyword { keyword } => quoted(keyword, KOTLIN),
+        Value::Width { width } => match width {
+            Width::Fit => "Modifier".to_owned(),
+            Width::Fill => "Modifier.fillMaxWidth()".to_owned(),
+            Width::Max { limit } => format!("Modifier.widthIn(max = {})", emit::number(*limit)),
+            Width::Fixed { value } => format!("Modifier.width({})", emit::number(*value)),
+        },
+    }
+}
+
+/// The word a keyword value holds, for an alignment that is written as a name.
+fn written_keyword(value: &Value) -> String {
+    match value {
+        Value::Keyword { keyword } => keyword.clone(),
+        other => value_text(other),
+    }
+}
+
+/// What a handler does, as the lambda a control takes.
+fn action(action: &Action) -> String {
+    match action {
+        Action::Emit { event, args } => {
+            let written: Vec<String> = args.iter().map(|arg| expression(arg, KOTLIN)).collect();
+            format!(
+                "{{ on{}({}) }}",
+                emit::upper_camel(event),
+                written.join(", ")
+            )
+        }
+        Action::SetState { name, value } => {
+            format!("{{ {name} = {} }}", expression(value, KOTLIN))
+        }
+        Action::ToggleState { name } => format!("{{ {name} = !{name} }}"),
+    }
+}
+
+/// Text as the literal or the template a reader reads back.
+fn text(parts: &[TextPart]) -> String {
+    match parts {
+        [TextPart::Literal { text }] => quoted(text, KOTLIN),
+        [TextPart::Interpolation { expr }] => expression(expr, KOTLIN),
+        many => {
+            let inner: String = many
+                .iter()
+                .map(|part| match part {
+                    TextPart::Literal { text } => text.clone(),
+                    TextPart::Interpolation { expr } => {
+                        format!("${{{}}}", expression(expr, KOTLIN))
+                    }
+                })
+                .collect();
+            format!("\"{inner}\"")
+        }
+    }
+}
+
+/// A Weft type as the Kotlin a person writes.
+fn kotlin_type(ty: &Type) -> String {
+    match ty {
+        // An enum crosses the boundary as the text of its case, which is what the reader reads.
+        Type::Text | Type::Enum { .. } => "String".to_owned(),
+        Type::Int => "Int".to_owned(),
+        Type::Number => "Double".to_owned(),
+        Type::Bool => "Boolean".to_owned(),
+        Type::Model { name, .. } => name.clone(),
+        Type::Token { kind } => match kind {
+            ir::TokenKind::Number => "Double".to_owned(),
+            _ => "String".to_owned(),
+        },
+        Type::List { of } => format!("List<{}>", kotlin_type(of)),
+        Type::Optional { of } => format!("{}?", kotlin_type(of)),
+        Type::Callback { params } => {
+            let parameters: Vec<String> = params.iter().map(kotlin_type).collect();
+            format!("({}) -> Unit", parameters.join(", "))
+        }
+    }
+}

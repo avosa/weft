@@ -11,7 +11,9 @@ repository = "https://github.com/avosa/weft"
 authors = ["Weft authors"]
 
 [workspace.dependencies]
+author = { path = "crates/author" }
 config = { path = "crates/config" }
+conformance = { path = "crates/conformance" }
 diag = { path = "crates/diag" }
 emit = { path = "crates/emit" }
 emit-compose = { path = "crates/emit-compose" }

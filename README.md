@@ -54,8 +54,12 @@ published IR. [docs/extending.md](docs/extending.md) is the guide.
 ## Authoring
 
 Each component has exactly one source file, in one language. The other two are generated,
-marked read-only, and overwritten on every build. `weft transfer` changes which language owns a
-component; Weft never syncs an edit from a generated file back to the source.
+marked read-only, and overwritten on every build. Weft never syncs an edit from a generated file
+back to the source.
+
+`weft import` turns a component an application already has into a Weft source, in its own
+language or another one. `weft transfer` changes which language owns a component: it writes the
+new source, removes the old one, and refuses anything that would not survive the move.
 
 ## Errors that teach
 

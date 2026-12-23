@@ -116,11 +116,27 @@ cut, which happens when the first application adopts Weft.
 - `cargo run --example kotlin-tree -p read-compose`, which prints a Kotlin file's grammar shape, for
   checking a reader against the real tree rather than against an assumption about it.
 
+- `author`, which writes a component back out as source a person edits, in any of the three
+  languages. An emitter writes code for an application to run; this writes code to be changed, so
+  a token is `color.ink` rather than a resolved value and nothing about previews appears. Every
+  writer round-trips: authoring a component and reading the result gives the IR it started from,
+  and that is a test rather than a claim.
+- `weft import`, which turns a component an application already has into a Weft source, in its own
+  language or another one, with `--as`, `--dry-run` and `--into`. The written source is read back
+  and compared before anything reaches the disk, so an import that would lose something fails
+  instead of quietly dropping it.
+
 ### Changed
 
 - Crates are named for what they do, with no prefix: `diag`, `config`, `ir`, `tokens`,
   `read-vue`, `pass`, `plugin`, `emit`, `emit-swiftui`, `emit-compose`, `emit-vue`, `cli`. The
   repository is already called Weft, and the binary still is.
+- `weft transfer` now writes the new source and removes the old one, rather than reporting the
+  step a person would have to take by hand. One component still has exactly one source.
+- A component's name comes from its file name up to the first dot, so an application's own
+  `Card.swift` reads as `Card` just as `Card.ui.swift` does. That is what lets `weft import` read
+  a file that was never named for Weft.
+- The help on a loop with no key of its own no longer suggests Vue's spelling in a Kotlin file.
 - A `v-for`'s names are in scope for everything the element carries, not only its list, so an
   accessibility label or a handler can read the item. Its `:key` belongs to the loop rather than
   riding along as an attribute, which is what the other two languages already did.

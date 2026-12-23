@@ -289,8 +289,8 @@ impl Checker<'_> {
                     .message("this loop has no key of its own")
                     .at(self.path(), span, "here")
                     .help(
-                        "add `:key=\"item.id\"`, so every platform's lazy container keeps the \
-                         right item when the list changes",
+                        "key each item by something of its own, such as an id, so every \
+                         platform's lazy container keeps the right item when the list changes",
                     ),
             );
         }
