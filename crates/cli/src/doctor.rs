@@ -49,12 +49,50 @@ pub fn run(root: &Path, color: Color) -> ExitCode {
     }
 
     report_tokens(&project, &mut diagnostics);
+    report_binary(&project);
 
     let failed = report::print(&diagnostics, color);
     if failed {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+/// Say which Weft the project pins, and whether the binary running is that one.
+///
+/// A build plugin runs the project-local binary, so a laptop running a different one by hand is
+/// the kind of difference that shows up as an unexplained diff later.
+fn report_binary(project: &config::Project) {
+    let Some(lock) = project.lock.as_ref() else {
+        report::done(&format!(
+            "  {:<16} no weft.lock; run `weft upgrade --write` to pin this release",
+            "pinned weft"
+        ));
+        return;
+    };
+    let state = if lock.weft == crate::WEFT_VERSION {
+        format!("{} (this binary)", lock.weft)
+    } else {
+        format!(
+            "{}, and this binary is {}; run `sh tools/weft-sync`",
+            lock.weft,
+            crate::WEFT_VERSION
+        )
+    };
+    report::done(&format!("  {:<16} {state}", "pinned weft"));
+
+    let local = project.path(".local/weft/current/bin/weft");
+    if local.exists() {
+        report::done(&format!("  {:<16} {}", "installed at", local.display()));
+    }
+    if !lock.binaries.is_empty() {
+        let triples: Vec<&str> = lock.binaries.keys().map(String::as_str).collect();
+        report::done(&format!(
+            "  {:<16} {}",
+            "digests pinned",
+            triples.join(", ")
+        ));
     }
 }
 

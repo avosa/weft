@@ -121,6 +121,18 @@ cut, which happens when the first application adopts Weft.
   a token is `color.ink` rather than a resolved value and nothing about previews appears. Every
   writer round-trips: authoring a component and reading the result gives the IR it started from,
   and that is a test rather than a claim.
+- Distribution. `tools/weft-sync` installs the release a project pins into `.local/weft`, where
+  all three build plugins already look, on a machine with no Rust. The same thing exists in each
+  ecosystem's own idiom: `npx weft-sync` from `@weft/vite`, a `weftInstall` Gradle task, and a
+  `weft-install` `SwiftPM` command plugin. Every archive is verified against the digest published
+  beside it, or against one a team pinned in `weft.lock` under `[binaries]`, and a mismatch stops
+  the install.
+- `.github/workflows/release.yml`, which builds a binary for every supported host on a `v` tag,
+  with the digest beside each archive and the installer published with them.
+- `tools/verify-install.sh`, which packages a release from the binary this checkout builds and
+  runs all three installers against it, including the case where the digest does not match.
+- `tools/workflow-check.sh`, because a workflow that does not parse fails on the first tag.
+- `weft doctor` says which release the project pins and whether the running binary is that one.
 - Width-class snapshots. Every generated component is rendered at all five classes by Vue's own
   server renderer and compared with `snapshots/web`, so a change in what a layout decision does
   shows up as a diff rather than as a surprise. `tools/snapshot-web.sh --bless` rewrites them.

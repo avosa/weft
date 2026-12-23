@@ -15,3 +15,9 @@ build time and writes source files, and the application depends on nothing from 
 In order: the `WEFT` environment variable, a project-local `.local/weft/current/bin/weft`, then
 `weft` on `PATH`. A team that pins the release in `weft.lock` gets the same bytes everywhere;
 one that does not gets whatever is installed, and `weft doctor` says so.
+
+Each plugin can put that binary there, in its own idiom: `npx weft-sync` from the Vite package,
+`./gradlew weftInstall`, and `swift package plugin weft-install`. The Vite plugin does it on its
+own when there is nothing to run, because a web build already reaches the network; the other two
+ask, because a Gradle build is often offline by policy and a `SwiftPM` prebuild plugin has no
+network at all. [docs/install.md](../docs/install.md) has the whole picture.

@@ -21,6 +21,13 @@ pub struct Lock {
     pub config_digest: String,
     /// The versions each `auto` resolved to, keyed by the `[targets]` key.
     pub resolved: BTreeMap<String, String>,
+    /// The digest of the released binary for each host triple, where a team pins them.
+    ///
+    /// A pin here is what `tools/weft-sync` checks the archive against, instead of trusting the
+    /// digest published beside it. Weft never writes these itself: a release cannot know its own
+    /// digest, so pinning one is a decision a team makes after a release exists.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub binaries: BTreeMap<String, String>,
 }
 
 impl Lock {
@@ -34,12 +41,23 @@ impl Lock {
                 .iter()
                 .map(|(tool, version)| (tool.key().to_owned(), version.to_string()))
                 .collect(),
+            binaries: BTreeMap::new(),
         }
     }
 
     /// Whether the lock was written from this configuration.
     pub fn matches(&self, config: &Config) -> bool {
         self.config_digest == digest(config)
+    }
+
+    /// The digest a team pinned for one host triple, if they pinned one.
+    pub fn binary(&self, triple: &str) -> Option<&str> {
+        self.binaries.get(triple).map(String::as_str)
+    }
+
+    /// Keep the digests an existing lock pinned, which a rewrite must never drop.
+    pub fn keep_binaries(&mut self, previous: &Self) {
+        self.binaries.clone_from(&previous.binaries);
     }
 
     /// The version a toolchain resolved to, if the lock records one.

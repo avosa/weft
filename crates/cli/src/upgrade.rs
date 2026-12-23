@@ -22,7 +22,11 @@ pub fn run(root: &Path, color: Color, write: bool) -> ExitCode {
     };
 
     let resolved = config::resolve_auto(&project);
-    let lock = Lock::new(crate::WEFT_VERSION, IR_VERSION, &project.config, &resolved);
+    let mut lock = Lock::new(crate::WEFT_VERSION, IR_VERSION, &project.config, &resolved);
+    // A digest a team pinned for a released binary is theirs, not Weft's, so a rewrite keeps it.
+    if let Some(existing) = project.lock.as_ref() {
+        lock.keep_binaries(existing);
+    }
 
     report::done(&format!(
         "weft {} in {}",

@@ -1,0 +1,149 @@
+#!/bin/sh
+# Installs the Weft binary a project pins into a project-local prefix, so a team that writes
+# components needs no Rust at all. The pin lives in weft.lock and nowhere else.
+#
+#   sh tools/weft-sync                 the version weft.lock names
+#   sh tools/weft-sync 0.3.1           a version, for a first install before a lock exists
+#   WEFT_RELEASE_BASE=... sh …         somewhere other than the published releases
+#
+# The archive's digest is checked against the one weft.lock pins when it pins one, and against the
+# one published beside the archive otherwise. A mismatch stops the install.
+set -eu
+
+root="${WEFT_ROOT:-$(pwd)}"
+while [ ! -f "$root/weft.lock" ] && [ ! -f "$root/weft.config" ] && [ "$root" != "/" ]; do
+    root="$(dirname "$root")"
+done
+[ "$root" = "/" ] && root="${WEFT_ROOT:-$(pwd)}"
+
+lock="$root/weft.lock"
+ver="${1:-}"
+if [ -z "$ver" ] && [ -f "$lock" ]; then
+    ver="$(sed -n 's/^weft *= *"\([^"]*\)".*/\1/p' "$lock" | head -1)"
+fi
+if [ -z "$ver" ]; then
+    echo "weft-sync: no version given and no weft.lock to read one from" >&2
+    echo "weft-sync: run \`weft upgrade --write\`, or name a version: sh tools/weft-sync 0.1.0" >&2
+    exit 1
+fi
+
+case "$(uname -m)" in
+  arm64|aarch64) arch=aarch64 ;;
+  x86_64|amd64) arch=x86_64 ;;
+  *) echo "weft-sync: unsupported architecture $(uname -m)" >&2; exit 1 ;;
+esac
+
+exe=
+ext=tar.gz
+case "$(uname -s)" in
+  Darwin) vendor=apple-darwin ;;
+  Linux)
+    if (ldd --version 2>&1 || true) | grep -qi musl; then
+        vendor=unknown-linux-musl
+    else
+        vendor=unknown-linux-gnu
+    fi
+    ;;
+  MINGW*|MSYS*|CYGWIN*|Windows_NT)
+    vendor=pc-windows-msvc
+    exe=.exe
+    ext=zip
+    ;;
+  *) echo "weft-sync: unsupported host $(uname -s)" >&2; exit 1 ;;
+esac
+triple="$arch-$vendor"
+
+dest="$root/.local/weft/$ver"
+current="$root/.local/weft/current"
+
+link_current() {
+    if [ -n "$exe" ]; then
+        if [ -d "$current" ] || [ -L "$current" ]; then
+            cmd //c rmdir "$(cygpath -w "$current")" > /dev/null 2>&1 || {
+                echo "weft-sync: $current is not a junction; remove it and retry" >&2
+                exit 1
+            }
+        fi
+        cmd //c mklink //J "$(cygpath -w "$current")" "$(cygpath -w "$dest")" > /dev/null
+    else
+        ln -sfn "$dest" "$current"
+    fi
+}
+
+digest_of() {
+    if command -v shasum > /dev/null 2>&1; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    else
+        sha256sum "$1" | cut -d' ' -f1
+    fi
+}
+
+if [ -x "$dest/bin/weft$exe" ] \
+    && [ "$("$dest/bin/weft$exe" --version 2> /dev/null | tr -d '\r' | cut -d' ' -f2)" = "$ver" ]; then
+    link_current
+    echo "weft-sync: weft $ver already installed at $dest"
+    exit 0
+fi
+
+name="weft-$ver-$triple"
+base="${WEFT_RELEASE_BASE:-https://github.com/avosa/weft/releases/download/v$ver}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fetch() {
+    case "$base" in
+      file://*) cp "${base#file://}/$1" "$2" 2> /dev/null ;;
+      /*) cp "$base/$1" "$2" 2> /dev/null ;;
+      *) curl --proto '=https' --tlsv1.2 -fsSL "$base/$1" -o "$2" ;;
+    esac
+}
+
+echo "weft-sync: fetching weft $ver for $triple"
+if ! fetch "$name.$ext" "$tmp/$name.$ext"; then
+    echo "weft-sync: no release of weft $ver for $triple at $base" >&2
+    echo "weft-sync: build it instead with \`sh tools/toolchain-sync && cargo build --release\`" >&2
+    exit 1
+fi
+
+# A digest pinned in weft.lock wins over the one published beside the archive: a team that has
+# written one down is saying they do not want whatever the release says today.
+expected=""
+if [ -f "$lock" ]; then
+    expected="$(sed -n "s/^$triple *= *\"\([0-9a-f]*\)\".*/\1/p" "$lock" | head -1)"
+fi
+if [ -z "$expected" ]; then
+    if fetch "$name.$ext.sha256" "$tmp/digest"; then
+        expected="$(cut -d' ' -f1 < "$tmp/digest")"
+    else
+        echo "weft-sync: no digest published for $name; refusing to install unverified" >&2
+        exit 1
+    fi
+fi
+
+actual="$(digest_of "$tmp/$name.$ext")"
+if [ "$expected" != "$actual" ]; then
+    echo "weft-sync: digest mismatch for $name" >&2
+    echo "weft-sync:   expected $expected" >&2
+    echo "weft-sync:   found    $actual" >&2
+    exit 1
+fi
+
+mkdir -p "$tmp/unpacked"
+if [ "$ext" = zip ]; then
+    unzip -q "$tmp/$name.$ext" -d "$tmp/unpacked"
+else
+    tar -xzf "$tmp/$name.$ext" -C "$tmp/unpacked"
+fi
+
+binary="$(find "$tmp/unpacked" -type f -name "weft$exe" | head -1)"
+[ -n "$binary" ] || { echo "weft-sync: $name holds no weft binary" >&2; exit 1; }
+
+rm -rf "$dest"
+mkdir -p "$dest/bin"
+cp "$binary" "$dest/bin/weft$exe"
+chmod +x "$dest/bin/weft$exe"
+link_current
+
+echo "weft-sync: weft $ver installed at $dest"
+echo "weft-sync: the build plugins find it there; add it to PATH to run it by hand:"
+echo "  export PATH=\"$current/bin:\$PATH\""
