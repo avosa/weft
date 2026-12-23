@@ -2,6 +2,8 @@
 # at the root is ignored until it is claimed here, so a stray file never lands.
 /*
 !/.gitignore
+!/.github/
+!/.github/**
 !/.githooks/
 !/.githooks/**
 !/Cargo.toml
@@ -9,6 +11,11 @@
 !/rust-toolchain.toml
 !/rustfmt.toml
 !/clippy.toml
+!/.rust-version
+!/flake.nix
+!/flake.lock
+!/nix/
+!/nix/**
 !/deny.toml
 !/LICENSE.md
 !/NOTICE.md
@@ -28,7 +35,8 @@
 !/tests/
 !/tests/**
 
-# Build output anywhere in the tree.
+# The project-local toolchain tools/toolchain-sync installs, and build output anywhere.
+/.local/
 target/
 **/target/
 .DS_Store

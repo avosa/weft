@@ -1,0 +1,6 @@
+#!/bin/sh
+# The gate on what is about to be committed. A failure here is cheaper than a failure on main.
+set -e
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+exec sh tools/gate.sh --fast

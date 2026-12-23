@@ -24,3 +24,7 @@ cut, which happens when the first application adopts Weft.
 - Token layers, so a dark file and a per-width file are declared once in `weft.config`, and a
   colour that is the same in light and dark is reported.
 - `examples/tokens`, a working token set in all three layers.
+- The toolchain: the Rust version pinned in one file, fetched by the digest the release channel
+  publishes, installed either into a Nix shell or into a project-local prefix by one command on a
+  machine with neither Rust nor Nix.
+- Git hooks running the gate, a commit-message check, and a shell-script check.

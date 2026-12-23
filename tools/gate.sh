@@ -1,7 +1,31 @@
 #!/bin/sh
 # The whole gate, in the order a failure is cheapest to read: formatting, lints, tests, build.
+# With --fast, the release build is left out, which is what the pre-commit hook runs.
 set -eu
 cd "$(dirname "$0")/.."
+
+# The project-local toolchain tools/toolchain-sync installs comes first, so the gate never lints
+# with whatever happens to be on PATH.
+if [ -x ".local/rust/current/bin/cargo" ]; then
+    PATH="$(pwd)/.local/rust/current/bin:$PATH"
+    export PATH
+fi
+
+command -v cargo > /dev/null 2>&1 || {
+    echo "gate: no cargo on PATH; run sh tools/toolchain-sync, or sh nix/ensure.sh develop" >&2
+    exit 1
+}
+
+pinned="$(tr -d ' \t\r\n' < .rust-version)"
+found="$(cargo --version | cut -d' ' -f2)"
+if [ "$pinned" != "$found" ]; then
+    echo "gate: this is cargo $found and .rust-version pins $pinned" >&2
+    echo "gate: run sh tools/toolchain-sync to install the pinned toolchain" >&2
+    exit 1
+fi
+
+fast=0
+[ "${1:-}" = "--fast" ] && fast=1
 
 run() {
     printf '\033[1;34m==>\033[0m %s\n' "$1"
@@ -12,7 +36,10 @@ run() {
 run "formatting" cargo fmt --all -- --check
 run "lints" cargo clippy --all-targets --all-features -- -D warnings
 run "tests" cargo test --all-features
-run "release build" cargo build --release
+if [ "$fast" -eq 0 ]; then
+    run "release build" cargo build --release
+fi
+run "shell scripts" sh tools/shell-check.sh
 run "diagnostics table" sh tools/diagnostics.sh --check
 
 printf '\033[1;32m==>\033[0m gate passed\n'

@@ -1,0 +1,12 @@
+#!/bin/sh
+# The commit message says what changed and the one thing a reader would not guess. It never
+# names a tool, a model or a process, and it never runs past the width a terminal shows.
+set -e
+root="$(git rev-parse --show-toplevel)"
+msg="$1"
+case "$msg" in
+  /*) ;;
+  *) msg="$PWD/$msg" ;;
+esac
+cd "$root"
+exec sh tools/commit-check.sh "$msg"
