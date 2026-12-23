@@ -81,6 +81,16 @@ cut, which happens when the first application adopts Weft.
   what stopped the rest, by diagnostic, most common first.
 - `weft eject`, which takes a generated file out of Weft's hands as ordinary code.
 - `weft transfer`, `weft fmt` and `weft upgrade`.
+- `weft build --target` and `--out`, so a build tool that sandboxes its writes, as `SwiftPM`
+  does, can hand Weft a directory it owns.
+- The build plugins: a `SwiftPM` build-tool plugin, a Gradle plugin with a cacheable task, and a
+  Vite plugin that watches the shared sources and passes Weft's own diagnostics through. Each
+  finds `weft.config` by walking up, and each uses the binary `WEFT` names, then the
+  project-local toolchain, then `PATH`.
+- `weft lsp`, one language server for every editor, publishing the same diagnostics the terminal
+  prints, help line and all.
+- `tools/verify-plugins.sh`, which compiles and runs the `SwiftPM` plugin through a consumer
+  package, type-checks the Vite plugin against Vite's own types, and compiles the Gradle plugin.
 
 ### Changed
 

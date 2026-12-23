@@ -109,7 +109,7 @@ pub fn changes(before: &Seen, after: &Seen) -> Vec<String> {
 /// Regenerate, reporting whatever the build reports.
 fn generate(root: &Path, color: Color) {
     let before = std::time::Instant::now();
-    let code = build::run(root, color, false, false, false);
+    let code = build::run(root, color, &build::Options::default());
     let elapsed = before.elapsed();
     if code == ExitCode::SUCCESS {
         report::done(&format!("  in {} ms", elapsed.as_millis()));

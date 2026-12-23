@@ -61,7 +61,14 @@ pub fn run(root: &Path, color: Color, write: bool) -> ExitCode {
             report::done("weft.lock is current.");
         }
         // What the generated code would become, without writing any of it.
-        return build::run(root, color, false, true, false);
+        return build::run(
+            root,
+            color,
+            &build::Options {
+                dry_run: true,
+                ..build::Options::default()
+            },
+        );
     }
 
     let path = project.lock_path();

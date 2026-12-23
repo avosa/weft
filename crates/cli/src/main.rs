@@ -6,6 +6,7 @@ mod check;
 mod dev;
 mod doctor;
 mod init;
+mod lsp;
 mod manage;
 mod registry;
 mod report;
@@ -111,6 +112,14 @@ enum Command {
         /// Fail when anything on disk is not what this Weft would write.
         #[arg(long)]
         check: bool,
+
+        /// Generate only this target. Repeat for more than one.
+        #[arg(long = "target", value_name = "ID")]
+        targets: Vec<String>,
+
+        /// Write into this directory rather than where the configuration says. One target only.
+        #[arg(long, value_name = "DIR")]
+        out: Option<PathBuf>,
     },
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
@@ -120,6 +129,8 @@ enum Command {
         #[arg(long)]
         write: bool,
     },
+    /// Speak the Language Server Protocol, so an editor shows the same diagnostics.
+    Lsp,
     /// List the targets this build can write, and the languages it can read.
     Targets,
     /// Take a generated file out of Weft's hands, as ordinary code nobody regenerates.
@@ -168,9 +179,26 @@ fn main() -> ExitCode {
             language,
         } => audit::run(&root, &directory, language, color),
         Command::Dev { once } => dev::run(&root, color, once),
-        Command::Build { ir, dry_run, check } => build::run(&root, color, ir, dry_run, check),
+        Command::Build {
+            ir,
+            dry_run,
+            check,
+            targets,
+            out,
+        } => build::run(
+            &root,
+            color,
+            &build::Options {
+                write_ir: ir,
+                dry_run,
+                check,
+                only: targets,
+                out,
+            },
+        ),
         Command::Doctor => doctor::run(&root, color),
         Command::Upgrade { write } => upgrade::run(&root, color, write),
+        Command::Lsp => lsp::run(&root),
         Command::Targets => targets::run(),
         Command::Eject { file } => manage::eject(&root, &file, color),
         Command::Transfer { component, to } => manage::transfer(&root, &component, &to, color),
