@@ -8,7 +8,7 @@ struct Greeting: WeftComponent {
 
   var body: some View {
     VStack(spacing: WeftSpace.md) {
-      Text(title)
+      Text("Hello \(title), welcome")
         .weftType(WeftType.headline)
         .foregroundStyle(WeftColor.ink)
       Text(detail)

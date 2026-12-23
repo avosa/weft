@@ -14,7 +14,7 @@ fun Greeting(
             .background(WeftColor.surface),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
     ) {
-        Text(title, style = WeftType.headline, color = WeftColor.ink)
+        Text("Hello ${title}, welcome", style = WeftType.headline, color = WeftColor.ink)
         Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
         Button(
             onClick = { onOpen() },

@@ -72,6 +72,16 @@ CONFIG
     else
         echo "verify-plugins: vite could not run; that check was skipped" >&2
     fi
+
+    # The dev server's watcher is the half a person works against, so it is driven too: the
+    # source is changed and the generated file has to change with it.
+    if (cd "$work" && WEFT="$weft" bun "$root/tools/vite-watch.ts" "$work" "$root"); then
+        :
+    else
+        echo "verify-plugins: the Vite dev server did not regenerate on a change" >&2
+        rm -rf "$work"
+        exit 1
+    fi
     rm -rf "$work"
 else
     echo "verify-plugins: no bun; the Vite check was skipped" >&2

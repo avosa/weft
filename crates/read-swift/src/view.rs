@@ -387,7 +387,7 @@ impl View<'_> {
             // An unlabelled first argument to `Text` is its content.
             None if name == "Text" => {
                 element.children.push(IrNode::Text {
-                    parts: vec![text_part(value, self.scope, self.path)?],
+                    parts: text_parts(value, self.scope, self.path)?,
                     span: node.span(),
                 });
             }
@@ -770,25 +770,39 @@ fn number(node: Node<'_>) -> Option<f64> {
 }
 
 /// One piece of text, which may be an interpolation.
-fn text_part(
+fn text_parts(
     node: Node<'_>,
     scope: &Scope,
     path: &std::path::Path,
-) -> Result<TextPart, Diagnostic> {
-    if node.kind() == "line_string_literal" {
-        // Interpolation inside a string is what Weft writes for a value in text.
-        if let Some(interpolation) = node.find("interpolated_expression")
-            && let Some(inner) = interpolation.children().first().copied()
-        {
-            return Ok(TextPart::Interpolation {
-                expr: expr::read(inner, scope, path)?,
-            });
+) -> Result<Vec<TextPart>, Diagnostic> {
+    if node.kind() != "line_string_literal" {
+        return Ok(vec![TextPart::Interpolation {
+            expr: expr::read(node, scope, path)?,
+        }]);
+    }
+    // A string holds its literal runs and its interpolations in the order they were written, and
+    // text that mixes them is the ordinary case: "Hello \(name), welcome".
+    let mut parts = Vec::new();
+    for child in node.children() {
+        match child.kind() {
+            "line_str_text" => parts.push(TextPart::Literal {
+                text: child.text().to_owned(),
+            }),
+            "interpolated_expression" => {
+                let Some(inner) = child.children().first().copied() else {
+                    continue;
+                };
+                parts.push(TextPart::Interpolation {
+                    expr: expr::read(inner, scope, path)?,
+                });
+            }
+            _ => {}
         }
-        return Ok(TextPart::Literal {
+    }
+    if parts.is_empty() {
+        parts.push(TextPart::Literal {
             text: expr::string_text(node),
         });
     }
-    Ok(TextPart::Interpolation {
-        expr: expr::read(node, scope, path)?,
-    })
+    Ok(parts)
 }

@@ -337,7 +337,7 @@ impl View<'_> {
             Some("overflow") => {}
             None if name == "Text" => {
                 element.children.push(IrNode::Text {
-                    parts: vec![text_part(value, self.scope, self.path)?],
+                    parts: text_parts(value, self.scope, self.path)?,
                     span: node.span(),
                 });
             }
@@ -834,22 +834,39 @@ fn number(node: Node<'_>) -> Option<f64> {
 }
 
 /// One piece of text, which may be an interpolation.
-fn text_part(
+fn text_parts(
     node: Node<'_>,
     scope: &Scope,
     path: &std::path::Path,
-) -> Result<TextPart, Diagnostic> {
-    if node.kind() == "string_literal" {
-        if let Some(inner) = expr::interpolation(node) {
-            return Ok(TextPart::Interpolation {
-                expr: expr::read(inner, scope, path)?,
-            });
+) -> Result<Vec<TextPart>, Diagnostic> {
+    if node.kind() != "string_literal" {
+        return Ok(vec![TextPart::Interpolation {
+            expr: expr::read(node, scope, path)?,
+        }]);
+    }
+    // A template holds its literal runs and its interpolations in the order they were written,
+    // and text that mixes them is the ordinary case: "Hello ${name}, welcome".
+    let mut parts = Vec::new();
+    for child in node.children() {
+        match child.kind() {
+            "string_content" => parts.push(TextPart::Literal {
+                text: child.text().to_owned(),
+            }),
+            "interpolation" | "interpolated_expression" | "interpolated_identifier" => {
+                let Some(inner) = expr::interpolation(child) else {
+                    continue;
+                };
+                parts.push(TextPart::Interpolation {
+                    expr: expr::read(inner, scope, path)?,
+                });
+            }
+            _ => {}
         }
-        return Ok(TextPart::Literal {
+    }
+    if parts.is_empty() {
+        parts.push(TextPart::Literal {
             text: expr::string_text(node),
         });
     }
-    Ok(TextPart::Interpolation {
-        expr: expr::read(node, scope, path)?,
-    })
+    Ok(parts)
 }

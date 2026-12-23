@@ -6,6 +6,7 @@ const props = defineProps<{
   live: boolean
   names: string[]
   note?: string
+  size: 'small' | 'large'
 }>()
 const emit = defineEmits<{ pick: [string, number]; close: [] }>()
 const expanded = ref(false)

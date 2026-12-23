@@ -77,7 +77,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
     }
 
     let mut signature = Signature::default();
-    read_parameters(path, declaration, &mut signature, report);
+    read_parameters(path, root, declaration, &mut signature, report);
 
     let Some(body) = declaration
         .child_of("function_body")
@@ -131,6 +131,62 @@ pub fn component_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Every enum class of plain cases the file declares, by name.
+fn enums_in(root: Node<'_>) -> Vec<(String, Vec<String>)> {
+    let mut found = Vec::new();
+    for declaration in root.children_of("class_declaration") {
+        let Some(enumeration) = declaration.child_of("enum_class_body") else {
+            continue;
+        };
+        let Some(name) = declaration
+            .child_of("identifier")
+            .map(|node| node.text().to_owned())
+        else {
+            continue;
+        };
+        let cases: Vec<String> = enumeration
+            .children_of("enum_entry")
+            .into_iter()
+            .filter_map(|entry| {
+                entry
+                    .child_of("identifier")
+                    .map(|node| node.text().to_owned())
+            })
+            .collect();
+        if !cases.is_empty() {
+            found.push((name, cases));
+        }
+    }
+    found
+}
+
+/// A model type that names one of the file's own enums is that set of cases.
+///
+/// Kotlin spells a case in upper camel and Weft keeps the name the way a template writes it, so
+/// the cases are lowered the way every other keyword is.
+fn named_enum(ty: Type, enums: &[(String, Vec<String>)]) -> Type {
+    match ty {
+        Type::Model { ref name, .. } => match enums.iter().find(|(known, _)| known == name) {
+            Some((_, cases)) => Type::Enum {
+                cases: cases.iter().map(|case| lower_first(case)).collect(),
+            },
+            None => ty,
+        },
+        Type::List { of } => Type::list(named_enum(*of, enums)),
+        Type::Optional { of } => Type::optional(named_enum(*of, enums)),
+        other => other,
+    }
+}
+
+/// `small` from `Small`, leaving the rest of the name alone.
+fn lower_first(name: &str) -> String {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.to_lowercase().chain(chars).collect(),
+        None => name.to_owned(),
+    }
+}
+
 /// The documentation written immediately above `node`, when there is any.
 ///
 /// A doc comment is a sibling of what it documents, so this reads backwards from the declaration
@@ -180,6 +236,7 @@ struct Signature {
 /// Read every parameter, as the prop or event it stands for.
 fn read_parameters(
     path: &Path,
+    root: Node<'_>,
     declaration: Node<'_>,
     signature: &mut Signature,
     report: &mut Report,
@@ -187,6 +244,9 @@ fn read_parameters(
     let Some(parameters) = declaration.child_of("function_value_parameters") else {
         return;
     };
+    // An `enum class Size` beside the composable is how Kotlin names a prop's fixed set, and Weft
+    // keeps the cases so every target can check them.
+    let enums = enums_in(root);
     for parameter in parameters.children_of("parameter") {
         let name = parameter
             .child_of("identifier")
@@ -219,7 +279,7 @@ fn read_parameters(
             continue;
         };
 
-        match ty::read(annotation) {
+        match ty::read(annotation).map(|ty| named_enum(ty, &enums)) {
             Ok(Type::Callback { params }) => {
                 signature.scope.bind(&name, Binding::Prop);
                 signature.events.push(Event {

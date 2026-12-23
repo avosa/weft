@@ -22,6 +22,12 @@ pub fn write(component: &Component) -> String {
     if let Some(doc) = &component.doc {
         out.block_comment("/**", " * ", " */", doc);
     }
+    // A prop of a fixed set of names is an enum class, declared where the reader looks for it.
+    for (name, cases) in enums(component) {
+        let written: Vec<String> = cases.iter().map(|case| emit::upper_camel(case)).collect();
+        out.line(format!("enum class {name} {{ {} }}", written.join(", ")));
+        out.blank();
+    }
     out.line("@Composable");
     let parameters = self::parameters(component);
     if parameters.is_empty() {
@@ -60,7 +66,11 @@ pub fn write(component: &Component) -> String {
 fn parameters(component: &Component) -> Vec<String> {
     let mut out = Vec::new();
     for prop in &component.props {
-        out.push(format!("{}: {}", prop.name, kotlin_type(&prop.ty)));
+        let ty = match innermost(&prop.ty) {
+            Type::Enum { .. } => named_type(&prop.ty, &emit::upper_camel(&prop.name)),
+            _ => kotlin_type(&prop.ty),
+        };
+        out.push(format!("{}: {ty}", prop.name));
     }
     for event in &component.events {
         let params: Vec<String> = event.params.iter().map(|p| kotlin_type(&p.ty)).collect();
@@ -443,6 +453,38 @@ fn text(parts: &[TextPart]) -> String {
                 .collect();
             format!("\"{inner}\"")
         }
+    }
+}
+
+/// The enums a component's props name, each with its cases.
+fn enums(component: &Component) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    for prop in &component.props {
+        let Type::Enum { cases } = innermost(&prop.ty) else {
+            continue;
+        };
+        let name = emit::upper_camel(&prop.name);
+        if !found.iter().any(|(known, _)| *known == name) {
+            found.push((name, cases.clone()));
+        }
+    }
+    found
+}
+
+/// The type inside a list or an optional, which is where an enum hides.
+fn innermost(ty: &Type) -> &Type {
+    match ty {
+        Type::List { of } | Type::Optional { of } => innermost(of),
+        other => other,
+    }
+}
+
+/// A type whose innermost part is the named enum, keeping any list or optional around it.
+fn named_type(ty: &Type, name: &str) -> String {
+    match ty {
+        Type::List { of } => format!("List<{}>", named_type(of, name)),
+        Type::Optional { of } => format!("{}?", named_type(of, name)),
+        _ => name.to_owned(),
     }
 }
 

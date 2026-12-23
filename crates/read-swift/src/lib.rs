@@ -167,6 +167,10 @@ fn read_members<'a>(
     let body = declaration.child_of("class_body")?;
     let mut found: Option<Node<'a>> = None;
 
+    // A nested `enum Size: String` is how Swift names a prop's fixed set, and Weft keeps the
+    // cases so every target can check them.
+    let enums = enums_in(body);
+
     for property in body.children_of("property_declaration") {
         let name = property
             .child_of("pattern")
@@ -180,7 +184,7 @@ fn read_members<'a>(
             signature.fixed_layout = property.text().contains("true");
             continue;
         }
-        read_property(path, property, &name, signature, report);
+        read_property(path, property, &name, &enums, signature, report);
     }
 
     if found.is_none() {
@@ -190,6 +194,50 @@ fn read_members<'a>(
                 .at(path, declaration.span(), "declared here")
                 .help("add `var body: some View { … }`"),
         );
+    }
+    found
+}
+
+/// A model type that names one of the struct's own enums is that set of cases.
+fn named_enum(ty: Type, enums: &[(String, Vec<String>)]) -> Type {
+    match ty {
+        Type::Model { ref name, .. } => match enums.iter().find(|(known, _)| known == name) {
+            Some((_, cases)) => Type::Enum {
+                cases: cases.clone(),
+            },
+            None => ty,
+        },
+        Type::List { of } => Type::list(named_enum(*of, enums)),
+        Type::Optional { of } => Type::optional(named_enum(*of, enums)),
+        other => other,
+    }
+}
+
+/// Every nested enum of string cases the struct declares, by name.
+fn enums_in(body: Node<'_>) -> Vec<(String, Vec<String>)> {
+    let mut found = Vec::new();
+    for declaration in body.children_of("class_declaration") {
+        let Some(enumeration) = declaration.child_of("enum_class_body") else {
+            continue;
+        };
+        let Some(name) = declaration
+            .child_of("type_identifier")
+            .map(|node| node.text().to_owned())
+        else {
+            continue;
+        };
+        let cases: Vec<String> = enumeration
+            .children_of("enum_entry")
+            .into_iter()
+            .filter_map(|entry| {
+                entry
+                    .child_of("simple_identifier")
+                    .map(|node| node.text().to_owned())
+            })
+            .collect();
+        if !cases.is_empty() {
+            found.push((name, cases));
+        }
     }
     found
 }
@@ -269,6 +317,7 @@ fn read_property(
     path: &Path,
     property: Node<'_>,
     name: &str,
+    enums: &[(String, Vec<String>)],
     signature: &mut Signature,
     report: &mut Report,
 ) {
@@ -314,7 +363,7 @@ fn read_property(
         return;
     };
 
-    match ty::read(annotation) {
+    match ty::read(annotation).map(|ty| named_enum(ty, enums)) {
         // A closure is an event: `var onLike: () -> Void` declares `like`.
         Ok(Type::Callback { params }) => {
             let event = event_of(name);
