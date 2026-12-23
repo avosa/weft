@@ -1,0 +1,19 @@
+[package]
+name = "config"
+description = "weft.config and weft.lock: the toolchain profiles and paths a Weft build reads."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+diag = { workspace = true }
+ir = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

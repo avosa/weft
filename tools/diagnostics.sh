@@ -11,7 +11,7 @@ out=$(mktemp)
     echo "# Diagnostics"
     echo
     echo "Every rule Weft enforces, with the code \`weft explain\` takes. This table is generated"
-    echo "by \`tools/diagnostics.sh\`; edit the registry in \`crates/weft-diag/src/code.rs\`."
+    echo "by \`tools/diagnostics.sh\`; edit the registry in \`crates/diag/src/code.rs\`."
     echo
     echo "| Code | What it means |"
     echo "| --- | --- |"

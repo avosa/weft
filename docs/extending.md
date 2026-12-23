@@ -17,7 +17,7 @@ A reader turns source into IR. An emitter turns IR into source. Neither knows th
 ## Adding a target
 
 ```rust
-use weft_plugin::{Emitter, Generated, Target};
+use plugin::{Emitter, Generated, Target};
 
 pub struct ArkUi;
 

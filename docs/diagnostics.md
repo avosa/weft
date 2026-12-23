@@ -1,7 +1,7 @@
 # Diagnostics
 
 Every rule Weft enforces, with the code `weft explain` takes. This table is generated
-by `tools/diagnostics.sh`; edit the registry in `crates/weft-diag/src/code.rs`.
+by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 
 | Code | What it means |
 | --- | --- |

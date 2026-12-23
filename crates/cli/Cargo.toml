@@ -1,0 +1,29 @@
+[package]
+name = "cli"
+description = "The weft command line: one binary carrying the compiler, formatter and language server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "weft"
+path = "src/main.rs"
+
+[dependencies]
+config = { workspace = true }
+diag = { workspace = true }
+emit-compose = { workspace = true }
+emit-swiftui = { workspace = true }
+emit-vue = { workspace = true }
+ir = { workspace = true }
+pass = { workspace = true }
+plugin = { workspace = true }
+read-vue = { workspace = true }
+tokens = { workspace = true }
+clap = { workspace = true }
+
+[lints]
+workspace = true
