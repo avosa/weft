@@ -75,7 +75,7 @@ fn emit_with(source: &str, wide: bool, config: &config::Config) -> String {
     let tokens = tokens(wide);
     let adapters = adapters();
     assert!(
-        pass::run(&mut component, &adapters, &tokens, &mut report),
+        pass::run(&mut component, &adapters, &tokens, &[], &mut report),
         "{}",
         report.render(Color::Never, false)
     );
@@ -85,6 +85,7 @@ fn emit_with(source: &str, wide: bool, config: &config::Config) -> String {
         config,
         tokens: &tokens,
         adapters: &adapters,
+        siblings: &[],
         weft_version: "0.0.0",
     };
     let files = Compose

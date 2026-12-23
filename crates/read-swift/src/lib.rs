@@ -355,7 +355,7 @@ fn read_property(
 }
 
 /// The event a closure name declares: `onLike` declares `like`.
-fn event_of(name: &str) -> String {
+pub(crate) fn event_of(name: &str) -> String {
     let stripped = name.strip_prefix("on").unwrap_or(name);
     let mut chars = stripped.chars();
     match chars.next() {

@@ -15,6 +15,8 @@ pub struct View<'a> {
     pub adapters: &'a Adapters,
     /// Every token, so one that varies by width class is read as a function of it.
     pub tokens: &'a tokens::TokenSet,
+    /// Every other component the project holds, so a call to one matches its signature.
+    pub siblings: &'a [ir::Component],
 }
 
 impl View<'_> {
@@ -211,7 +213,7 @@ impl View<'_> {
             .get(name)
             .and_then(|adapter| adapter.symbol(&ir::Target::known(ir::Target::IOS)))
             .unwrap_or(name);
-        let arguments: Vec<String> = element
+        let mut arguments: Vec<String> = element
             .attributes
             .iter()
             .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width"))
@@ -223,6 +225,26 @@ impl View<'_> {
                 )
             })
             .collect();
+        // A component declares its events as callbacks, so a handler on one is an argument. A
+        // callback that carries a payload still takes it, even where the parent ignores it:
+        // Swift has no implicit argument to leave out.
+        arguments.extend(element.handlers.iter().map(|handler| {
+            let payload = self
+                .siblings
+                .iter()
+                .find(|sibling| sibling.name == *name)
+                .and_then(|sibling| sibling.event(&handler.event))
+                .map_or(0, |event| event.params.len());
+            let ignored: Vec<&str> = (0..payload).map(|_| "_").collect();
+            let body = action_body(&handler.action);
+            let body = if payload == 0 {
+                body
+            } else {
+                let inner = body.trim_start_matches('{').trim_end_matches('}').trim();
+                format!("{{ {} in {inner} }}", ignored.join(", "))
+            };
+            format!("on{}: {body}", emit::upper_camel(&handler.event))
+        }));
         let head = format!("{symbol}({})", arguments.join(", "));
         if element.children.is_empty() {
             Self::leaf(w, &head, modifiers);

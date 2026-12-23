@@ -365,7 +365,7 @@ fn read_state(path: &Path, body: Node<'_>, signature: &mut Signature, report: &m
 }
 
 /// The event a lambda parameter declares: `onLike` declares `like`.
-fn event_of(name: &str) -> String {
+pub(crate) fn event_of(name: &str) -> String {
     let stripped = name.strip_prefix("on").unwrap_or(name);
     let mut chars = stripped.chars();
     match chars.next() {

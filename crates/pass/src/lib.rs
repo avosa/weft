@@ -18,15 +18,18 @@ pub use resolve::resolve;
 
 /// Run every pass over `component`, annotating it in place.
 ///
+/// `siblings` names every other component the project holds, because a component may use one.
+///
 /// Returns `true` when the component is ready for an emitter, which is to say nothing stopped it.
 pub fn run(
     component: &mut Component,
     adapters: &Adapters,
     tokens: &tokens::TokenSet,
+    siblings: &[String],
     report: &mut Report,
 ) -> bool {
     let before = report.error_count();
-    report.extend(check::check(component, adapters));
+    report.extend(check::check(component, adapters, siblings));
     report.extend(check::check_events(component));
     report.extend(check::check_state_writes(component));
     report.extend(resolve::resolve(component, tokens));
@@ -85,7 +88,7 @@ mod tests {
             return (None, report);
         };
         assert_eq!(component.language.as_str(), "vue");
-        run(&mut component, &adapters(), &tokens(), &mut report);
+        run(&mut component, &adapters(), &tokens(), &[], &mut report);
         (Some(component), report)
     }
 
@@ -306,6 +309,41 @@ const expanded = ref(false)
         );
         assert!(
             rendered(&report).contains("no key of its own"),
+            "{}",
+            rendered(&report)
+        );
+    }
+
+    const USING: &str = r#"
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+</script>
+
+<template>
+  <VStack :spacing="space.md">
+    <Greeting :name="title" />
+  </VStack>
+</template>
+"#;
+
+    #[test]
+    fn a_component_may_use_another_component_in_the_project() {
+        // Nothing declares it when the project holds nothing else.
+        let (read, mut report) = component(USING);
+        let mut alone = read.expect("a component");
+        assert!(!run(&mut alone, &adapters(), &tokens(), &[], &mut report));
+        assert!(
+            rendered(&report).contains("nothing declares a component called `Greeting`"),
+            "{}",
+            rendered(&report)
+        );
+
+        // A sibling of that name is what it is.
+        let (read, mut report) = component(USING);
+        let mut using = read.expect("a component");
+        let siblings = vec!["Greeting".to_owned()];
+        assert!(
+            run(&mut using, &adapters(), &tokens(), &siblings, &mut report),
             "{}",
             rendered(&report)
         );

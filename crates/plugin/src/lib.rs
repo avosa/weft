@@ -26,6 +26,11 @@ pub struct Context<'a> {
     pub tokens: &'a TokenSet,
     /// What each component name becomes on this target.
     pub adapters: &'a Adapters,
+    /// Every other component the project holds, which this one may use.
+    ///
+    /// The whole component, not only its name: writing a call to one needs its signature, and a
+    /// target that imports by file, as the web does, needs to know the name is Weft's own.
+    pub siblings: &'a [Component],
     /// The Weft release doing the writing, for the generated file's header.
     pub weft_version: &'a str,
 }

@@ -158,11 +158,18 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
         }
 
         for component in &loaded.components {
+            let siblings: Vec<ir::Component> = loaded
+                .components
+                .iter()
+                .filter(|other| other.name != component.name)
+                .cloned()
+                .collect();
             let context = Context {
                 component,
                 config: &loaded.weft.config,
                 tokens: &loaded.tokens,
                 adapters: &loaded.adapters,
+                siblings: &siblings,
                 weft_version: crate::WEFT_VERSION,
             };
             match emitter.emit(&context) {

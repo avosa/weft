@@ -60,7 +60,9 @@ pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
     let (adapters, problems) = Adapters::load(&adapter_dir, &targets);
     diagnostics.extend(problems);
 
-    let mut components = Vec::new();
+    // Reading comes first and checking second, because a component may use another one and the
+    // check has to know every name the project holds before it can say a name is unknown.
+    let mut read = Vec::new();
     for source in sources(&project, &registry) {
         add_source(diagnostics, &source);
         let Ok(text) = std::fs::read_to_string(&source) else {
@@ -70,11 +72,20 @@ pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
             .strip_prefix(&project.root)
             .unwrap_or(&source)
             .to_path_buf();
-        let Some(mut component) = read_one(&registry, &relative, &source, &text, diagnostics)
-        else {
-            continue;
-        };
-        if pass::run(&mut component, &adapters, &tokens, diagnostics) {
+        if let Some(component) = read_one(&registry, &relative, &source, &text, diagnostics) {
+            read.push(component);
+        }
+    }
+    let names: Vec<String> = read.iter().map(|one| one.name.clone()).collect();
+
+    let mut components = Vec::new();
+    for mut component in read {
+        let siblings: Vec<String> = names
+            .iter()
+            .filter(|name| **name != component.name)
+            .cloned()
+            .collect();
+        if pass::run(&mut component, &adapters, &tokens, &siblings, diagnostics) {
             components.push(component);
         }
     }

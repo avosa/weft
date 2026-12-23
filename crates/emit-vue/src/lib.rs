@@ -78,6 +78,11 @@ impl Vue {
         if !runtime.is_empty() {
             w.line(format!("import {{ {} }} from 'vue'", runtime.join(", ")));
         }
+        // A component Weft generates sits beside this file, so it is imported by file. An
+        // adapter is the app's own and is registered or auto-imported the way the app prefers.
+        for name in used_siblings(component, context.siblings) {
+            w.line(format!("import {name} from './{name}.vue'"));
+        }
         // A project that names the module for this target has said it once for every component.
         let named = context.config.models.module(&Target::known(Target::WEB));
         for import in &component.imports {
@@ -173,6 +178,22 @@ impl Vue {
 /// The emit handler a declared event becomes, for documentation and tests.
 pub fn callback_name(event: &str) -> String {
     lower_camel(&format!("on{}", upper_camel(event)))
+}
+
+/// Every sibling component this one actually uses, in a stable order.
+fn used_siblings(component: &ir::Component, siblings: &[ir::Component]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && let ir::ElementKind::Component { name } = &element.kind
+            && siblings.iter().any(|sibling| sibling.name == *name)
+            && !found.contains(name)
+        {
+            found.push(name.clone());
+        }
+    });
+    found.sort();
+    found
 }
 
 /// A Weft type as TypeScript.

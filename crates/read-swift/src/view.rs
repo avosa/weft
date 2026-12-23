@@ -398,6 +398,14 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // A component declares its events as callbacks, so `onGreet:` is a handler.
+            Some(other) if is_event(other) => {
+                element.handlers.push(ir::Handler {
+                    event: crate::event_of(other),
+                    action: self.action(value)?,
+                    span: node.span(),
+                });
+            }
             Some(other) => {
                 element.attributes.push(Attribute {
                     name: other.to_owned(),
@@ -678,6 +686,13 @@ struct Modifier<'a> {
     arguments: Vec<Node<'a>>,
     node: Node<'a>,
     span: diag::Span,
+}
+
+/// Whether an argument's label names an event: `onGreet` does, `onboarding` does not.
+fn is_event(label: &str) -> bool {
+    label
+        .strip_prefix("on")
+        .is_some_and(|rest| rest.chars().next().is_some_and(char::is_uppercase))
 }
 
 /// The arguments of a `weftWidth.pick(…)` call, when the node is one.

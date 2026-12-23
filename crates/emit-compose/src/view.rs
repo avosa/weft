@@ -326,6 +326,14 @@ impl View<'_> {
                 )
             })
             .collect();
+        // A component declares its events as callbacks, so a handler on one is an argument.
+        arguments.extend(element.handlers.iter().map(|handler| {
+            format!(
+                "on{} = {}",
+                emit::upper_camel(&handler.event),
+                action_body(&handler.action)
+            )
+        }));
         let mut parts = Vec::new();
         if let Some(width) = element.attribute("width") {
             parts.extend(Self::width_parts(width));

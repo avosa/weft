@@ -137,6 +137,7 @@ impl SwiftUi {
         let view = view::View {
             adapters: context.adapters,
             tokens: context.tokens,
+            siblings: context.siblings,
         };
         let window = component.reads_window_width();
         w.block("var body: some View {", "}", |w| {

@@ -148,8 +148,19 @@ fn view(out: &mut Writer, element: &Element) {
             arguments.push(format!("{label}: {}", written(&attribute.value)));
         }
     }
-    if let Some(handler) = element.handlers.first() {
-        arguments.push(format!("action: {}", action(&handler.action)));
+    // A control takes one action; a component takes a callback per event it declares.
+    if element.kind.primitive().is_some() {
+        if let Some(handler) = element.handlers.first() {
+            arguments.push(format!("action: {}", action(&handler.action)));
+        }
+    } else {
+        for handler in &element.handlers {
+            arguments.push(format!(
+                "on{}: {}",
+                emit::upper_camel(&handler.event),
+                action(&handler.action)
+            ));
+        }
     }
 
     let children: Vec<&Node> = element

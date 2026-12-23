@@ -341,6 +341,14 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // A component declares its events as callbacks, so `onGreet =` is a handler.
+            Some(other) if is_event(other) => {
+                element.handlers.push(ir::Handler {
+                    event: crate::event_of(other),
+                    action: self.action(value)?,
+                    span: node.span(),
+                });
+            }
             Some(other) => {
                 element.attributes.push(Attribute {
                     name: other.to_owned(),
@@ -708,6 +716,13 @@ fn primitive_of(name: &str) -> Option<Primitive> {
         "HorizontalDivider" | "Divider" => Primitive::Divider,
         _ => return None,
     })
+}
+
+/// Whether an argument's name is an event: `onGreet` is, `onboarding` is not.
+fn is_event(label: &str) -> bool {
+    label
+        .strip_prefix("on")
+        .is_some_and(|rest| rest.chars().next().is_some_and(char::is_uppercase))
 }
 
 /// The arguments of a `weftWidth.pick(…)` call, when the node is one.

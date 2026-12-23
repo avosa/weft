@@ -58,6 +58,8 @@ const transpiler = new Bun.Transpiler({ loader: 'ts' })
 let failed = 0
 let written = 0
 
+// Every component is compiled before any is rendered, because one may import another.
+const modules = new Map<string, string>()
 for (const file of files) {
   const name = file.replace(/\.vue$/, '')
   const source = await readFile(join(generated, file), 'utf8')
@@ -70,8 +72,16 @@ for (const file of files) {
 
   const script = compileScript(descriptor, { id: name, inlineTemplate: true })
   const module = join(work, `${name}.js`)
-  await writeFile(module, transpiler.transformSync(script.content))
+  // A sibling is imported as a single-file component; here it is the module beside it.
+  const compiled = transpiler
+    .transformSync(script.content)
+    // The transpiler normalises the quotes, so both spellings are rewritten.
+    .replaceAll(/from ["']\.\/([A-Za-z0-9_]+)\.vue["']/g, 'from "./$1.js"')
+  await writeFile(module, compiled)
+  modules.set(name, module)
+}
 
+for (const [name, module] of modules) {
   for (const width of classes) {
     const { weftSetWidth } = await import(join(work, 'weft-width.ts'))
     weftSetWidth(width)

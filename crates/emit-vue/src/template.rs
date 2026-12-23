@@ -277,6 +277,16 @@ impl Template<'_> {
                 format!("{{ {} }}", style.join(", ")),
             ));
         }
+        // A component declares its events, so a handler on one is listened for by name. A
+        // primitive's tap is already on the element itself.
+        if !is_primitive {
+            for handler in &element.handlers {
+                attributes.push(Written::plain(
+                    format!("@{}", handler.event),
+                    action_body(&handler.action),
+                ));
+            }
+        }
         let interactive = element
             .kind
             .primitive()
