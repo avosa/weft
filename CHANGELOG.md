@@ -72,6 +72,16 @@ cut, which happens when the first application adopts Weft.
 - `tools/verify-web.sh`, which compiles the generated Vue with Vue's own single-file component
   compiler, so a parse Weft is happy with and Vue is not cannot slip through.
 
+- `weft init`, which looks at what a project already is, writes one configuration file, and
+  leaves a component that passes every rule. A Nuxt project is written into the directory Nuxt
+  already scans.
+- `weft dev`, which watches the sources, the tokens, the adapters and the configuration, and
+  regenerates as they change.
+- `weft audit`, read-only, which reports what fraction of an existing codebase reads cleanly and
+  what stopped the rest, by diagnostic, most common first.
+- `weft eject`, which takes a generated file out of Weft's hands as ordinary code.
+- `weft transfer`, `weft fmt` and `weft upgrade`.
+
 ### Changed
 
 - Crates are named for what they do, with no prefix: `diag`, `config`, `ir`, `tokens`,
