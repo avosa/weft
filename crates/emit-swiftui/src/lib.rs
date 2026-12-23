@@ -1,0 +1,306 @@
+//! The `SwiftUI` emitter.
+//!
+//! Ordinary Swift views in a Swift package, generated against the iOS minimum the project
+//! declares. Nothing from Weft is imported at run time, and nothing from Weft ships inside the
+//! app: the output is source the team's own build compiles.
+
+mod expr;
+mod support;
+mod view;
+
+use emit::{Writer, header, lower_camel, upper_camel};
+use ir::{Component, Node, Prop, Target, Type};
+use plugin::{Context, Emitter, Generated, SupportContext};
+
+/// Writes `SwiftUI` for a component.
+pub struct SwiftUi;
+
+impl Emitter for SwiftUi {
+    fn target(&self) -> Target {
+        Target::known(Target::IOS)
+    }
+
+    fn extension(&self) -> &'static str {
+        "swift"
+    }
+
+    fn min_touch_target(&self) -> f32 {
+        44.0
+    }
+
+    fn describe(&self) -> String {
+        "SwiftUI views in a Swift package".to_owned()
+    }
+
+    fn emit(&self, context: &Context<'_>) -> Result<Vec<Generated>, Vec<diag::Diagnostic>> {
+        let component = context.component;
+        let mut w = Writer::spaces();
+        w.line(
+            header(
+                "//",
+                &component.source,
+                context.weft_version,
+                &self.target(),
+            )
+            .trim_end(),
+        );
+        w.blank();
+        w.line("import SwiftUI");
+        for module in imported_modules(component) {
+            w.line(format!("import {module}"));
+        }
+        w.blank();
+
+        if let Some(doc) = &component.doc {
+            w.comment("/// ", doc);
+        }
+        w.block(format!("struct {}: View {{", component.name), "}", |w| {
+            Self::signature(w, component);
+            Self::state(w, component);
+            w.blank();
+            Self::body(w, context);
+        });
+
+        w.blank();
+        Self::previews(&mut w, component, context.config.targets.ios_min.major());
+
+        Ok(vec![Generated::new(
+            format!("{}.swift", component.name),
+            w.finish(),
+        )])
+    }
+
+    fn emit_support(
+        &self,
+        context: &SupportContext<'_>,
+    ) -> Result<Vec<Generated>, Vec<diag::Diagnostic>> {
+        Ok(support::files(context, &self.target()))
+    }
+}
+
+impl SwiftUi {
+    /// The stored properties a component takes: its props, then a closure per event.
+    fn signature(w: &mut Writer, component: &Component) {
+        for prop in &component.props {
+            if let Some(doc) = &prop.doc {
+                w.comment("/// ", doc);
+            }
+            w.line(format!("let {}: {}", prop.name, swift_type(&prop.ty)));
+        }
+        for event in &component.events {
+            let parameters: Vec<String> = event
+                .params
+                .iter()
+                .map(|param| swift_type(&param.ty))
+                .collect();
+            w.line(format!(
+                "var {}: ({}) -> Void = {{{}}}",
+                callback_name(&event.name),
+                parameters.join(", "),
+                if event.params.is_empty() {
+                    ""
+                } else {
+                    " _ in "
+                }
+            ));
+        }
+    }
+
+    /// Local state and derived values.
+    fn state(w: &mut Writer, component: &Component) {
+        for state in &component.state {
+            w.line(format!(
+                "@State private var {} = {}",
+                state.name,
+                expr::write(&state.initial)
+            ));
+        }
+        for computed in &component.computed {
+            w.blank();
+            w.line(format!(
+                "private var {}: {} {{",
+                computed.name,
+                computed_type(computed)
+            ));
+            w.indented(|w| w.line(expr::write(&computed.expr)));
+            w.line("}");
+        }
+    }
+
+    /// The view itself, wrapped in a width reader when anything in it adapts.
+    fn body(w: &mut Writer, context: &Context<'_>) {
+        let component = context.component;
+        // A token that varies by width class makes the component responsive too, because
+        // reading it needs the width.
+        let responsive = component.is_responsive()
+            || !emit::varying_tokens(context.tokens, component).is_empty();
+        let view = view::View {
+            adapters: context.adapters,
+            tokens: context.tokens,
+        };
+        w.block("var body: some View {", "}", |w| {
+            if responsive {
+                // iOS has two size classes, so the reader keeps the real width and splits
+                // regular by it, which is what gives medium, large and extra large.
+                w.block("WeftWidthReader { weftWidth in", "}", |w| {
+                    view.node(w, &component.body);
+                });
+            } else {
+                view.node(w, &component.body);
+            }
+        });
+    }
+
+    /// A preview per width class, in both appearances, so nobody ships a phone-only design.
+    fn previews(w: &mut Writer, component: &Component, ios_min: u32) {
+        let arguments = preview_arguments(component);
+        w.comment(
+            "// ",
+            "Previews at every width class, in both appearances. A component that only looks \
+             right on a phone fails here before it fails on a tablet.",
+        );
+        w.line("#if DEBUG");
+        // The preview macro needs the iOS 17 SDK; below it the older provider does the same job.
+        if ios_min >= 17 {
+            for class in ir::WidthClass::REQUIRED {
+                for scheme in ["light", "dark"] {
+                    w.line(format!(
+                        "#Preview(\"{} {} {}\", traits: .fixedLayout(width: {}, height: 800)) {{",
+                        component.name,
+                        class.as_str(),
+                        scheme,
+                        class.preview_width()
+                    ));
+                    w.indented(|w| {
+                        w.line(format!("{}({arguments})", component.name));
+                        w.indented(|w| w.line(format!(".preferredColorScheme(.{scheme})")));
+                    });
+                    w.line("}");
+                }
+            }
+        } else {
+            w.block(
+                format!("struct {}_Previews: PreviewProvider {{", component.name),
+                "}",
+                |w| {
+                    w.block("static var previews: some View {", "}", |w| {
+                        w.block("Group {", "}", |w| {
+                            for class in ir::WidthClass::REQUIRED {
+                                for scheme in ["light", "dark"] {
+                                    w.line(format!("{}({arguments})", component.name));
+                                    w.indented(|w| {
+                                        w.line(format!(
+                                            ".previewLayout(.fixed(width: {}, height: 800))",
+                                            class.preview_width()
+                                        ));
+                                        w.line(format!(".preferredColorScheme(.{scheme})"));
+                                        w.line(format!(
+                                            ".previewDisplayName(\"{} {scheme}\")",
+                                            class.as_str()
+                                        ));
+                                    });
+                                }
+                            }
+                        });
+                    });
+                },
+            );
+        }
+        w.line("#endif");
+    }
+}
+
+/// Every Swift module a component's model types come from, without repeats.
+///
+/// A path with a slash or a leading `@` is a JavaScript package name, which Swift has no import
+/// for; those types come from the app's own module, so nothing is imported for them.
+fn imported_modules(component: &Component) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for import in &component.imports {
+        let module = import.module.trim();
+        let is_swift_module = !module.is_empty()
+            && !module.starts_with(['@', '.', '/'])
+            && module
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if is_swift_module && !found.iter().any(|existing| existing == module) {
+            found.push(module.to_owned());
+        }
+    }
+    found
+}
+
+/// The closure a declared event becomes, named for what it does.
+pub fn callback_name(event: &str) -> String {
+    lower_camel(&format!("on{}", upper_camel(event)))
+}
+
+/// A Weft type as Swift.
+pub fn swift_type(ty: &Type) -> String {
+    match ty {
+        Type::Text => "String".to_owned(),
+        Type::Int => "Int".to_owned(),
+        Type::Number => "Double".to_owned(),
+        Type::Bool => "Bool".to_owned(),
+        Type::Enum { cases } => {
+            // A union of names is a string on the boundary, and the component compares it.
+            let _ = cases;
+            "String".to_owned()
+        }
+        Type::Model { name, .. } => name.clone(),
+        Type::Token { kind } => match kind {
+            ir::TokenKind::Color => "Color".to_owned(),
+            ir::TokenKind::Typography => "WeftTextStyle".to_owned(),
+            _ => "CGFloat".to_owned(),
+        },
+        Type::List { of } => format!("[{}]", swift_type(of)),
+        Type::Optional { of } => format!("{}?", swift_type(of)),
+        Type::Callback { params } => {
+            let parameters: Vec<String> = params.iter().map(swift_type).collect();
+            format!("({}) -> Void", parameters.join(", "))
+        }
+    }
+}
+
+/// The type a computed value has, which the check pass works out where it can.
+fn computed_type(computed: &ir::Computed) -> String {
+    computed
+        .ty
+        .as_ref()
+        .map_or_else(|| "String".to_owned(), swift_type)
+}
+
+/// Arguments for a preview, which stand in for whatever the app would pass.
+fn preview_arguments(component: &Component) -> String {
+    component
+        .props
+        .iter()
+        .filter(|prop| !prop.is_optional())
+        .map(|prop| format!("{}: {}", prop.name, placeholder(prop)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A stand-in value for a preview.
+fn placeholder(prop: &Prop) -> String {
+    match &prop.ty {
+        Type::Text => "\"Preview\"".to_owned(),
+        Type::Int => "3".to_owned(),
+        Type::Number => "1".to_owned(),
+        Type::Bool => "true".to_owned(),
+        Type::Enum { cases } => {
+            format!("\"{}\"", cases.first().cloned().unwrap_or_default())
+        }
+        Type::List { .. } => "[]".to_owned(),
+        // A model has no stand-in Weft can invent, so the app provides one.
+        Type::Model { name, .. } => format!("{name}.weftPreview"),
+        Type::Optional { .. } => "nil".to_owned(),
+        Type::Token { .. } => "0".to_owned(),
+        Type::Callback { .. } => "{ _ in }".to_owned(),
+    }
+}
+
+/// Whether a component's tree holds anything at all, used by the tests.
+pub fn draws_anything(body: &Node) -> bool {
+    body.element_count() > 0
+}

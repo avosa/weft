@@ -1,0 +1,255 @@
+//! Writing a Weft expression as TypeScript.
+
+use emit::number;
+use ir::{BinaryOp, Binding, Builtin, Expr, UnaryOp};
+
+/// One expression as TypeScript, parenthesised only where precedence needs it.
+pub fn write(expr: &Expr) -> String {
+    match expr {
+        Expr::Text { value, .. } => single_quoted(value),
+        Expr::Int { value, .. } => value.to_string(),
+        Expr::Number { value, .. } => number(*value),
+        Expr::Bool { value, .. } => value.to_string(),
+        Expr::Nothing { .. } => "undefined".to_owned(),
+        Expr::Token { token, .. } => format!("token({})", single_quoted(&token.written())),
+        Expr::Ref {
+            binding,
+            name,
+            path,
+            ..
+        } => {
+            let mut out = root(*binding, name);
+            for part in path {
+                out.push('.');
+                out.push_str(part);
+            }
+            out
+        }
+        Expr::Index { list, index, .. } => format!("{}[{}]", nested(list, 9), write(index)),
+        Expr::Call {
+            builtin,
+            receiver,
+            args,
+            ..
+        } => call(*builtin, receiver, args),
+        Expr::Unary { op, operand, .. } => {
+            let symbol = match op {
+                UnaryOp::Not => "!",
+                UnaryOp::Negate => "-",
+            };
+            format!("{symbol}{}", nested(operand, 8))
+        }
+        Expr::Binary {
+            op, left, right, ..
+        } => format!(
+            "{} {} {}",
+            nested(left, op.precedence()),
+            binary(*op),
+            nested(right, op.precedence() + 1)
+        ),
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => format!(
+            "{} ? {} : {}",
+            nested(condition, 1),
+            nested(then, 1),
+            nested(otherwise, 1)
+        ),
+    }
+}
+
+/// The name a binding reads as in a Vue template.
+///
+/// A prop reaches the template through `props`, and everything else is a name in scope, which is
+/// what `<script setup>` exposes.
+fn root(binding: Binding, name: &str) -> String {
+    match binding {
+        Binding::Prop => format!("props.{name}"),
+        _ => name.to_owned(),
+    }
+}
+
+/// Wrap `expr` in brackets when its own precedence is looser than the position it sits in.
+fn nested(expr: &Expr, needed: u8) -> String {
+    let text = write(expr);
+    if expr.precedence() < needed {
+        format!("({text})")
+    } else {
+        text
+    }
+}
+
+fn binary(op: BinaryOp) -> &'static str {
+    match op {
+        BinaryOp::Add => "+",
+        BinaryOp::Subtract => "-",
+        BinaryOp::Multiply => "*",
+        BinaryOp::Divide => "/",
+        BinaryOp::Remainder => "%",
+        // One equality in the IR, and the strict one is the only sane spelling in TypeScript.
+        BinaryOp::Equal => "===",
+        BinaryOp::NotEqual => "!==",
+        BinaryOp::Less => "<",
+        BinaryOp::LessOrEqual => "<=",
+        BinaryOp::Greater => ">",
+        BinaryOp::GreaterOrEqual => ">=",
+        BinaryOp::And => "&&",
+        BinaryOp::Or => "||",
+        BinaryOp::Coalesce => "??",
+    }
+}
+
+/// One of the ten calls, in the spelling TypeScript uses for it.
+fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
+    let on = nested(receiver, 9);
+    let arg = |i: usize| args.get(i).map(write).unwrap_or_default();
+    match builtin {
+        Builtin::Count => format!("{on}.length"),
+        Builtin::IsEmpty => format!("{on}.length === 0"),
+        Builtin::Trim => format!("{on}.trim()"),
+        Builtin::Uppercase => format!("{on}.toUpperCase()"),
+        Builtin::Lowercase => format!("{on}.toLowerCase()"),
+        Builtin::Round => format!("Math.round({on})"),
+        Builtin::Min => format!("Math.min({on}, {})", arg(0)),
+        Builtin::Max => format!("Math.max({on}, {})", arg(0)),
+        Builtin::Clamp => {
+            format!("Math.min(Math.max({on}, {}), {})", arg(0), arg(1))
+        }
+        Builtin::Text => format!("String({on})"),
+    }
+}
+
+/// Text as a single-quoted literal.
+///
+/// A template attribute is written in double quotes, so a double-quoted string inside one would
+/// have to be escaped into entities, which is unreadable.
+pub fn single_quoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('\'');
+    for c in text.chars() {
+        match c {
+            '\'' => out.push_str("\\'"),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            other => out.push(other),
+        }
+    }
+    out.push('\'');
+    out
+}
+
+/// An expression inside a template's interpolation, such as `{{ props.post.title }}`.
+pub fn interpolated(expr: &Expr) -> String {
+    match expr {
+        Expr::Text { value, .. } => value.clone(),
+        other => format!("{{{{ {} }}}}", write(other)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use diag::Span;
+
+    fn prop(name: &str, path: &[&str]) -> Expr {
+        Expr::Ref {
+            binding: Binding::Prop,
+            name: name.to_owned(),
+            path: path.iter().map(|p| (*p).to_owned()).collect(),
+            span: Span::ZERO,
+        }
+    }
+
+    fn state(name: &str) -> Expr {
+        Expr::Ref {
+            binding: Binding::State,
+            name: name.to_owned(),
+            path: Vec::new(),
+            span: Span::ZERO,
+        }
+    }
+
+    #[test]
+    fn a_prop_reaches_the_template_through_props() {
+        assert_eq!(write(&prop("post", &["title"])), "props.post.title");
+        assert_eq!(write(&state("expanded")), "expanded");
+    }
+
+    #[test]
+    fn equality_is_the_strict_one() {
+        let expr = Expr::Binary {
+            op: BinaryOp::Equal,
+            left: Box::new(prop("count", &[])),
+            right: Box::new(Expr::Int {
+                value: 0,
+                span: Span::ZERO,
+            }),
+            span: Span::ZERO,
+        };
+        assert_eq!(write(&expr), "props.count === 0");
+    }
+
+    #[test]
+    fn writes_every_call_the_way_typescript_spells_it() {
+        let items = prop("items", &[]);
+        let call_of = |builtin: Builtin, args: Vec<Expr>| {
+            write(&Expr::Call {
+                builtin,
+                receiver: Box::new(items.clone()),
+                args,
+                span: Span::ZERO,
+            })
+        };
+        assert_eq!(call_of(Builtin::Count, vec![]), "props.items.length");
+        assert_eq!(
+            call_of(Builtin::IsEmpty, vec![]),
+            "props.items.length === 0"
+        );
+        assert_eq!(
+            call_of(Builtin::Uppercase, vec![]),
+            "props.items.toUpperCase()"
+        );
+        assert_eq!(
+            call_of(
+                Builtin::Min,
+                vec![Expr::Int {
+                    value: 3,
+                    span: Span::ZERO
+                }]
+            ),
+            "Math.min(props.items, 3)"
+        );
+    }
+
+    #[test]
+    fn a_string_is_single_quoted_so_an_attribute_needs_no_escaping() {
+        assert_eq!(
+            write(&Expr::Text {
+                value: "open".into(),
+                span: Span::ZERO
+            }),
+            "'open'"
+        );
+        assert_eq!(single_quoted("it's"), "'it\\'s'");
+    }
+
+    #[test]
+    fn nothing_is_undefined_which_is_what_vue_reads_as_absent() {
+        assert_eq!(write(&Expr::Nothing { span: Span::ZERO }), "undefined");
+    }
+
+    #[test]
+    fn interpolation_wraps_in_braces() {
+        assert_eq!(interpolated(&prop("title", &[])), "{{ props.title }}");
+        assert_eq!(
+            interpolated(&Expr::Text {
+                value: "hi".into(),
+                span: Span::ZERO
+            }),
+            "hi"
+        );
+    }
+}

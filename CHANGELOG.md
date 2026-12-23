@@ -71,3 +71,9 @@ cut, which happens when the first application adopts Weft.
   parent gives it, the larger of the two native touch minimums, and a reduced-motion rule.
 - `tools/verify-web.sh`, which compiles the generated Vue with Vue's own single-file component
   compiler, so a parse Weft is happy with and Vue is not cannot slip through.
+
+### Changed
+
+- Crates are named for what they do, with no prefix: `diag`, `config`, `ir`, `tokens`,
+  `read-vue`, `pass`, `plugin`, `emit`, `emit-swiftui`, `emit-compose`, `emit-vue`, `cli`. The
+  repository is already called Weft, and the binary still is.

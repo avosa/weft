@@ -1,0 +1,507 @@
+//! The files a project needs once: the tokens, the width reader and the image view.
+//!
+//! All of it is generated Swift. Nothing here is a library an app depends on, and nothing here
+//! runs an interpreter: it is the same source a team would write by hand for these three jobs.
+
+use emit::{TokenNames, Writer, header, number, quoted};
+use ir::{Target, Theme, TokenKind, WidthClass};
+use plugin::{Generated, SupportContext};
+use tokens::{Color, TokenSet};
+
+/// Every support file, in the order a reader would meet them.
+pub fn files(context: &SupportContext<'_>, target: &Target) -> Vec<Generated> {
+    vec![
+        Generated::new("WeftTokens.swift", tokens(context, target)),
+        Generated::new("WeftWidth.swift", width(context, target)),
+        Generated::new("WeftSupport.swift", views(context, target)),
+    ]
+}
+
+/// The design tokens, as enums whose members are the names a designer wrote.
+fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
+    let set = context.tokens;
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.line("import SwiftUI");
+    w.blank();
+
+    colors(&mut w, set);
+    dimensions(&mut w, set, TokenKind::Dimension);
+    dimensions(&mut w, set, TokenKind::Radius);
+    numbers(&mut w, set);
+    durations(&mut w, set);
+    typography(&mut w, set);
+
+    w.finish()
+}
+
+/// One token, as a constant when its value is the same at every width and as a function of the
+/// width class when it is not.
+///
+/// Every group goes through here, so a designer who varies one token by width never has to think
+/// about which groups support it.
+fn member(
+    w: &mut Writer,
+    set: &TokenSet,
+    token: &ir::TokenRef,
+    swift_type: &str,
+    literal: &dyn Fn(WidthClass) -> Option<String>,
+) {
+    if let Some(description) = set.description(token) {
+        w.comment("/// ", description);
+    }
+    let name = TokenNames::member(token);
+    if !emit::varies_by_width(set, token) {
+        let Some(value) = literal(WidthClass::Compact) else {
+            return;
+        };
+        w.line(format!("public static let {name}: {swift_type} = {value}"));
+        return;
+    }
+    w.line(format!(
+        "public static func {name}(_ weftWidth: WeftWidthClass) -> {swift_type} {{"
+    ));
+    w.indented(|w| {
+        let arguments: Vec<String> = WidthClass::ALL
+            .into_iter()
+            .filter_map(|class| literal(class).map(|value| format!("{}: {value}", class.as_str())))
+            .collect();
+        w.line(format!("weftWidth.pick({})", arguments.join(", ")));
+    });
+    w.line("}");
+}
+
+/// Colours, each one a pair, because every colour is reasoned about in light and dark.
+fn colors(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Color).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.comment(
+        "/// ",
+        "The palette, light and dark, from the reference platform's design.",
+    );
+    w.block(
+        format!("public enum {} {{", TokenNames::group(TokenKind::Color)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "Color", &|class| {
+                    let (light, dark) = emit::color_pair(set, token, class)?;
+                    Some(format!(
+                        "Color(light: {}, dark: {})",
+                        swift_color(light),
+                        swift_color(dark)
+                    ))
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// A length group, in density-independent points.
+fn dimensions(w: &mut Writer, set: &TokenSet, kind: TokenKind) {
+    let names: Vec<_> = set.in_group(kind).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("public enum {} {{", TokenNames::group(kind)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "CGFloat", &|class| {
+                    emit::dimension_at(set, token, class).map(number)
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// Plain numbers, such as a pressed opacity.
+fn numbers(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Number).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("public enum {} {{", TokenNames::group(TokenKind::Number)),
+        "}",
+        |w| {
+            for token in &names {
+                member(
+                    w,
+                    set,
+                    token,
+                    "Double",
+                    &|class| match set.get(token, class, Theme::Light) {
+                        Some(tokens::TokenValue::Number { value }) => Some(number(*value)),
+                        _ => None,
+                    },
+                );
+            }
+        },
+    );
+    w.blank();
+}
+
+/// Durations, in seconds, which is the unit `SwiftUI` animates in.
+fn durations(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Duration).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("public enum {} {{", TokenNames::group(TokenKind::Duration)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "TimeInterval", &|class| match set.get(
+                    token,
+                    class,
+                    Theme::Light,
+                ) {
+                    Some(tokens::TokenValue::Duration { milliseconds }) => {
+                        Some(number(milliseconds / 1000.0))
+                    }
+                    _ => None,
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// Text styles, each one a value the `weftType` modifier applies.
+fn typography(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Typography).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.comment(
+        "/// ",
+        "Text styles. The family is left to the platform wherever a token does not name one, \
+         which is what keeps type native.",
+    );
+    w.block(
+        format!(
+            "public enum {} {{",
+            TokenNames::group(TokenKind::Typography)
+        ),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "WeftTextStyle", &|class| {
+                    let style = emit::typography_at(set, token, class)?;
+                    let family = style
+                        .families
+                        .first()
+                        .map(|family| format!("family: {}, ", quoted(family)))
+                        .unwrap_or_default();
+                    let line_height = style
+                        .line_height
+                        .map(|value| format!(", lineHeight: {}", number(value)))
+                        .unwrap_or_default();
+                    let tracking = style
+                        .letter_spacing
+                        .map(|value| format!(", tracking: {}", number(value)))
+                        .unwrap_or_default();
+                    Some(format!(
+                        "WeftTextStyle({family}size: {}, weight: .{}{line_height}{tracking})",
+                        number(style.size),
+                        style.weight.name()
+                    ))
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// The width class, and the reader that keeps the real width iOS throws away.
+fn width(context: &SupportContext<'_>, target: &Target) -> String {
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.line("import SwiftUI");
+    w.blank();
+    width_class(&mut w);
+    w.blank();
+    width_reader(&mut w);
+    w.finish()
+}
+
+/// The five classes, the width they are read from, and the value picker.
+fn width_class(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "How much width a view has been given. One set of five classes on every platform, in \
+         points here, so a component behaves the same full screen on a phone and in a narrow \
+         sidebar on a Mac.",
+    );
+    w.block(
+        "public enum WeftWidthClass: Int, CaseIterable, Sendable {",
+        "}",
+        |w| {
+            for class in WidthClass::ALL {
+                w.line(format!("case {} = {}", class.as_str(), class.min_width()));
+            }
+            w.blank();
+            w.comment("/// ", "The class a width in points falls in.");
+            w.block(
+                "public static func of(width: CGFloat) -> WeftWidthClass {",
+                "}",
+                |w| {
+                    w.line("switch width {");
+                    for class in WidthClass::ALL {
+                        match class.max_width() {
+                            Some(max) => {
+                                w.line(format!("case ..<{}: return .{}", max + 1, class.as_str()));
+                            }
+                            None => w.line(format!("default: return .{}", class.as_str())),
+                        }
+                    }
+                    w.line("}");
+                },
+            );
+            w.blank();
+            w.comment(
+                "/// ",
+                "The value written for this class, or the nearest smaller one that has a value. A \
+             value written only for a wide class still draws on a phone rather than vanishing.",
+            );
+            let parameters: Vec<String> = WidthClass::ALL
+                .into_iter()
+                .map(|class| format!("{}: T? = nil", class.as_str()))
+                .collect();
+            w.block(
+                format!("public func pick<T>({}) -> T {{", parameters.join(", ")),
+                "}",
+                |w| {
+                    w.line("let values: [(WeftWidthClass, T?)] = [");
+                    w.indented(|w| {
+                        for class in WidthClass::ALL {
+                            w.line(format!("(.{}, {}),", class.as_str(), class.as_str()));
+                        }
+                    });
+                    w.line("]");
+                    w.line("// At or below this class, largest first; then the smallest written.");
+                    w.line("for (candidate, value) in values.reversed()");
+                    w.indented(|w| {
+                        w.line("where candidate.rawValue <= rawValue {");
+                    });
+                    w.indented(|w| {
+                        w.line("if let value { return value }");
+                    });
+                    w.line("}");
+                    w.line("for (_, value) in values {");
+                    w.indented(|w| w.line("if let value { return value }"));
+                    w.line("}");
+                    w.line(
+                        "preconditionFailure(\"WeftWidthClass.pick was given no value at all\")",
+                    );
+                },
+            );
+        },
+    );
+}
+
+/// The reader that turns a parent's width into a class and hands it to the content.
+fn width_reader(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "Reads the width a parent gave, and hands its class to the content. Container width is \
+         the default, so a component adapts to the space it has rather than to the screen.",
+    );
+    w.block(
+        "public struct WeftWidthReader<Content: View>: View {",
+        "}",
+        |w| {
+            w.line("private let content: (WeftWidthClass) -> Content");
+            w.blank();
+            w.block(
+                "public init(@ViewBuilder content: @escaping (WeftWidthClass) -> Content) {",
+                "}",
+                |w| w.line("self.content = content"),
+            );
+            w.blank();
+            w.block("public var body: some View {", "}", |w| {
+                w.block("GeometryReader { proxy in", "}", |w| {
+                    w.line("content(WeftWidthClass.of(width: proxy.size.width))");
+                    w.indented(|w| {
+                        w.line(".frame(width: proxy.size.width, alignment: .topLeading)");
+                    });
+                });
+                w.indented(|w| w.line(".frame(maxWidth: .infinity)"));
+            });
+        },
+    );
+}
+
+/// The small views the primitives lean on, and the colour and type helpers.
+fn views(context: &SupportContext<'_>, target: &Target) -> String {
+    let ios_min = context.config.targets.ios_min.major();
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.line("import SwiftUI");
+    w.blank();
+    color_extension(&mut w);
+    w.blank();
+    text_style(&mut w);
+    w.blank();
+    image_view(&mut w, ios_min);
+    w.finish()
+}
+
+/// A colour with a value for each appearance.
+fn color_extension(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "A colour with a value for each appearance, resolved by the system rather than by a \
+         check in the view, so it follows a change of appearance while the app is running.",
+    );
+    w.block("public extension Color {", "}", |w| {
+        w.block("init(light: Color, dark: Color) {", "}", |w| {
+            w.line("#if canImport(UIKit)");
+            w.block("self.init(UIColor { traits in", "})", |w| {
+                w.line("traits.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light)");
+            });
+            w.line("#else");
+            w.line("self = light");
+            w.line("#endif");
+        });
+    });
+}
+
+/// The text style a token becomes, and the modifier that applies it.
+fn text_style(w: &mut Writer) {
+    w.comment("/// ", "A text style from the design tokens.");
+    w.block("public struct WeftTextStyle: Sendable {", "}", |w| {
+        w.line("public let family: String?");
+        w.line("public let size: CGFloat");
+        w.line("public let weight: Font.Weight");
+        w.line("public let lineHeight: CGFloat?");
+        w.line("public let tracking: CGFloat?");
+        w.blank();
+        w.block(
+            "public init(family: String? = nil, size: CGFloat, weight: Font.Weight, \
+             lineHeight: CGFloat? = nil, tracking: CGFloat? = nil) {",
+            "}",
+            |w| {
+                for field in ["family", "size", "weight", "lineHeight", "tracking"] {
+                    w.line(format!("self.{field} = {field}"));
+                }
+            },
+        );
+        w.blank();
+        w.comment(
+            "/// ",
+            "The font this style asks for. A style with no family of its own keeps the system \
+             font, so text scales with Dynamic Type and reads as the platform's own.",
+        );
+        w.block("public var font: Font {", "}", |w| {
+            w.line("if let family {");
+            w.indented(|w| w.line("return .custom(family, size: size).weight(weight)"));
+            w.line("}");
+            w.line("return .system(size: size, weight: weight)");
+        });
+    });
+    w.blank();
+
+    w.block("public extension View {", "}", |w| {
+        w.comment("/// ", "Apply a text style from the design tokens.");
+        w.block(
+            "func weftType(_ style: WeftTextStyle) -> some View {",
+            "}",
+            |w| {
+                w.line("font(style.font)");
+                w.indented(|w| {
+                    w.line(".tracking(style.tracking ?? 0)");
+                    w.line(".lineSpacing((style.lineHeight ?? style.size) - style.size)");
+                });
+            },
+        );
+    });
+}
+
+/// The one view behind the `Image` primitive, covering a URL and the asset catalogue.
+fn image_view(w: &mut Writer, ios_min: u32) {
+    w.comment(
+        "/// ",
+        "A picture from a URL or from the asset catalogue, so one primitive covers both.",
+    );
+    w.block("public struct WeftImage: View {", "}", |w| {
+        w.line("public enum Fit: Sendable { case fill, fit }");
+        w.blank();
+        w.line("private let url: URL?");
+        w.line("private let name: String?");
+        w.line("private let fit: Fit");
+        w.blank();
+        w.block(
+            "public init(url: String? = nil, name: String? = nil, fit: Fit = .fill) {",
+            "}",
+            |w| {
+                w.line("self.url = url.flatMap(URL.init(string:))");
+                w.line("self.name = name");
+                w.line("self.fit = fit");
+            },
+        );
+        w.blank();
+        w.block("public var body: some View {", "}", |w| {
+            w.line("if let url {");
+            w.indented(|w| {
+                if ios_min >= 15 {
+                    w.block("AsyncImage(url: url) { image in", "}", |w| {
+                        w.line("image.resizable().aspectRatio(contentMode: mode)");
+                    });
+                    w.indented(|w| {
+                        w.line("placeholder: { Color.clear }");
+                    });
+                } else {
+                    // AsyncImage arrived in iOS 15; below it the host supplies the loader.
+                    w.line("Color.clear");
+                }
+            });
+            w.line("} else if let name {");
+            w.indented(|w| w.line("Image(name).resizable().aspectRatio(contentMode: mode)"));
+            w.line("} else {");
+            w.indented(|w| w.line("Color.clear"));
+            w.line("}");
+        });
+        w.blank();
+        w.block("private var mode: ContentMode {", "}", |w| {
+            w.line("fit == .fill ? .fill : .fit");
+        });
+    });
+}
+
+/// The header every support file carries.
+fn head(context: &SupportContext<'_>, target: &Target) -> String {
+    header(
+        "//",
+        std::path::Path::new("weft.config"),
+        context.weft_version,
+        target,
+    )
+    .trim_end()
+    .to_owned()
+}
+
+/// A colour as a `SwiftUI` literal.
+fn swift_color(color: Color) -> String {
+    let [red, green, blue, alpha] = color.components();
+    format!(
+        "Color(.sRGB, red: {}, green: {}, blue: {}, opacity: {})",
+        round(red),
+        round(green),
+        round(blue),
+        round(alpha)
+    )
+}
+
+/// Four decimal places is exact enough for an eight-bit channel and reads cleanly.
+fn round(value: f64) -> String {
+    let rounded = (value * 10_000.0).round() / 10_000.0;
+    number(rounded)
+}

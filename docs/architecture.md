@@ -24,15 +24,22 @@ verification  reader conformance, golden files per emitter, snapshots at every w
 
 ## Crates
 
+Crates are named for what they do, with no prefix: the repository is already called Weft.
+
 | Crate | Job |
 | --- | --- |
-| `weft-diag` | Spans, the error-code registry, and the renderer every surface reports through |
-| `weft-config` | `weft.config`, `weft.lock`, toolchain profiles and the compatibility policy |
-| `weft-ir` | The view tree, the type system, the expression grammar, width classes and themes |
-| `weft-tokens` | DTCG 2025.10 tokens, resolved per width class and per appearance |
-| `weft-read-vue` | The Vue subset reader |
-| `weft-pass` | Check, resolve, and the adapters they read |
-| `weft-plugin` | The reader and emitter traits, and the registry a build consults |
+| `diag` | Spans, the error-code registry, and the renderer every surface reports through |
+| `config` | `weft.config`, `weft.lock`, toolchain profiles and the compatibility policy |
+| `ir` | The view tree, the type system, the expression grammar, width classes and themes |
+| `tokens` | DTCG 2025.10 tokens, resolved per width class and per appearance |
+| `read-vue` | The Vue subset reader |
+| `pass` | Check, resolve, and the adapters they read |
+| `plugin` | The reader and emitter traits, and the registry a build consults |
+| `emit` | What every emitter shares: the writer, the header, the token names |
+| `emit-swiftui` | `SwiftUI` views, against the declared iOS minimum |
+| `emit-compose` | Composable functions, against the declared SDK level |
+| `emit-vue` | Vue single-file components, with nothing framework-specific in them |
+| `cli` | The `weft` binary, and the registry this build carries |
 
 More crates land with the readers, the passes and the emitters. Each one does a single job, and a
 reader never knows about an emitter: they meet at the IR.
@@ -123,7 +130,7 @@ version cannot compile.
 
 ## Diagnostics
 
-Every rule Weft enforces is one row in `crates/weft-diag/src/code.rs`, carrying the long form
+Every rule Weft enforces is one row in `crates/diag/src/code.rs`, carrying the long form
 `weft explain` prints. Adding a rule means adding a row, which keeps the table in
 [diagnostics.md](diagnostics.md) and the editor message in step automatically.
 

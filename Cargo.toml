@@ -11,17 +11,17 @@ repository = "https://github.com/avosa/weft"
 authors = ["Weft authors"]
 
 [workspace.dependencies]
-weft-config = { path = "crates/weft-config" }
-weft-diag = { path = "crates/weft-diag" }
-weft-emit = { path = "crates/weft-emit" }
-weft-emit-compose = { path = "crates/weft-emit-compose" }
-weft-emit-swiftui = { path = "crates/weft-emit-swiftui" }
-weft-emit-vue = { path = "crates/weft-emit-vue" }
-weft-ir = { path = "crates/weft-ir" }
-weft-pass = { path = "crates/weft-pass" }
-weft-plugin = { path = "crates/weft-plugin" }
-weft-read-vue = { path = "crates/weft-read-vue" }
-weft-tokens = { path = "crates/weft-tokens" }
+config = { path = "crates/config" }
+diag = { path = "crates/diag" }
+emit = { path = "crates/emit" }
+emit-compose = { path = "crates/emit-compose" }
+emit-swiftui = { path = "crates/emit-swiftui" }
+emit-vue = { path = "crates/emit-vue" }
+ir = { path = "crates/ir" }
+pass = { path = "crates/pass" }
+plugin = { path = "crates/plugin" }
+read-vue = { path = "crates/read-vue" }
+tokens = { path = "crates/tokens" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

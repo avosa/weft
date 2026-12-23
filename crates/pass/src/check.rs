@@ -1,0 +1,532 @@
+//! The check pass: the subset, the names, accessibility and the width rules.
+//!
+//! Every rule here is one a reader cannot see on its own, because it needs the whole component:
+//! which names are declared, what sits inside what, and whether anything adapts to width.
+
+use std::path::Path;
+
+use diag::{Code, Diagnostic, Span};
+use ir::{
+    Action, Binding, Component, Element, ElementKind, Expr, Node, Primitive, TextPart, Value, Width,
+};
+
+use crate::adapter::Adapters;
+
+/// The widest a fixed width may be before it stops adapting.
+const COMPACT_LIMIT: f64 = 360.0;
+
+/// Check `component`, resolving every binding in place.
+pub fn check(component: &mut Component, adapters: &Adapters) -> Vec<Diagnostic> {
+    let mut checker = Checker {
+        path: component.source.clone(),
+        declared: component
+            .declared_names()
+            .into_iter()
+            .map(ToOwned::to_owned)
+            .collect(),
+        kinds: component
+            .props
+            .iter()
+            .map(|p| (p.name.clone(), Binding::Prop))
+            .chain(
+                component
+                    .state
+                    .iter()
+                    .map(|s| (s.name.clone(), Binding::State)),
+            )
+            .chain(
+                component
+                    .computed
+                    .iter()
+                    .map(|c| (c.name.clone(), Binding::Computed)),
+            )
+            .collect(),
+        adapters,
+        diagnostics: Vec::new(),
+    };
+
+    checker.check_state(component);
+    checker.resolve_tree(&mut component.body, &mut Vec::new());
+    checker.check_tree(&component.body, None);
+    checker.check_adaptive(component);
+    checker.diagnostics
+}
+
+struct Checker<'a> {
+    path: std::path::PathBuf,
+    declared: Vec<String>,
+    kinds: Vec<(String, Binding)>,
+    adapters: &'a Adapters,
+    diagnostics: Vec<Diagnostic>,
+}
+
+impl Checker<'_> {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Local state holds a scalar on every platform, so a list or a model is refused here.
+    fn check_state(&mut self, component: &Component) {
+        for state in &component.state {
+            if !state.ty.is_state_safe() {
+                self.diagnostics.push(
+                    Diagnostic::error(Code::StateTypeUnsupported)
+                        .message(format!("`{}` holds {}", state.name, state.ty.written()))
+                        .at(self.path(), state.span, "here")
+                        .help(
+                            "local state is text, a number, a boolean or one of a fixed set of \
+                             names; keep anything larger in a native view model",
+                        ),
+                );
+            }
+        }
+    }
+
+    /// Resolve every reference in the tree, carrying loop bindings down into each loop's body.
+    fn resolve_tree(&mut self, node: &mut Node, loops: &mut Vec<(String, Option<String>)>) {
+        match node {
+            Node::Each {
+                item,
+                index,
+                list,
+                key,
+                body,
+                ..
+            } => {
+                self.resolve_expr(list, loops);
+                loops.push((item.clone(), index.clone()));
+                self.resolve_expr(key, loops);
+                self.resolve_tree(body, loops);
+                loops.pop();
+            }
+            Node::Element { element } => {
+                for attribute in &mut element.attributes {
+                    let classes: Vec<ir::WidthClass> = attribute.value.classes().collect();
+                    for class in classes {
+                        if let Some(Value::Expr { expr }) = attribute.value.at(class) {
+                            let mut expr = expr.clone();
+                            self.resolve_expr(&mut expr, loops);
+                            attribute.value.insert(class, Value::Expr { expr });
+                        }
+                    }
+                }
+                for handler in &mut element.handlers {
+                    match &mut handler.action {
+                        Action::Emit { args, .. } => {
+                            for arg in args.iter_mut() {
+                                self.resolve_expr(arg, loops);
+                            }
+                        }
+                        Action::SetState { value, .. } => self.resolve_expr(value, loops),
+                        Action::ToggleState { .. } => {}
+                    }
+                }
+                for value in [&mut element.a11y.label, &mut element.a11y.hint]
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Value::Expr { expr } = value {
+                        self.resolve_expr(expr, loops);
+                    }
+                }
+                for child in &mut element.children {
+                    self.resolve_tree(child, loops);
+                }
+            }
+            Node::Text { parts, .. } => {
+                for part in parts {
+                    if let TextPart::Interpolation { expr } = part {
+                        self.resolve_expr(expr, loops);
+                    }
+                }
+            }
+            Node::Conditional {
+                branches, fallback, ..
+            } => {
+                for branch in branches.iter_mut() {
+                    self.resolve_expr(&mut branch.condition, loops);
+                    self.resolve_tree(&mut branch.body, loops);
+                }
+                if let Some(fallback) = fallback {
+                    self.resolve_tree(fallback, loops);
+                }
+            }
+            Node::Adaptive { arms, .. } => {
+                let classes: Vec<ir::WidthClass> = arms.classes().collect();
+                for class in classes {
+                    if let Some(body) = arms.at(class) {
+                        let mut body = body.clone();
+                        self.resolve_tree(&mut body, loops);
+                        arms.insert(class, body);
+                    }
+                }
+            }
+            Node::Fragment { children, .. } => {
+                for child in children {
+                    self.resolve_tree(child, loops);
+                }
+            }
+        }
+    }
+
+    /// Give every reference its binding, reporting a name nothing declares.
+    fn resolve_expr(&mut self, expr: &mut Expr, loops: &[(String, Option<String>)]) {
+        let mut unknown: Vec<(String, Span)> = Vec::new();
+        let kinds = self.kinds.clone();
+        expr.visit_mut(&mut |inner| {
+            let Expr::Ref {
+                binding,
+                name,
+                span,
+                ..
+            } = inner
+            else {
+                return;
+            };
+            if *binding != Binding::Unresolved {
+                return;
+            }
+            // A loop's own names shadow everything outside it.
+            if let Some((item, index)) = loops
+                .iter()
+                .rev()
+                .find(|(item, index)| item == name || index.as_deref() == Some(name.as_str()))
+            {
+                *binding = if item == name {
+                    Binding::LoopItem
+                } else {
+                    Binding::LoopIndex
+                };
+                let _ = index;
+                return;
+            }
+            match kinds.iter().find(|(declared, _)| declared == name) {
+                Some((_, found)) => *binding = *found,
+                None => unknown.push((name.clone(), *span)),
+            }
+        });
+
+        for (name, span) in unknown {
+            let mut candidates: Vec<&str> = self.declared.iter().map(String::as_str).collect();
+            for (item, index) in loops {
+                candidates.push(item);
+                if let Some(index) = index {
+                    candidates.push(index);
+                }
+            }
+            let mut diagnostic = Diagnostic::error(Code::PropUndeclared)
+                .message(format!("nothing in this component declares `{name}`"))
+                .at(self.path(), span, "read here");
+            diagnostic = match diag::closest(&name, candidates) {
+                Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                None => diagnostic.help(
+                    "declare it with `defineProps`, `ref` or `computed`, or bind it in a `v-for`",
+                ),
+            };
+            self.diagnostics.push(diagnostic);
+        }
+    }
+
+    /// Walk the tree, checking what sits inside what.
+    fn check_tree(&mut self, node: &Node, parent: Option<Primitive>) {
+        match node {
+            Node::Element { element } => {
+                self.check_element(element, parent);
+                let own = element.kind.primitive();
+                for child in &element.children {
+                    self.check_tree(child, own);
+                }
+            }
+            Node::Text { parts, .. } => {
+                if !matches!(parent, Some(Primitive::Text)) {
+                    let written: String = parts
+                        .iter()
+                        .map(|part| match part {
+                            TextPart::Literal { text } => text.clone(),
+                            TextPart::Interpolation { .. } => "…".to_owned(),
+                        })
+                        .collect();
+                    self.diagnostics.push(
+                        Diagnostic::error(Code::TextOutsideText)
+                            .message(format!("`{}` is not inside a `Text`", written.trim()))
+                            .at(self.path(), node.span(), "written here")
+                            .help("wrap it in `<Text>`"),
+                    );
+                }
+            }
+            Node::Each { body, key, .. } => {
+                self.check_key(key, node.span());
+                self.check_tree(body, parent);
+            }
+            Node::Conditional {
+                branches, fallback, ..
+            } => {
+                for branch in branches {
+                    self.check_tree(&branch.body, parent);
+                }
+                if let Some(fallback) = fallback {
+                    self.check_tree(fallback, parent);
+                }
+            }
+            Node::Adaptive { arms, .. } => {
+                for (_, body) in arms.entries() {
+                    self.check_tree(body, parent);
+                }
+            }
+            Node::Fragment { children, .. } => {
+                for child in children {
+                    self.check_tree(child, parent);
+                }
+            }
+        }
+    }
+
+    /// Every item of a loop needs something that identifies it, so a lazy container recycles.
+    fn check_key(&mut self, key: &Expr, span: Span) {
+        if matches!(key, Expr::Ref { path, .. } if path.is_empty()) {
+            self.diagnostics.push(
+                Diagnostic::warning(Code::UnsupportedExpression)
+                    .message("this loop has no key of its own")
+                    .at(self.path(), span, "here")
+                    .help(
+                        "add `:key=\"item.id\"`, so every platform's lazy container keeps the \
+                         right item when the list changes",
+                    ),
+            );
+        }
+    }
+
+    /// Check one element: what it is, what it takes, and what it tells a screen reader.
+    fn check_element(&mut self, element: &Element, parent: Option<Primitive>) {
+        match &element.kind {
+            ElementKind::Component { name } if name != "template" => {
+                if !self.adapters.contains(name) {
+                    let mut diagnostic = Diagnostic::error(Code::UnknownComponent)
+                        .message(format!("nothing declares a component called `{name}`"))
+                        .at(self.path(), element.span, "used here");
+                    diagnostic = match diag::closest(name, self.adapters.names()) {
+                        Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                        None => diagnostic.help(
+                            "register it in `weft/adapters`, naming what it becomes on each \
+                             platform",
+                        ),
+                    };
+                    self.diagnostics.push(diagnostic);
+                }
+            }
+            ElementKind::Extern { name }
+                if !self
+                    .adapters
+                    .get(name)
+                    .is_some_and(crate::adapter::Adapter::is_extern) =>
+            {
+                self.diagnostics.push(
+                    Diagnostic::error(Code::ExternUnimplemented)
+                        .message(format!(
+                            "`{name}` is used as an extern and declared as none"
+                        ))
+                        .at(self.path(), element.span, "used here")
+                        .help(format!(
+                            "declare it with `kind = \"extern\"` in an adapter file, and write \
+                             `{name}` by hand on each platform"
+                        )),
+                );
+            }
+            _ => {}
+        }
+
+        let Some(primitive) = element.kind.primitive() else {
+            return;
+        };
+
+        if !primitive.takes_children() && !element.children.is_empty() {
+            self.diagnostics.push(
+                Diagnostic::error(Code::UnsupportedChildren)
+                    .message(format!("`{}` draws nothing inside it", primitive.name()))
+                    .at(self.path(), element.span, "given children here")
+                    .help(match primitive {
+                        Primitive::Image => "put a label on it with `a11y-label`",
+                        Primitive::Spacer => "a spacer is empty space; put the content beside it",
+                        _ => "a divider is a rule; put the content beside it",
+                    }),
+            );
+        }
+
+        if primitive == Primitive::Text {
+            for child in &element.children {
+                if let Node::Element { element: inner } = child
+                    && inner.kind.primitive().is_some_and(|p| p != Primitive::Text)
+                {
+                    self.diagnostics.push(
+                        Diagnostic::error(Code::UnsupportedChildren)
+                            .message(format!(
+                                "`Text` holds text, and `{}` is a view",
+                                inner.kind.name()
+                            ))
+                            .at(self.path(), inner.span, "written here")
+                            .help("put the view beside the text, inside an `HStack`"),
+                    );
+                }
+            }
+        }
+
+        self.check_accessibility(element, primitive);
+        self.check_width(element);
+        let _ = parent;
+    }
+
+    /// A control with no text of its own needs a label, and an image is described or hidden.
+    fn check_accessibility(&mut self, element: &Element, primitive: Primitive) {
+        if primitive.is_interactive()
+            && element.a11y.label.is_none()
+            && !holds_text(&element.children)
+        {
+            self.diagnostics.push(
+                Diagnostic::error(Code::MissingAccessibilityLabel)
+                    .message(format!(
+                        "this `{}` has nothing to announce",
+                        primitive.name()
+                    ))
+                    .at(self.path(), element.span, "here")
+                    .help("add `a11y-label=\"...\"`, or put a `Text` inside it"),
+            );
+        }
+        if primitive == Primitive::Image && element.a11y.label.is_none() && !element.a11y.hidden {
+            self.diagnostics.push(
+                Diagnostic::error(Code::DecorativeImageUnmarked)
+                    .message("this image is neither described nor marked decorative")
+                    .at(self.path(), element.span, "here")
+                    .help("add `a11y-label=\"...\"`, or `a11y-hidden` when it is decoration"),
+            );
+        }
+    }
+
+    /// A fixed width wider than a phone cannot adapt, and a touch target has a floor.
+    fn check_width(&mut self, element: &Element) {
+        let Some(attribute) = element.attribute("width") else {
+            return;
+        };
+        for (class, value) in attribute.value.entries() {
+            let Value::Width { width } = value else {
+                continue;
+            };
+            let Width::Fixed { value } = width else {
+                continue;
+            };
+            if *value > COMPACT_LIMIT {
+                self.diagnostics.push(
+                    Diagnostic::error(Code::FixedWidthAboveCompact)
+                        .message(format!(
+                            "`{}` is fixed at {value}, wider than a phone",
+                            element.kind.name()
+                        ))
+                        .at(self.path(), attribute.span, "fixed here")
+                        .help(
+                            "use `fill`, `max(600)`, or a dimension token, so the component \
+                             adapts above the compact class",
+                        )
+                        .with_note(format!("written for the {class} class")),
+                );
+            }
+        }
+    }
+
+    /// A collection that draws the same from a phone to a monitor is usually an oversight.
+    fn check_adaptive(&mut self, component: &Component) {
+        if component.needs_adaptive_confirmation() {
+            self.diagnostics.push(
+                Diagnostic::warning(Code::PhoneOnlyComponent)
+                    .message(format!(
+                        "`{}` holds a collection and draws the same at every width",
+                        component.name
+                    ))
+                    .at(self.path(), component.body.span(), "here")
+                    .help(
+                        "give one property a value per width class, or confirm it with \
+                         `defineOptions({ fixedLayout: true })`",
+                    ),
+            );
+        }
+    }
+}
+
+/// Whether a subtree says anything a screen reader could read out.
+fn holds_text(children: &[Node]) -> bool {
+    children.iter().any(|child| {
+        let mut found = false;
+        child.visit(&mut |node| {
+            if matches!(node, Node::Text { .. }) {
+                found = true;
+            }
+        });
+        found
+    })
+}
+
+/// Every event a component emits, reported when it was never declared.
+pub fn check_events(component: &Component) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    component.body.visit(&mut |node| {
+        let Node::Element { element } = node else {
+            return;
+        };
+        for handler in &element.handlers {
+            let Action::Emit { event, args } = &handler.action else {
+                continue;
+            };
+            let Some(declared) = component.event(event) else {
+                let mut diagnostic = Diagnostic::error(Code::EmitUndeclared)
+                    .message(format!("nothing declares an event called `{event}`"))
+                    .at(&component.source, handler.span, "emitted here");
+                diagnostic =
+                    match diag::closest(event, component.events.iter().map(|e| e.name.as_str())) {
+                        Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                        None => diagnostic.help(format!(
+                            "declare it with `defineEmits<{{ {event}: [] }}>()`"
+                        )),
+                    };
+                diagnostics.push(diagnostic);
+                continue;
+            };
+            if declared.params.len() != args.len() {
+                diagnostics.push(
+                    Diagnostic::error(Code::EmitUndeclared)
+                        .message(format!(
+                            "`{event}` carries {} value{}, and was given {}",
+                            declared.params.len(),
+                            if declared.params.len() == 1 { "" } else { "s" },
+                            args.len()
+                        ))
+                        .at(&component.source, handler.span, "emitted here"),
+                );
+            }
+        }
+    });
+    diagnostics
+}
+
+/// Every piece of state a handler writes to, reported when it was never declared.
+pub fn check_state_writes(component: &Component) -> Vec<Diagnostic> {
+    let names: Vec<&str> = component.state.iter().map(|s| s.name.as_str()).collect();
+    let mut diagnostics = Vec::new();
+    component.body.visit(&mut |node| {
+        let Node::Element { element } = node else {
+            return;
+        };
+        for handler in &element.handlers {
+            let name = match &handler.action {
+                Action::SetState { name, .. } | Action::ToggleState { name } => name,
+                Action::Emit { .. } => continue,
+            };
+            if !names.contains(&name.as_str()) {
+                diagnostics.push(
+                    Diagnostic::error(Code::PropUndeclared)
+                        .message(format!("`{name}` is not a piece of local state"))
+                        .at(&component.source, handler.span, "written here")
+                        .help(format!("declare it with `const {name} = ref(...)`")),
+                );
+            }
+        }
+    });
+    diagnostics
+}

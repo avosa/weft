@@ -1,0 +1,19 @@
+[package]
+name = "plugin"
+description = "The two plug-in points: a reader turns source into IR, an emitter turns IR into source."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+config = { workspace = true }
+diag = { workspace = true }
+ir = { workspace = true }
+pass = { workspace = true }
+tokens = { workspace = true }
+
+[lints]
+workspace = true
