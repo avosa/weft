@@ -177,7 +177,8 @@ each is an emitter against the same IR.
 ## Moving a component in or out
 
 `weft import App/Card.swift` reads a component an application already has and writes it as a Weft
-source. `--as vue` writes it in another language instead, and `--dry-run` prints it without
+source, and `weft import App/Components` does the whole directory: everything that reads cleanly is
+imported, and what stopped the rest is counted by diagnostic, the way `weft audit` reports it. `--as vue` writes it in another language instead, and `--dry-run` prints it without
 writing anything. Whatever is outside the Weft subset is reported by name, with the alternative
 that would have worked.
 

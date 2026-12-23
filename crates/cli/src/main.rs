@@ -142,9 +142,9 @@ enum Command {
         /// The generated file.
         file: PathBuf,
     },
-    /// Turn a file an application already has into a Weft source.
+    /// Turn a file, or a directory of them, that an application already has into Weft sources.
     Import {
-        /// The file to import.
+        /// The file or directory to import.
         file: PathBuf,
 
         /// Write the source in this language rather than the one the file is written in.
@@ -235,6 +235,7 @@ fn main() -> ExitCode {
                 as_language,
                 dry_run,
                 into,
+                quiet: false,
             },
         ),
         Command::Transfer { component, to } => manage::transfer(&root, &component, &to, color),

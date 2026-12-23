@@ -35,6 +35,16 @@ impl Registry {
 
     /// The reader for a file name, when one recognises it.
     pub fn reader_for(&self, name: &str) -> Option<&dyn Reader> {
+        self.claiming(name).or_else(|| {
+            // An application's own file is not named for Weft, so the plain extension decides:
+            // `Card.swift` is read by whoever reads `.ui.swift`.
+            let extension = name.rsplit_once('.')?.1;
+            self.claiming(&format!("ui.{extension}"))
+        })
+    }
+
+    /// The reader whose own extensions claim this name, if one does.
+    fn claiming(&self, name: &str) -> Option<&dyn Reader> {
         self.readers
             .iter()
             .filter(|reader| reader.handles(name))
