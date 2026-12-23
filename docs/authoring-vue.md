@@ -145,3 +145,18 @@ web = "web/app/components/weft"
 
 React and Svelte are not Vue, so each is its own target rather than a setting on this one, and
 each is an emitter against the same IR.
+
+## Moving a component in or out
+
+`weft import App/Card.swift` reads a component an application already has and writes it as a Weft
+source. `--as vue` writes it in another language instead, and `--dry-run` prints it without
+writing anything. Whatever is outside the Weft subset is reported by name, with the alternative
+that would have worked.
+
+`weft transfer Card --to compose` changes which language owns a component that is already Weft's:
+it writes the new source and removes the old one, so one component always has exactly one source.
+
+Both are safe by construction. The written source is read back and compared against what it came
+from before anything is written, and anything the move would lose stops it. Two things the other
+languages cannot express are worth knowing about: text that mixes literals with more than one
+value, and a loop key that is not the item itself.

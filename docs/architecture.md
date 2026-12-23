@@ -44,6 +44,7 @@ Crates are named for what they do, with no prefix: the repository is already cal
 | `emit-vue` | Vue single-file components, with nothing framework-specific in them |
 | `cli` | The `weft` binary, and the registry this build carries |
 | `wasm` | The same core as `WebAssembly`, behind four functions, for the playground |
+| `author` | Writing a component back out as source a person edits, in any of the three |
 | `conformance` | The proof that all three readers produce identical IR for one component |
 
 Each crate does a single job, and a reader never knows about an emitter: they meet at the IR.
@@ -136,7 +137,7 @@ version cannot compile.
 
 | Surface | What it is |
 | --- | --- |
-| `weft` | The command line: init, check, build, dev, audit, eject, transfer, fmt, upgrade |
+| `weft` | The command line: init, check, build, dev, audit, import, eject, transfer, fmt |
 | `weft lsp` | One language server for Xcode, Android Studio, VS Code and `WebStorm` |
 | `plugins/swiftpm` | A build-tool plugin that runs the binary before the Swift compiler |
 | `plugins/gradle` | A cacheable task that runs it before anything compiles Kotlin |

@@ -1,0 +1,319 @@
+//! Writing a component as a Vue single-file component a person edits.
+
+use emit::Writer;
+use ir::{
+    Action, Attribute, Component, Element, ElementKind, Expr, Node, TextPart, Type, Value, Width,
+};
+
+use crate::expr::{Dialect, quoted, write as expression};
+
+const TS: Dialect = Dialect::TypeScript;
+
+/// The whole file: the script block, then the template.
+pub fn write(component: &Component) -> String {
+    // Two spaces, and nothing indented inside the script block, which is how Vue is written.
+    let mut out = Writer::new("  ");
+    script(&mut out, component);
+    out.blank();
+    out.block("<template>", "</template>", |out| {
+        node(out, &component.body);
+    });
+    out.finish()
+}
+
+/// `<script setup lang="ts">`: the props, the events, the state and the derived values.
+fn script(out: &mut Writer, component: &Component) {
+    out.line("<script setup lang=\"ts\">");
+    for import in &component.imports {
+        out.line(format!(
+            "import type {{ {} }} from {}",
+            import.name,
+            quoted(&import.module, TS)
+        ));
+    }
+    if !component.props.is_empty() {
+        let fields: Vec<String> = component
+            .props
+            .iter()
+            .map(|prop| {
+                let optional = if prop.ty.is_optional() { "?" } else { "" };
+                format!("{}{optional}: {}", prop.name, ts_type(&prop.ty))
+            })
+            .collect();
+        out.line(format!(
+            "const props = defineProps<{{ {} }}>()",
+            fields.join("; ")
+        ));
+    }
+    if !component.events.is_empty() {
+        let fields: Vec<String> = component
+            .events
+            .iter()
+            .map(|event| {
+                let params: Vec<String> = event.params.iter().map(|p| ts_type(&p.ty)).collect();
+                format!("{}: [{}]", event.name, params.join(", "))
+            })
+            .collect();
+        out.line(format!(
+            "const emit = defineEmits<{{ {} }}>()",
+            fields.join("; ")
+        ));
+    }
+    for state in &component.state {
+        out.line(format!(
+            "const {} = ref({})",
+            state.name,
+            expression(&state.initial, TS)
+        ));
+    }
+    for computed in &component.computed {
+        out.line(format!(
+            "const {} = computed(() => {})",
+            computed.name,
+            expression(&computed.expr, TS)
+        ));
+    }
+    out.line("</script>");
+}
+
+/// One node of the view tree.
+fn node(out: &mut Writer, node: &Node) {
+    match node {
+        Node::Element { element } => tag(out, element, &[]),
+        Node::Text { parts, .. } => out.line(text(parts)),
+        Node::Fragment { children, .. } => {
+            for child in children {
+                self::node(out, child);
+            }
+        }
+        Node::Conditional {
+            branches, fallback, ..
+        } => {
+            for (index, branch) in branches.iter().enumerate() {
+                let directive = if index == 0 { "v-if" } else { "v-else-if" };
+                let condition = format!("{directive}=\"{}\"", expression(&branch.condition, TS));
+                with_directives(out, &branch.body, &[condition]);
+            }
+            if let Some(fallback) = fallback {
+                with_directives(out, fallback, &["v-else".to_owned()]);
+            }
+        }
+        Node::Each {
+            item,
+            index,
+            list,
+            key,
+            body,
+            ..
+        } => {
+            let binding = match index {
+                Some(index) => format!("({item}, {index})"),
+                None => item.clone(),
+            };
+            let directives = vec![
+                format!("v-for=\"{binding} in {}\"", expression(list, TS)),
+                format!(":key=\"{}\"", expression(key, TS)),
+            ];
+            with_directives(out, body, &directives);
+        }
+        Node::Adaptive {
+            arms, by_window, ..
+        } => {
+            let open = if *by_window {
+                "<Adaptive by-window>"
+            } else {
+                "<Adaptive>"
+            };
+            out.block(open, "</Adaptive>", |out| {
+                for (class, arm) in arms.entries() {
+                    out.block(
+                        format!("<template #{}>", class.as_str()),
+                        "</template>",
+                        |out| self::node(out, arm),
+                    );
+                }
+            });
+        }
+    }
+}
+
+/// A node that carries directives written by the node around it.
+fn with_directives(out: &mut Writer, node: &Node, directives: &[String]) {
+    match node {
+        Node::Element { element } => tag(out, element, directives),
+        // Anything that is not one element is wrapped, because a directive rides on a tag.
+        other => out.block(
+            format!("<VStack {}>", directives.join(" ")),
+            "</VStack>",
+            |out| self::node(out, other),
+        ),
+    }
+}
+
+/// One element, with its attributes, its handlers and its children.
+fn tag(out: &mut Writer, element: &Element, directives: &[String]) {
+    let name = match &element.kind {
+        ElementKind::Primitive { primitive } => primitive.name().to_owned(),
+        ElementKind::Component { name } | ElementKind::Extern { name } => name.clone(),
+    };
+    let mut parts: Vec<String> = directives.to_vec();
+    for attribute in &element.attributes {
+        if let Some(written) = attr(attribute) {
+            parts.push(written);
+        }
+    }
+    for (key, value) in a11y(element) {
+        parts.push(format!("{key}=\"{value}\""));
+    }
+    for handler in &element.handlers {
+        parts.push(format!(
+            "@{}=\"{}\"",
+            handler.event,
+            action(&handler.action)
+        ));
+    }
+    let open = if parts.is_empty() {
+        format!("<{name}>")
+    } else {
+        format!("<{name} {}>", parts.join(" "))
+    };
+
+    if element.children.is_empty() {
+        let open = open.trim_end_matches('>').to_owned();
+        out.line(format!("{open} />"));
+        return;
+    }
+    // Text sits on the tag's own line, the way a person writes it.
+    if let [Node::Text { parts, .. }] = element.children.as_slice() {
+        out.line(format!("{open}{}</{name}>", text(parts)));
+        return;
+    }
+    out.block(open, format!("</{name}>"), |out| {
+        for child in &element.children {
+            node(out, child);
+        }
+    });
+}
+
+/// One attribute, bound where it holds an expression and plain where it holds a word.
+fn attr(attribute: &Attribute) -> Option<String> {
+    // A slot name is written by the `<Adaptive>` arm it belongs to, not as an attribute.
+    if attribute.name == "slot" {
+        return None;
+    }
+    if let Some(Value::Width { width }) = attribute.value.base() {
+        return Some(format!("width=\"{}\"", self::width(width)));
+    }
+    if attribute.value.is_uniform() {
+        let value = attribute.value.base()?;
+        return Some(match value {
+            Value::Keyword { keyword } => format!("{}=\"{keyword}\"", attribute.name),
+            other => format!(":{}=\"{}\"", attribute.name, value_text(other)),
+        });
+    }
+    let arms: Vec<String> = attribute
+        .value
+        .entries()
+        .map(|(class, value)| format!("{}: {}", class.as_str(), value_text(value)))
+        .collect();
+    Some(format!(":{}=\"{{ {} }}\"", attribute.name, arms.join(", ")))
+}
+
+/// A value as the expression a bound attribute holds.
+fn value_text(value: &Value) -> String {
+    match value {
+        Value::Token { token } => token.written(),
+        Value::Expr { expr } => expression(expr, TS),
+        Value::Keyword { keyword } => quoted(keyword, TS),
+        Value::Width { width } => quoted(&self::width(width), TS),
+    }
+}
+
+/// A width in the spelling the reader reads back.
+fn width(width: &Width) -> String {
+    match width {
+        Width::Fit => "fit".to_owned(),
+        Width::Fill => "fill".to_owned(),
+        Width::Max { limit } => format!("max({})", emit::number(*limit)),
+        Width::Fixed { value } => format!("fixed({})", emit::number(*value)),
+    }
+}
+
+/// The accessibility attributes, in the order a reader reads them.
+fn a11y(element: &Element) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (name, value) in [("label", &element.a11y.label), ("hint", &element.a11y.hint)] {
+        let Some(value) = value else { continue };
+        // A plain string is written plainly; anything else is bound.
+        match value {
+            Value::Expr {
+                expr: Expr::Text { value, .. },
+            } => out.push((format!("a11y-{name}"), value.clone())),
+            other => out.push((format!(":a11y-{name}"), value_text(other))),
+        }
+    }
+    if element.a11y.hidden {
+        out.push(("a11y-hidden".to_owned(), "true".to_owned()));
+    }
+    if element.a11y.merge_children {
+        out.push(("a11y-merge".to_owned(), "true".to_owned()));
+    }
+    out
+}
+
+/// What a handler does, as the expression a template writes.
+fn action(action: &Action) -> String {
+    match action {
+        Action::Emit { event, args } => {
+            let mut written = vec![quoted(event, TS)];
+            written.extend(args.iter().map(|arg| expression(arg, TS)));
+            format!("emit({})", written.join(", "))
+        }
+        Action::SetState { name, value } => {
+            format!("{name} = {}", expression(value, TS))
+        }
+        Action::ToggleState { name } => format!("{name} = !{name}"),
+    }
+}
+
+/// Text with its interpolation in braces.
+fn text(parts: &[TextPart]) -> String {
+    parts
+        .iter()
+        .map(|part| match part {
+            TextPart::Literal { text } => text.clone(),
+            TextPart::Interpolation { expr } => {
+                format!("{{{{ {} }}}}", expression(expr, TS))
+            }
+        })
+        .collect()
+}
+
+/// A Weft type as the `TypeScript` a person writes.
+fn ts_type(ty: &Type) -> String {
+    match ty {
+        Type::Text => "string".to_owned(),
+        Type::Int | Type::Number => "number".to_owned(),
+        Type::Bool => "boolean".to_owned(),
+        Type::Enum { cases } => cases
+            .iter()
+            .map(|case| format!("'{case}'"))
+            .collect::<Vec<_>>()
+            .join(" | "),
+        Type::Model { name, .. } => name.clone(),
+        Type::Token { kind } => match kind {
+            ir::TokenKind::Number => "number".to_owned(),
+            _ => "string".to_owned(),
+        },
+        Type::List { of } => format!("{}[]", ts_type(of)),
+        Type::Optional { of } => format!("{} | undefined", ts_type(of)),
+        Type::Callback { params } => {
+            let parameters: Vec<String> = params
+                .iter()
+                .enumerate()
+                .map(|(i, param)| format!("value{i}: {}", ts_type(param)))
+                .collect();
+            format!("({}) => void", parameters.join(", "))
+        }
+    }
+}

@@ -146,17 +146,39 @@ pub fn transfer(root: &Path, component: &str, to: &str, color: Color) -> ExitCod
         return ExitCode::SUCCESS;
     }
 
-    // The reader for the new language has to exist before a transfer is offered, and writing the
-    // new source is the emitter's job, so this reports the one step a person still has to take.
-    report::done(&format!(
-        "{component} is written in {} and would become {language}",
-        found.language
-    ));
-    report::done(&format!("  its source is {}", found.source.display()));
+    let written = match author::write(found, &language) {
+        Ok(written) => written,
+        Err(message) => {
+            report::fail(&message, "name a language Weft writes");
+            return ExitCode::FAILURE;
+        }
+    };
+    let extension = author::extension(&language).unwrap_or("ui.txt");
+    let old = loaded.weft.path(&found.source);
+    let path = old.with_file_name(format!("{}.{extension}", found.name));
+
+    if let Err(error) = std::fs::write(&path, &written) {
+        report::fail(
+            &format!("{} could not be written: {error}", path.display()),
+            "check the path in weft.config",
+        );
+        return ExitCode::FAILURE;
+    }
+    // The old source goes, because two sources for one component is the one thing a project
+    // cannot have: `weft check` would not know which one is the truth.
+    if let Err(error) = std::fs::remove_file(&old) {
+        report::fail(
+            &format!("{} could not be removed: {error}", old.display()),
+            "delete it by hand, so one component has one source",
+        );
+        return ExitCode::FAILURE;
+    }
+
+    report::done(&format!("{component} is now written in {language}"));
+    report::done(&format!("  wrote   {}", path.display()));
+    report::done(&format!("  removed {}", old.display()));
     report::done("");
-    report::done("Transfer needs the emitter for that language to write a source file, which");
-    report::done("arrives with its reader. Until then, write the new source by hand and delete");
-    report::done("the old one; `weft check` will hold it to the same rules.");
+    report::done("Next: `weft check`, then `weft build`.");
     ExitCode::SUCCESS
 }
 
@@ -397,5 +419,41 @@ mod tests {
         assert_eq!(fmt(&dir, Color::Never, true), ExitCode::FAILURE);
         assert_eq!(fmt(&dir, Color::Never, false), ExitCode::SUCCESS);
         assert_eq!(fmt(&dir, Color::Never, true), ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn transferring_writes_the_new_source_and_removes_the_old_one() {
+        let dir = temp();
+        assert_eq!(
+            crate::init::run(&dir, Color::Never, false),
+            ExitCode::SUCCESS
+        );
+        assert_eq!(
+            transfer(&dir, "Greeting", "swift", Color::Never),
+            ExitCode::SUCCESS
+        );
+        let written = std::fs::read_to_string(dir.join("weft/components/Greeting.ui.swift"))
+            .expect("the new source");
+        assert!(
+            written.contains("struct Greeting: WeftComponent"),
+            "{written}"
+        );
+        assert!(!dir.join("weft/components/Greeting.ui.vue").exists());
+        // One component, one source: the project still checks.
+        assert_eq!(crate::check::run(&dir, Color::Never), ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn transferring_to_the_language_it_is_already_in_changes_nothing() {
+        let dir = temp();
+        assert_eq!(
+            crate::init::run(&dir, Color::Never, false),
+            ExitCode::SUCCESS
+        );
+        assert_eq!(
+            transfer(&dir, "Greeting", "vue", Color::Never),
+            ExitCode::SUCCESS
+        );
+        assert!(dir.join("weft/components/Greeting.ui.vue").exists());
     }
 }

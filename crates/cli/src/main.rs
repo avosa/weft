@@ -5,6 +5,7 @@ mod build;
 mod check;
 mod dev;
 mod doctor;
+mod import;
 mod init;
 mod lsp;
 mod manage;
@@ -138,6 +139,23 @@ enum Command {
         /// The generated file.
         file: PathBuf,
     },
+    /// Turn a file an application already has into a Weft source.
+    Import {
+        /// The file to import.
+        file: PathBuf,
+
+        /// Write the source in this language rather than the one the file is written in.
+        #[arg(long = "as")]
+        as_language: Option<String>,
+
+        /// Report what would be written without writing it.
+        #[arg(long)]
+        dry_run: bool,
+
+        /// Write into this directory rather than the first the project lists.
+        #[arg(long)]
+        into: Option<PathBuf>,
+    },
     /// Make another language the source for a component.
     Transfer {
         /// The component's name.
@@ -201,6 +219,21 @@ fn main() -> ExitCode {
         Command::Lsp => lsp::run(&root),
         Command::Targets => targets::run(),
         Command::Eject { file } => manage::eject(&root, &file, color),
+        Command::Import {
+            file,
+            as_language,
+            dry_run,
+            into,
+        } => import::run(
+            &root,
+            &file,
+            color,
+            &import::Options {
+                as_language,
+                dry_run,
+                into,
+            },
+        ),
         Command::Transfer { component, to } => manage::transfer(&root, &component, &to, color),
         Command::Fmt { check } => manage::fmt(&root, color, check),
     }

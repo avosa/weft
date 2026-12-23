@@ -125,7 +125,9 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
 pub fn component_name(path: &Path) -> String {
     path.file_name()
         .and_then(|name| name.to_str())
-        .map(|name| name.trim_end_matches(".ui.kt").to_owned())
+        // Everything from the first dot is extension: `Card.ui.swift` and an application's own
+        // `Card.swift` both name a component called `Card`.
+        .map(|name| name.split('.').next().unwrap_or(name).to_owned())
         .unwrap_or_default()
 }
 
