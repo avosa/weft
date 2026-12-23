@@ -13,6 +13,10 @@ export interface WeftOptions {
   binary?: string
   /** Whether to generate on every build, not only in development. */
   build?: boolean
+  /** Whether to install the pinned binary when there is none to run. On by default. */
+  install?: boolean
+  /** Where releases live, for a mirror. The published releases by default. */
+  releaseBase?: string
 }
 
 /** The directory holding weft.config, searching `start` and every parent. */
@@ -44,6 +48,11 @@ export function findBinary(root: string): string {
   }
 }
 
+/** Whether a binary of that name can actually be run. */
+export function canRun(binary: string): boolean {
+  return spawnSync(binary, ['--version'], { stdio: 'ignore' }).status === 0
+}
+
 /** Whether a changed file is one Weft reads. */
 export function isWeftSource(file: string): boolean {
   return /\.ui\.(vue|swift|kt)$/.test(file) || /weft(\.config|\/.*\.(json|toml))$/.test(file)
@@ -71,9 +80,19 @@ export default function weft(options: WeftOptions = {}): Plugin {
   return {
     name: 'weft',
 
-    configResolved(config) {
+    async configResolved(config) {
       root = options.root ? resolve(options.root) : findRoot(config.root)
       binary = options.binary ?? findBinary(root)
+      // A machine with no Weft on it installs the one the lock pins, rather than failing with a
+      // command the person would have had to look up.
+      if (options.install !== false && !canRun(binary)) {
+        const { install } = await import('./install')
+        binary = await install({
+          root,
+          releaseBase: options.releaseBase,
+          log: (message) => config.logger.info(message),
+        })
+      }
     },
 
     buildStart() {

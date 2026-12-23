@@ -52,6 +52,7 @@
 /plugins/gradle/build/
 /plugins/vite/node_modules/
 /plugins/vite/bun.lock
+/plugins/swiftpm/.build/
 /tools/swiftpm-host/.build/
 /tools/swiftpm-host/Sources/Host/Generated/
 /tools/web-host/node_modules/

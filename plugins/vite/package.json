@@ -6,7 +6,8 @@
   "type": "module",
   "main": "src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./install": "./src/install.ts"
   },
   "files": [
     "src"
@@ -21,5 +22,8 @@
     "@types/node": "^22",
     "typescript": "^5.7.2",
     "vite": "^8.0.0"
+  },
+  "bin": {
+    "weft-sync": "./src/bin.ts"
   }
 }

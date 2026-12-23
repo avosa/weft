@@ -41,6 +41,7 @@ if [ "$fast" -eq 0 ]; then
     run "release build" cargo build --release
 fi
 run "shell scripts" sh tools/shell-check.sh
+run "workflows parse" sh tools/workflow-check.sh
 run "diagnostics table" sh tools/diagnostics.sh --check
 # The generated example is checked in, so a change in an emitter shows up as a diff a reviewer
 # reads rather than as a surprise in somebody's app.
@@ -50,6 +51,11 @@ run "generated Android compiles" sh tools/verify-android.sh
 run "generated web compiles" sh tools/verify-web.sh
 run "width snapshots" sh tools/snapshot-web.sh
 run "build plugins run" sh tools/verify-plugins.sh
+# Installing packages the release binary, so it rides with the release build rather than with
+# the pre-commit hook.
+if [ "$fast" -eq 0 ]; then
+    run "installers install" sh tools/verify-install.sh
+fi
 run "the playground module answers" sh tools/verify-wasm.sh
 
 printf '\033[1;32m==>\033[0m gate passed\n'

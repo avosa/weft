@@ -1,0 +1,109 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to build, without the leading v
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            triple: aarch64-apple-darwin
+          - os: macos-13
+            triple: x86_64-apple-darwin
+          - os: ubuntu-latest
+            triple: x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            triple: aarch64-unknown-linux-gnu
+          - os: windows-latest
+            triple: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # The same pin a laptop installs, so a release is built by the toolchain the repo names.
+      - name: toolchain
+        shell: bash
+        run: sh tools/toolchain-sync
+
+      - name: build
+        shell: bash
+        run: |
+          export PATH="$PWD/.local/rust/current/bin:$PATH"
+          cargo build --release --locked --bin weft
+
+      # One archive per host, with the digest beside it, which tools/weft-sync verifies against.
+      - name: package
+        shell: bash
+        run: |
+          version="${{ inputs.version }}"
+          [ -n "$version" ] || version="${GITHUB_REF_NAME#v}"
+          name="weft-$version-${{ matrix.triple }}"
+          mkdir -p "stage/bin" dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/weft.exe stage/bin/weft.exe
+            (cd stage && 7z a -tzip "../dist/$name.zip" bin > /dev/null)
+            archive="dist/$name.zip"
+          else
+            cp target/release/weft stage/bin/weft
+            (cd stage && tar -czf "../dist/$name.tar.gz" bin)
+            archive="dist/$name.tar.gz"
+          fi
+          if command -v shasum > /dev/null 2>&1; then
+            shasum -a 256 "$archive" | cut -d' ' -f1 > "$archive.sha256"
+          else
+            sha256sum "$archive" | cut -d' ' -f1 > "$archive.sha256"
+          fi
+          cat "$archive.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.triple }}
+          path: dist/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # The installer ships beside the archives, so a project can fetch it without a checkout.
+      - name: installer
+        run: cp tools/weft-sync dist/weft-sync
+
+      - name: checksums
+        run: |
+          cd dist
+          cat ./*.sha256 > /dev/null
+          for file in *.tar.gz *.zip; do
+            [ -e "$file" ] || continue
+            printf '%s  %s\n' "$(cat "$file.sha256")" "$file" >> SHA256SUMS
+          done
+          cat SHA256SUMS
+
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${{ inputs.version }}"
+          [ -n "$version" ] || version="${GITHUB_REF_NAME#v}"
+          notes="Binaries for every supported host, each with its digest beside it. Install the one a project pins with \`sh tools/weft-sync\`."
+          gh release create "v$version" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "Weft $version" --notes "$notes" \
+            || gh release upload "v$version" dist/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -144,6 +144,7 @@ version cannot compile.
 | `plugins/vite` | A plugin that regenerates on change and reloads the browser |
 | `playground` | The core as `WebAssembly`, showing a component beside its three outputs |
 | `snapshots/` | What the output renders to at every width class, pinned and checked by the gate |
+| `tools/weft-sync` | Installs the release a project pins, on a machine with no Rust |
 
 Every one of them wraps the same core, so a component compiles identically wherever it is read.
 

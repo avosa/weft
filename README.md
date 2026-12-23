@@ -87,6 +87,15 @@ the same binary. See [plugins/](plugins/).
 
 **Using Weft needs nothing but Weft.** No Rust, no Node, no JVM: the compiler is one static
 binary, and the code it writes is ordinary Swift, Kotlin and TypeScript your own build compiles.
+One command installs the release a project pins, into the project, where the build plugins
+already look:
+
+```sh
+sh tools/weft-sync          # or npx weft-sync, ./gradlew weftInstall, swift package plugin weft-install
+```
+
+Every archive is checked against its published digest, or against one the team pinned in
+`weft.lock`. [docs/install.md](docs/install.md) has all of it.
 
 **Working on Weft** needs the toolchain, and one command installs it. Either way, you never
 install Rust yourself.

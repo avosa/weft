@@ -22,6 +22,9 @@ abstract class WeftExtension {
 
     /** The binary to run. The WEFT variable, then the project-local toolchain, then PATH. */
     abstract val binary: Property<String>
+
+    /** Where releases live, for a mirror. The published releases by default. */
+    abstract val releaseBase: Property<String>
 }
 
 /**
@@ -76,6 +79,13 @@ class WeftPlugin : Plugin<Project> {
                 }
             )
             output.set(project.layout.projectDirectory.dir("ui/src/main/kotlin/weft/generated"))
+        }
+
+        project.tasks.register("weftInstall", WeftInstall::class.java) {
+            group = "weft"
+            description = "Downloads the Weft binary this project pins into .local/weft."
+            this.root.set(root.map { it.absolutePath })
+            this.releaseBase.set(extension.releaseBase.orElse(""))
         }
 
         // Before anything compiles Kotlin, whether that is the app or a test.
