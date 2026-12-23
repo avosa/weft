@@ -25,6 +25,8 @@
 !/CODE_OF_CONDUCT.md
 !/conformance/
 !/conformance/**
+!/snapshots/
+!/snapshots/**
 !/crates/
 !/crates/**
 !/docs/
@@ -55,6 +57,9 @@
 /tools/web-host/node_modules/
 /tools/web-host/.work/
 /tools/web-host/bun.lock
+/tools/snapshot-host/node_modules/
+/tools/snapshot-host/.work/
+/tools/snapshot-host/bun.lock
 target/
 **/target/
 .DS_Store
