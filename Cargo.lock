@@ -347,6 +347,8 @@ dependencies = [
  "clap",
  "weft-config",
  "weft-diag",
+ "weft-ir",
+ "weft-tokens",
 ]
 
 [[package]]
@@ -357,6 +359,7 @@ dependencies = [
  "serde_json",
  "toml",
  "weft-diag",
+ "weft-ir",
 ]
 
 [[package]]
@@ -364,6 +367,25 @@ name = "weft-diag"
 version = "0.0.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "weft-ir"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "weft-diag",
+]
+
+[[package]]
+name = "weft-tokens"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "weft-diag",
+ "weft-ir",
 ]
 
 [[package]]

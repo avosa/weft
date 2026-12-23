@@ -10,6 +10,7 @@ authors.workspace = true
 
 [dependencies]
 weft-diag = { workspace = true }
+weft-ir = { workspace = true }
 serde = { workspace = true }
 toml = { workspace = true }
 serde_json = { workspace = true }

@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use weft_ir::{Theme, WidthClass};
+
 use crate::platform::Platform;
 use crate::version::{Pin, Version};
 
@@ -99,8 +101,11 @@ impl Default for Targets {
 pub struct Design {
     /// The platform designers sign off on. Its tokens carry to the other two.
     pub reference: Platform,
-    /// The DTCG token file, in the 2025.10 format.
+    /// The base DTCG token file, in the 2025.10 format: light, at every width.
     pub tokens: PathBuf,
+    /// Further token files, each overriding the base for one appearance or width class.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<TokenLayer>,
 }
 
 impl Default for Design {
@@ -108,7 +113,37 @@ impl Default for Design {
         Self {
             reference: Platform::Ios,
             tokens: PathBuf::from("weft/tokens.json"),
+            layers: Vec::new(),
         }
+    }
+}
+
+/// One token file beyond the base, and what it describes.
+///
+/// Declaring a dark file and a per-width file here keeps the base file the one place a token is
+/// named, so a palette never drifts between appearances.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TokenLayer {
+    /// The file, relative to the project root.
+    pub file: PathBuf,
+    /// The appearance it describes.
+    #[serde(default)]
+    pub theme: Theme,
+    /// The width class it describes, or every width when it is left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<WidthClass>,
+}
+
+impl Design {
+    /// Every token layer in the order they are read, the base first.
+    pub fn token_layers(&self, root: &Path) -> Vec<(PathBuf, Theme, Option<WidthClass>)> {
+        let mut layers = Vec::with_capacity(self.layers.len() + 1);
+        layers.push((root.join(&self.tokens), Theme::Light, None));
+        for layer in &self.layers {
+            layers.push((root.join(&layer.file), layer.theme, layer.width));
+        }
+        layers
     }
 }
 
@@ -178,6 +213,33 @@ mod tests {
         let text = c.to_toml();
         let back: Config = toml::from_str(&text).unwrap();
         assert_eq!(c, back);
+    }
+
+    #[test]
+    fn token_layers_read_the_base_first() {
+        let text = concat!(
+            "[design]\n",
+            "tokens = \"weft/tokens.json\"\n",
+            "[[design.layers]]\n",
+            "file = \"weft/tokens.dark.json\"\n",
+            "theme = \"dark\"\n",
+            "[[design.layers]]\n",
+            "file = \"weft/tokens.expanded.json\"\n",
+            "width = \"expanded\"\n",
+        );
+        let c: Config = toml::from_str(text).unwrap();
+        let layers = c.design.token_layers(Path::new("/project"));
+        assert_eq!(layers.len(), 3);
+        assert_eq!(
+            layers[0],
+            (
+                PathBuf::from("/project/weft/tokens.json"),
+                Theme::Light,
+                None
+            )
+        );
+        assert_eq!(layers[1].1, Theme::Dark);
+        assert_eq!(layers[2].2, Some(WidthClass::Expanded));
     }
 
     #[test]

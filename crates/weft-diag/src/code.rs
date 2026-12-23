@@ -158,6 +158,12 @@ codes! {
          generated the Swift protocol, Kotlin interface and Vue prop types; implement them in \
          your app.";
 
+    ColorWithoutDarkForm = 405, "this colour has no dark form",
+        "Every colour is reasoned about in light and dark before a component is called done. This \
+         one is the same in both, which is right for a pure black or white and wrong for almost \
+         everything else.\n\nGive it a value in the dark token layer, or confirm it is deliberate \
+         by setting the same value there explicitly.";
+
     // Adaptive layout.
     FixedWidthAboveCompact = 500, "a fixed width wider than compact cannot adapt",
         "A hard-coded width above 360 makes a component that only works on a phone, and stretches \

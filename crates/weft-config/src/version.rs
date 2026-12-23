@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 /// `17` and `17.0` compare equal; both print the way they were written, so a config round-trips
 /// without churn.
 #[derive(Clone, Debug, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
+#[serde(try_from = "Written", into = "String")]
 pub struct Version {
     parts: Vec<u32>,
     text: String,
@@ -154,6 +154,31 @@ impl FromStr for Version {
     }
 }
 
+/// A version as TOML or JSON holds it: `"17"`, or the bare number `17` a team writes for an
+/// operating system level.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum Written {
+    /// Written as text.
+    Text(String),
+    /// Written as a whole number.
+    Whole(u64),
+    /// Written as a fraction, which `3.5` is in TOML.
+    Fraction(f64),
+}
+
+impl TryFrom<Written> for Version {
+    type Error = BadVersion;
+
+    fn try_from(written: Written) -> Result<Self, Self::Error> {
+        match written {
+            Written::Text(text) => text.parse(),
+            Written::Whole(number) => number.to_string().parse(),
+            Written::Fraction(number) => format!("{number}").parse(),
+        }
+    }
+}
+
 impl TryFrom<String> for Version {
     type Error = BadVersion;
 
@@ -170,7 +195,7 @@ impl From<Version> for String {
 
 /// A version a team pins, or `auto` for one Weft reads out of the project.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
+#[serde(try_from = "Written", into = "String")]
 pub enum Pin {
     /// Read the version from the project's own files.
     #[default]
@@ -214,11 +239,14 @@ impl FromStr for Pin {
     }
 }
 
-impl TryFrom<String> for Pin {
+impl TryFrom<Written> for Pin {
     type Error = BadVersion;
 
-    fn try_from(s: String) -> Result<Self, Self::Error> {
-        s.parse()
+    fn try_from(written: Written) -> Result<Self, Self::Error> {
+        match written {
+            Written::Text(text) => text.parse(),
+            other => Version::try_from(other).map(Pin::Fixed),
+        }
     }
 }
 
@@ -318,6 +346,22 @@ mod tests {
         assert!(!range.accepts(&"6.5".parse().unwrap()));
         assert!(!range.accepts(&"6.2".parse().unwrap()));
         assert_eq!(range.to_string(), "6.3 to 6.4");
+    }
+
+    #[test]
+    fn a_bare_number_reads_as_a_version() {
+        let targets: toml::Table =
+            toml::from_str("ios_min = 17\nvue = 3.5\nkotlin = \"2.5.0\"\n").unwrap();
+        let read = |key: &str| {
+            targets[key]
+                .clone()
+                .try_into()
+                .map(|v: Version| v.to_string())
+                .unwrap()
+        };
+        assert_eq!(read("ios_min"), "17");
+        assert_eq!(read("vue"), "3.5");
+        assert_eq!(read("kotlin"), "2.5.0");
     }
 
     #[test]

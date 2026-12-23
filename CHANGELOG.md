@@ -15,3 +15,12 @@ cut, which happens when the first application adopts Weft.
 - The compatibility policy as a table: the current stable toolchain and the previous major, with
   bounds compared at the precision they are written with.
 - `weft explain` and `weft doctor`.
+- The Weft IR: five width classes with no gap between them, responsive values that inherit from
+  the next smaller class, the type system, a closed expression grammar with binding resolution,
+  the view tree with ten primitives, the component signature, light and dark on every value that
+  needs it, and a versioned envelope with a migration chain.
+- Design tokens in the DTCG 2025.10 format: groups with inherited types, aliases with cycle
+  detection, composite text styles, and every spelling of a colour, a length and a duration.
+- Token layers, so a dark file and a per-width file are declared once in `weft.config`, and a
+  colour that is the same in light and dark is reported.
+- `examples/tokens`, a working token set in all three layers.

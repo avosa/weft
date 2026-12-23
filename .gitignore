@@ -20,6 +20,7 @@
 !/crates/**
 !/docs/
 !/docs/**
+/docs/private/
 !/examples/
 !/examples/**
 !/tools/

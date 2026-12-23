@@ -1,0 +1,24 @@
+//! The Weft intermediate representation.
+//!
+//! One typed, versioned, JSON-serialisable view tree, independent of every authoring language.
+//! Readers produce it, passes annotate it, emitters write from it, and tools read it. Publishing
+//! the schema lets another team write an emitter without touching the compiler.
+
+mod component;
+mod expr;
+mod node;
+mod schema;
+mod theme;
+mod ty;
+mod width;
+
+pub use component::{Component, Computed, Event, Import, Language, Param, Prop, State};
+pub use expr::{BinaryOp, Binding, Builtin, Expr, UnaryOp};
+pub use node::{
+    Accessibility, Action, Attribute, Branch, Element, ElementKind, Handler, Node, Primitive,
+    TextPart, Value, Width,
+};
+pub use schema::{Document, IR_VERSION, MIGRATIONS, Migration, migrate_with, read};
+pub use theme::{Theme, Themed, UnknownTheme};
+pub use ty::{TokenKind, TokenRef, Type};
+pub use width::{Responsive, UnknownWidthClass, WidthClass};
