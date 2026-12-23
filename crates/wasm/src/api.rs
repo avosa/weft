@@ -133,7 +133,8 @@ pub fn compile(request: &Request) -> Answer {
     let mut document = String::new();
 
     if let Some(mut component) = component {
-        let checked = pass::run(&mut component, &adapters, &tokens, &mut report);
+        // The page holds one component, so it has no siblings to use.
+        let checked = pass::run(&mut component, &adapters, &tokens, &[], &mut report);
         document = ir::Document::new(WEFT_VERSION, component.clone()).to_json();
         if checked {
             for target in Target::builtin() {
@@ -147,6 +148,7 @@ pub fn compile(request: &Request) -> Answer {
                     config: &config,
                     tokens: &tokens,
                     adapters: &adapters,
+                    siblings: &[],
                     weft_version: WEFT_VERSION,
                 };
                 match emitter.emit(&context) {

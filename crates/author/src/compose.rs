@@ -175,8 +175,19 @@ fn view(out: &mut Writer, element: &Element) {
     if let Some(parts) = inline_text(element) {
         arguments.push(text(parts));
     }
-    if let Some(handler) = element.handlers.first() {
-        arguments.push(format!("onClick = {}", action(&handler.action)));
+    // A control takes one click; a component takes a callback per event it declares.
+    if element.kind.primitive().is_some() {
+        if let Some(handler) = element.handlers.first() {
+            arguments.push(format!("onClick = {}", action(&handler.action)));
+        }
+    } else {
+        for handler in &element.handlers {
+            arguments.push(format!(
+                "on{} = {}",
+                emit::upper_camel(&handler.event),
+                action(&handler.action)
+            ));
+        }
     }
     let mut chain = modifier_chain(element);
     // A Column that scrolls is how Compose spells Weft's scroll container.

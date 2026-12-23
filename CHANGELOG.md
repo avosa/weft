@@ -154,6 +154,10 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- A component may use another component in the project. Its props are the attributes and its
+  events are the handlers, and each target writes the call its own way: a `SwiftUI` initialiser, a
+  composable call, and a Vue component imported from the file beside it. Until now only an adapter
+  could be used, so a design system written in Weft could not build on itself.
 - A component's documentation is read in every language and written into every target: the `///`
   above a struct, the `/** … */` above a composable, and the comment a Vue script opens with. It
   was declared in the IR and filled by nobody, so a documented component arrived undocumented.

@@ -5,6 +5,18 @@
 import { h } from 'vue'
 
 export const props: Record<string, Record<string, unknown>> = {
+  ChatList: {
+    rows: [
+      {
+        id: 'c1',
+        name: 'Ada Lovelace',
+        preview: 'The engine weaves algebraic patterns.',
+        time: '09:14',
+        avatarUrl: 'https://example.test/ada.png',
+      },
+    ],
+    unread: false,
+  },
   ConversationRow: {
     conversation: {
       id: 'c1',

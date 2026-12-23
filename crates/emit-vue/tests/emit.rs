@@ -62,7 +62,7 @@ fn emit_with(source: &str, config: &config::Config) -> String {
     let tokens = tokens();
     let adapters = adapters();
     assert!(
-        pass::run(&mut component, &adapters, &tokens, &mut report),
+        pass::run(&mut component, &adapters, &tokens, &[], &mut report),
         "{}",
         report.render(Color::Never, false)
     );
@@ -72,6 +72,7 @@ fn emit_with(source: &str, config: &config::Config) -> String {
         config,
         tokens: &tokens,
         adapters: &adapters,
+        siblings: &[],
         weft_version: "0.0.0",
     };
     let files = Vue.emit(&context).expect("the emitter reported a problem");
@@ -341,4 +342,63 @@ const props = defineProps<{ post: Post }>()
         written.contains("import type { Post } from '@app/models'"),
         "{written}"
     );
+}
+
+#[test]
+fn a_component_from_the_project_is_imported_by_file() {
+    let source = r#"
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+const emit = defineEmits<{ picked: [] }>()
+</script>
+
+<template>
+  <VStack :spacing="space.md">
+    <Greeting :name="title" @greet="emit('picked')" />
+  </VStack>
+</template>
+"#;
+    let mut report = Report::new();
+    let path = Path::new("weft/components/Card.ui.vue");
+    let mut component = read_vue::read(path, source, &mut report)
+        .unwrap_or_else(|| panic!("{}", report.render(Color::Never, false)));
+    let tokens = tokens();
+    let adapters = adapters();
+    let siblings = vec!["Greeting".to_owned()];
+    assert!(
+        pass::run(&mut component, &adapters, &tokens, &siblings, &mut report),
+        "{}",
+        report.render(Color::Never, false)
+    );
+
+    let config = config::Config::default();
+    let greeting = ir::Component {
+        name: "Greeting".to_owned(),
+        language: ir::Language::known(ir::Language::VUE),
+        source: "weft/components/Greeting.ui.vue".into(),
+        doc: None,
+        imports: Vec::new(),
+        props: Vec::new(),
+        events: Vec::new(),
+        state: Vec::new(),
+        computed: Vec::new(),
+        body: component.body.clone(),
+        fixed_layout: false,
+    };
+    let context = Context {
+        component: &component,
+        config: &config,
+        tokens: &tokens,
+        adapters: &adapters,
+        siblings: std::slice::from_ref(&greeting),
+        weft_version: "0.0.0",
+    };
+    let files = Vue.emit(&context).expect("the emitter reported a problem");
+    let written = &files[0].text;
+    assert!(
+        written.contains("import Greeting from './Greeting.vue'"),
+        "{written}"
+    );
+    // The event it declares is listened for by name.
+    assert!(written.contains("@greet=\"emit('picked')\""), "{written}");
 }

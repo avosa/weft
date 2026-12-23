@@ -16,7 +16,11 @@ use crate::adapter::Adapters;
 const COMPACT_LIMIT: f64 = 360.0;
 
 /// Check `component`, resolving every binding in place.
-pub fn check(component: &mut Component, adapters: &Adapters) -> Vec<Diagnostic> {
+pub fn check(
+    component: &mut Component,
+    adapters: &Adapters,
+    siblings: &[String],
+) -> Vec<Diagnostic> {
     let mut checker = Checker {
         path: component.source.clone(),
         declared: component
@@ -42,6 +46,7 @@ pub fn check(component: &mut Component, adapters: &Adapters) -> Vec<Diagnostic> 
             )
             .collect(),
         adapters,
+        siblings,
         diagnostics: Vec::new(),
     };
 
@@ -57,6 +62,8 @@ struct Checker<'a> {
     declared: Vec<String>,
     kinds: Vec<(String, Binding)>,
     adapters: &'a Adapters,
+    /// Every other component the project holds, which this one may use.
+    siblings: &'a [String],
     diagnostics: Vec<Diagnostic>,
 }
 
@@ -300,15 +307,22 @@ impl Checker<'_> {
     fn check_element(&mut self, element: &Element, parent: Option<Primitive>) {
         match &element.kind {
             ElementKind::Component { name } if name != "template" => {
-                if !self.adapters.contains(name) {
+                // A name is either another component in the project or an adapter the app writes.
+                let is_sibling = self.siblings.iter().any(|sibling| sibling == name);
+                if !is_sibling && !self.adapters.contains(name) {
+                    let known: Vec<&str> = self
+                        .adapters
+                        .names()
+                        .chain(self.siblings.iter().map(String::as_str))
+                        .collect();
                     let mut diagnostic = Diagnostic::error(Code::UnknownComponent)
                         .message(format!("nothing declares a component called `{name}`"))
                         .at(self.path(), element.span, "used here");
-                    diagnostic = match diag::closest(name, self.adapters.names()) {
+                    diagnostic = match diag::closest(name, known.iter().copied()) {
                         Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
                         None => diagnostic.help(
-                            "register it in `weft/adapters`, naming what it becomes on each \
-                             platform",
+                            "write it as another component in this project, or register it in \
+                             `weft/adapters` naming what it becomes on each platform",
                         ),
                     };
                     self.diagnostics.push(diagnostic);

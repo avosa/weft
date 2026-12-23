@@ -206,6 +206,19 @@ union of names, so an enum prop crosses as the text of its case and the cases st
 Both show up where it matters: `weft transfer` and `weft import` read back what they write and
 refuse a move that would lose either of them, rather than quietly dropping it.
 
+## Using another component
+
+A component may use any other component in the project, by name:
+
+```vue
+<ConversationRow :conversation="row" :unread="unread" @open="emit('open', row.id)" />
+```
+
+Its props are the attributes and its events are the handlers, which is the same shape a primitive
+takes. Each target writes the call its own way: a `SwiftUI` initialiser, a composable call, and a
+Vue component imported from the file beside it. Nothing has to be registered: an adapter is for a
+component the **app** writes, and this is one Weft writes.
+
 ## Models
 
 A model type is the app's, and every platform names its own module for it. The project says all
