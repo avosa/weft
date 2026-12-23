@@ -15,6 +15,10 @@ export const props: Record<string, Record<string, unknown>> = {
     },
     unread: true,
   },
+  ChatShell: {
+    title: 'Chats',
+    detail: 'Pick a conversation, or start a new one.',
+  },
   EmptyChat: {
     title: 'No conversations yet',
     detail: 'Start one and it shows up here.',

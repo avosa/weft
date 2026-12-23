@@ -256,3 +256,54 @@ fn every_colour_is_written_for_both_appearances() {
         "{tokens}"
     );
 }
+
+const SHELL: &str = r#"
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+</script>
+
+<template>
+  <Adaptive by-window>
+    <template #compact>
+      <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+    </template>
+    <template #expanded>
+      <VStack :spacing="space.md">
+        <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+      </VStack>
+    </template>
+  </Adaptive>
+</template>
+"#;
+
+#[test]
+fn every_width_class_is_covered_by_an_arm() {
+    let vue = emit(SHELL);
+    // A class with no arm of its own draws the next smaller one, so each arm covers a group.
+    assert!(
+        vue.contains("v-if=\"weftWindowWidth === 'compact' || weftWindowWidth === 'medium'\""),
+        "{vue}"
+    );
+    assert!(
+        vue.contains(
+            "v-if=\"weftWindowWidth === 'expanded' || weftWindowWidth === 'large' \
+             || weftWindowWidth === 'xlarge'\""
+        ),
+        "{vue}"
+    );
+    // A class is written in single quotes, because the attribute around it uses double ones.
+    assert!(!vue.contains("&quot;"), "{vue}");
+}
+
+#[test]
+fn a_switch_on_the_window_reads_the_window() {
+    let vue = emit(SHELL);
+    assert!(
+        vue.contains("import { useWeftWindowWidth } from './weft-width'"),
+        "{vue}"
+    );
+    assert!(
+        vue.contains("const weftWindowWidth = useWeftWindowWidth()"),
+        "{vue}"
+    );
+}

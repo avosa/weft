@@ -70,25 +70,25 @@ impl View<'_> {
                 };
                 self.each(w, &loop_, lazy);
             }
-            Node::Adaptive { arms, .. } => {
-                w.line("when (weftWidth) {");
+            Node::Adaptive {
+                arms, by_window, ..
+            } => {
+                let read = if *by_window {
+                    "weftWindowWidth"
+                } else {
+                    "weftWidth"
+                };
+                w.line(format!("when ({read}) {{"));
                 w.indented(|w| {
-                    for class in WidthClass::ALL {
-                        if !arms.classes().any(|written| written == class) {
-                            continue;
-                        }
-                        let Some(body) = arms.at(class) else { continue };
-                        w.line(format!("WeftWidthClass.{} -> {{", pascal(class)));
+                    // Every class gets a branch, grouped by the arm it inherits, so a class
+                    // between two written arms draws the smaller one rather than nothing.
+                    for (classes, body) in arms.groups() {
+                        let names: Vec<String> = classes
+                            .iter()
+                            .map(|class| format!("WeftWidthClass.{}", pascal(*class)))
+                            .collect();
+                        w.line(format!("{} -> {{", names.join(", ")));
                         w.indented(|w| self.node(w, body, lazy));
-                        w.line("}");
-                    }
-                    if arms.classes().count() < WidthClass::ALL.len() {
-                        w.line("else -> {");
-                        let fallback = arms.at(WidthClass::XLarge);
-                        w.indented(|w| match fallback {
-                            Some(body) => self.node(w, body, lazy),
-                            None => w.line("Unit"),
-                        });
                         w.line("}");
                     }
                 });

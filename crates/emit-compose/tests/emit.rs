@@ -287,3 +287,67 @@ fn a_token_that_varies_is_a_function_of_the_width_class() {
         files[0].text
     );
 }
+
+const SHELL: &str = r#"
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+</script>
+
+<template>
+  <Adaptive by-window>
+    <template #compact>
+      <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+    </template>
+    <template #expanded>
+      <VStack :spacing="space.md">
+        <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+      </VStack>
+    </template>
+  </Adaptive>
+</template>
+"#;
+
+#[test]
+fn every_width_class_belongs_to_a_branch() {
+    let kotlin = emit(SHELL, false);
+    // A class with no arm of its own draws the next smaller one, so each branch covers a group.
+    assert!(
+        kotlin.contains("WeftWidthClass.Compact, WeftWidthClass.Medium -> {"),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin
+            .contains("WeftWidthClass.Expanded, WeftWidthClass.Large, WeftWidthClass.Xlarge -> {"),
+        "{kotlin}"
+    );
+    assert!(!kotlin.contains("else -> {"), "{kotlin}");
+}
+
+#[test]
+fn a_switch_on_the_window_is_handed_the_window() {
+    let kotlin = emit(SHELL, false);
+    assert!(
+        kotlin.contains("WeftWindowWidthReader { weftWindowWidth ->"),
+        "{kotlin}"
+    );
+    assert!(kotlin.contains("when (weftWindowWidth) {"), "{kotlin}");
+}
+
+#[test]
+fn the_support_carries_a_reader_for_the_window() {
+    let files = support(false);
+    let width = files
+        .iter()
+        .find(|file| file.path.ends_with("WeftWidth.kt"))
+        .expect("the width module");
+    assert!(
+        width.text.contains("fun WeftWindowWidthReader"),
+        "{}",
+        width.text
+    );
+    assert!(
+        width.text.contains("LocalConfiguration.current"),
+        "{}",
+        width.text
+    );
+}

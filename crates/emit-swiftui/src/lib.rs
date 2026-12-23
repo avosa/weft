@@ -132,21 +132,30 @@ impl SwiftUi {
         let component = context.component;
         // A token that varies by width class makes the component responsive too, because
         // reading it needs the width.
-        let responsive = component.is_responsive()
+        let responsive = component.reads_parent_width()
             || !emit::varying_tokens(context.tokens, component).is_empty();
         let view = view::View {
             adapters: context.adapters,
             tokens: context.tokens,
         };
+        let window = component.reads_window_width();
         w.block("var body: some View {", "}", |w| {
-            if responsive {
-                // iOS has two size classes, so the reader keeps the real width and splits
-                // regular by it, which is what gives medium, large and extra large.
-                w.block("WeftWidthReader { weftWidth in", "}", |w| {
+            // iOS has two size classes, so the reader keeps the real width and splits regular by
+            // it, which is what gives medium, large and extra large. A component that switches on
+            // the window asks for a second reader, because that is a different measurement.
+            let inner = |w: &mut Writer| {
+                if window {
+                    w.block("WeftWindowWidthReader { weftWindowWidth in", "}", |w| {
+                        view.node(w, &component.body);
+                    });
+                } else {
                     view.node(w, &component.body);
-                });
+                }
+            };
+            if responsive {
+                w.block("WeftWidthReader { weftWidth in", "}", inner);
             } else {
-                view.node(w, &component.body);
+                inner(w);
             }
         });
     }

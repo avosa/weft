@@ -224,11 +224,19 @@ fn typography(w: &mut Writer, set: &TokenSet) {
 fn width(context: &SupportContext<'_>, target: &Target) -> String {
     let mut w = Writer::spaces();
     w.line(head(context, target));
+    w.line("import Combine");
     w.line("import SwiftUI");
+    // The window's width comes from the scene, which is UIKit's to report. A package that also
+    // builds for macOS compiles this file there, where there is no UIKit at all.
+    w.line("#if canImport(UIKit)");
+    w.line("import UIKit");
+    w.line("#endif");
     w.blank();
     width_class(&mut w);
     w.blank();
     width_reader(&mut w);
+    w.blank();
+    window_width_reader(&mut w);
     w.finish()
 }
 
@@ -334,6 +342,80 @@ fn width_reader(w: &mut Writer) {
                     });
                 });
                 w.indented(|w| w.line(".frame(maxWidth: .infinity)"));
+            });
+        },
+    );
+}
+
+/// The reader for the window's width, which a component asks for by name.
+///
+/// The parent's width is the default and the right default; a component that says `by-window`
+/// has said it wants the whole window, which is a different measurement and a different reader.
+fn window_width_reader(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "Reads the width of the window the view is in, and hands its class to the content. A \
+         component asks for this instead of the parent's width when it adapts to the device \
+         rather than to the space it was given.",
+    );
+    w.block(
+        "public struct WeftWindowWidthReader<Content: View>: View {",
+        "}",
+        |w| {
+            w.line("private let content: (WeftWidthClass) -> Content");
+            w.line("@State private var width: CGFloat = WeftWindowWidthReader.windowWidth");
+            w.blank();
+            w.block(
+                "public init(@ViewBuilder content: @escaping (WeftWidthClass) -> Content) {",
+                "}",
+                |w| w.line("self.content = content"),
+            );
+            w.blank();
+            w.block("public var body: some View {", "}", |w| {
+                w.line("content(WeftWidthClass.of(width: width))");
+                w.indented(|w| {
+                    w.line(".onReceive(Self.changes) { _ in");
+                    w.indented(|w| w.line("width = WeftWindowWidthReader.windowWidth"));
+                    w.line("}");
+                });
+            });
+            w.blank();
+            // A rotation changes the window and nothing the view can see, so the class is
+            // refreshed from the notification rather than measured from the view.
+            w.comment(
+                "/// ",
+                "Fires whenever the window's width may have changed.",
+            );
+            w.block(
+                "static var changes: AnyPublisher<Void, Never> {",
+                "}",
+                |w| {
+                    w.line("#if canImport(UIKit)");
+                    w.line(
+                        "return NotificationCenter.default\n    .publisher(for: \
+                     UIDevice.orientationDidChangeNotification)\n    .map { _ in () }\n    \
+                     .eraseToAnyPublisher()",
+                    );
+                    w.line("#else");
+                    w.line("return Empty<Void, Never>().eraseToAnyPublisher()");
+                    w.line("#endif");
+                },
+            );
+            w.blank();
+            w.comment("/// ", "The width of the window this process is showing.");
+            w.block("static var windowWidth: CGFloat {", "}", |w| {
+                w.line("#if canImport(UIKit)");
+                w.block(
+                    "for scene in UIApplication.shared.connectedScenes {",
+                    "}",
+                    |w| {
+                        w.block("if let window = scene as? UIWindowScene {", "}", |w| {
+                            w.line("return window.screen.bounds.width");
+                        });
+                    },
+                );
+                w.line("#endif");
+                w.line("return 0");
             });
         },
     );

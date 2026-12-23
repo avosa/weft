@@ -579,6 +579,40 @@ impl Node {
         responsive
     }
 
+    /// Whether anything in the tree reads the width the parent gave.
+    ///
+    /// An attribute that differs by class and a switch over the parent's width both do; a switch
+    /// over the window's width does not, and a component with only that needs no parent reader.
+    pub fn reads_parent_width(&self) -> bool {
+        let mut reads = false;
+        self.visit(&mut |node| match node {
+            Self::Adaptive { by_window, .. } if !by_window => reads = true,
+            Self::Element { element } if element.is_responsive() => reads = true,
+            _ => {}
+        });
+        reads
+    }
+
+    /// Whether anything in the tree switches on the window's width rather than the parent's.
+    ///
+    /// The two are different readers on every platform, and a component that asks for the window
+    /// has to be given it, so this is what tells an emitter to write that reader as well.
+    pub fn reads_window_width(&self) -> bool {
+        let mut reads = false;
+        self.visit(&mut |node| {
+            if matches!(
+                node,
+                Self::Adaptive {
+                    by_window: true,
+                    ..
+                }
+            ) {
+                reads = true;
+            }
+        });
+        reads
+    }
+
     /// Whether the subtree holds a list, a grid or multi-column content, which a phone-only
     /// design usually gets wrong at a wider width.
     pub fn holds_collection(&self) -> bool {

@@ -1,41 +1,34 @@
-//! Reads one Swift component and prints what it became, for development.
+//! Print the grammar shape of a Swift snippet, to check a reader against the real tree.
 
 fn main() {
-    let path = std::path::Path::new("/tmp/SwiftCard.ui.swift");
-    let text = std::fs::read_to_string(path).unwrap();
-    let mut report = diag::Report::new();
-    match read_swift::read(path, &text, &mut report) {
-        Some(component) => {
-            println!("name: {}", component.name);
-            println!(
-                "props: {:?}",
-                component
-                    .props
-                    .iter()
-                    .map(|p| (&p.name, p.ty.written()))
-                    .collect::<Vec<_>>()
-            );
-            println!(
-                "events: {:?}",
-                component.events.iter().map(|e| &e.name).collect::<Vec<_>>()
-            );
-            println!(
-                "state: {:?}",
-                component.state.iter().map(|s| &s.name).collect::<Vec<_>>()
-            );
-            println!("elements: {}", component.body.element_count());
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&component.body)
-                    .unwrap()
-                    .chars()
-                    .take(900)
-                    .collect::<String>()
-            );
+    let path = std::env::args().nth(1).expect("a file to read");
+    let source = std::fs::read_to_string(&path).expect("the file reads");
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&tree_sitter_swift::LANGUAGE.into())
+        .expect("the grammar loads");
+    let tree = parser.parse(&source, None).expect("the file parses");
+    walk(&mut tree.walk(), &source, 0);
+}
+
+fn walk(cursor: &mut tree_sitter::TreeCursor<'_>, source: &str, depth: usize) {
+    let node = cursor.node();
+    let text = &source[node.byte_range()];
+    let one = text.lines().next().unwrap_or_default();
+    println!(
+        "{:indent$}{} :: {}",
+        "",
+        node.kind(),
+        one,
+        indent = depth * 2
+    );
+    if cursor.goto_first_child() {
+        loop {
+            walk(cursor, source, depth + 1);
+            if !cursor.goto_next_sibling() {
+                break;
+            }
         }
-        None => println!("{}", report.render(diag::Color::Never, false)),
-    }
-    if !report.is_empty() {
-        println!("{}", report.render(diag::Color::Never, false));
+        cursor.goto_parent();
     }
 }

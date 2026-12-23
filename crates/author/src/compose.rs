@@ -1,7 +1,10 @@
 //! Writing a component as the Jetpack Compose a person edits.
 
 use emit::Writer;
-use ir::{Action, Component, Element, ElementKind, Node, Primitive, TextPart, Type, Value, Width};
+use ir::{
+    Action, Component, Element, ElementKind, Node, Primitive, Responsive, TextPart, Type, Value,
+    Width,
+};
 
 use crate::expr::{Dialect, quoted, write as expression};
 
@@ -111,11 +114,30 @@ fn node(out: &mut Writer, node: &Node) {
                 |out| self::node(out, body),
             );
         }
-        // Compose reads no width arms from a file, so the base arm is what a person wrote.
-        Node::Adaptive { arms, .. } => {
-            if let Some(arm) = arms.base() {
-                self::node(out, arm);
-            }
+        Node::Adaptive {
+            arms, by_window, ..
+        } => {
+            let subject = if *by_window {
+                "weftWindowWidth"
+            } else {
+                "weftWidth"
+            };
+            out.block(format!("when ({subject}) {{"), "}", |out| {
+                for (class, arm) in arms.entries() {
+                    out.block(
+                        format!("WeftWidthClass.{} -> {{", emit::upper_camel(class.as_str())),
+                        "}",
+                        |out| self::node(out, arm),
+                    );
+                }
+                // The classes inherit upward, so anything above the largest written arm draws it.
+                let largest = arms.classes().last().and_then(|class| arms.at(class));
+                if arms.classes().count() < ir::WidthClass::ALL.len()
+                    && let Some(largest) = largest
+                {
+                    out.block("else -> {", "}", |out| self::node(out, largest));
+                }
+            });
         }
     }
 }
@@ -157,40 +179,7 @@ fn view(out: &mut Writer, element: &Element) {
     if !chain.is_empty() {
         arguments.push(format!("modifier = Modifier{}", chain.join("")));
     }
-    for attribute in &element.attributes {
-        let Some(value) = attribute.value.base() else {
-            continue;
-        };
-        if modifier_name(&attribute.name).is_some() || attribute.name == "slot" {
-            continue;
-        }
-        let written = value_text(value);
-        arguments.push(match attribute.name.as_str() {
-            "spacing" => {
-                let axis = if element.kind.primitive() == Some(Primitive::HStack) {
-                    "horizontalArrangement"
-                } else {
-                    "verticalArrangement"
-                };
-                format!("{axis} = Arrangement.spacedBy({written})")
-            }
-            "align" => {
-                let axis = if element.kind.primitive() == Some(Primitive::HStack) {
-                    "verticalAlignment"
-                } else {
-                    "horizontalAlignment"
-                };
-                format!(
-                    "{axis} = Alignment.{}",
-                    emit::upper_camel(&written_keyword(value))
-                )
-            }
-            "type" => format!("style = {written}"),
-            "foreground" => format!("color = {written}"),
-            "line-limit" => format!("maxLines = {written}"),
-            other => format!("{} = {written}", emit::lower_camel(other)),
-        });
-    }
+    arguments.extend(named_arguments(element));
 
     let children: Vec<&Node> = element
         .children
@@ -241,6 +230,48 @@ fn view(out: &mut Writer, element: &Element) {
     out.line("}");
 }
 
+/// Every attribute an element writes as a named argument, in the order it holds them.
+fn named_arguments(element: &Element) -> Vec<String> {
+    let row = element.kind.primitive() == Some(Primitive::HStack);
+    let mut out = Vec::new();
+    for attribute in &element.attributes {
+        if modifier_name(&attribute.name).is_some()
+            || attribute.name == "slot"
+            || attribute.value.is_empty()
+        {
+            continue;
+        }
+        let value = attribute.value.base().expect("a value");
+        let written = self::written(&attribute.value);
+        out.push(match attribute.name.as_str() {
+            "spacing" => {
+                let axis = if row {
+                    "horizontalArrangement"
+                } else {
+                    "verticalArrangement"
+                };
+                format!("{axis} = Arrangement.spacedBy({written})")
+            }
+            "align" => {
+                let axis = if row {
+                    "verticalAlignment"
+                } else {
+                    "horizontalAlignment"
+                };
+                format!(
+                    "{axis} = Alignment.{}",
+                    emit::upper_camel(&written_keyword(value))
+                )
+            }
+            "type" => format!("style = {written}"),
+            "foreground" => format!("color = {written}"),
+            "line-limit" => format!("maxLines = {written}"),
+            other => format!("{} = {written}", emit::lower_camel(other)),
+        });
+    }
+    out
+}
+
 /// The text an element writes as its first argument rather than as a child.
 fn inline_text(element: &Element) -> Option<&[TextPart]> {
     if element.kind.primitive() != Some(Primitive::Text) {
@@ -283,7 +314,7 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             });
             continue;
         }
-        let written = value_text(value);
+        let written = self::written(&attribute.value);
         out.push(match modifier {
             "clip" => format!(".clip(RoundedCornerShape({written}))"),
             other => format!(".{other}({written})"),
@@ -303,6 +334,18 @@ fn modifier_chain(element: &Element) -> Vec<String> {
     }
     out.retain(|modifier| !modifier.is_empty());
     out
+}
+
+/// An attribute's value, as one expression even when it differs by width class.
+fn written(value: &Responsive<Value>) -> String {
+    if value.is_uniform() {
+        return value.base().map_or_else(|| "null".to_owned(), value_text);
+    }
+    let arms: Vec<String> = value
+        .entries()
+        .map(|(class, value)| format!("{} = {}", class.as_str(), value_text(value)))
+        .collect();
+    format!("weftWidth.pick({})", arms.join(", "))
 }
 
 /// A value as the Kotlin expression that reads back as it.

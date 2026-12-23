@@ -314,3 +314,84 @@ fn every_colour_carries_both_appearances() {
         "{tokens}"
     );
 }
+
+const SHELL: &str = r#"
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+</script>
+
+<template>
+  <Adaptive by-window>
+    <template #compact>
+      <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+    </template>
+    <template #expanded>
+      <VStack :spacing="space.md">
+        <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+      </VStack>
+    </template>
+  </Adaptive>
+</template>
+"#;
+
+#[test]
+fn every_width_class_belongs_to_a_case() {
+    let swift = emit(SHELL, false);
+    // A class with no arm of its own draws the next smaller one, so each case covers a group.
+    assert!(swift.contains("case .compact, .medium:"), "{swift}");
+    assert!(
+        swift.contains("case .expanded, .large, .xlarge:"),
+        "{swift}"
+    );
+    // Every class is covered, so nothing falls through to a default.
+    assert!(!swift.contains("default:"), "{swift}");
+}
+
+#[test]
+fn a_switch_on_the_window_is_handed_the_window() {
+    let swift = emit(SHELL, false);
+    assert!(
+        swift.contains("WeftWindowWidthReader { weftWindowWidth in"),
+        "{swift}"
+    );
+    assert!(swift.contains("switch weftWindowWidth {"), "{swift}");
+}
+
+#[test]
+fn the_support_carries_a_reader_for_the_window() {
+    let files = support(false);
+    let width = files
+        .iter()
+        .find(|file| file.path.ends_with("WeftWidth.swift"))
+        .expect("the width module");
+    assert!(
+        width.text.contains("public struct WeftWindowWidthReader"),
+        "{}",
+        width.text
+    );
+    assert!(width.text.contains("UIWindowScene"), "{}", width.text);
+}
+
+#[test]
+fn a_value_per_class_reads_the_width_the_parent_gave() {
+    let swift = emit(
+        r#"
+<script setup lang="ts">
+const props = defineProps<{ title: string }>()
+</script>
+
+<template>
+  <VStack :spacing="{ compact: space.sm, expanded: space.md }">
+    <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+  </VStack>
+</template>
+"#,
+        false,
+    );
+    assert!(
+        swift.contains("weftWidth.pick(compact: WeftSpace.sm, expanded: WeftSpace.md)"),
+        "{swift}"
+    );
+    // The parent's width, not the window's: nothing here asked for the window.
+    assert!(!swift.contains("WeftWindowWidthReader"), "{swift}");
+}

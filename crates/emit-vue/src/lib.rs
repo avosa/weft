@@ -64,7 +64,7 @@ impl Vue {
     /// The script block: imports, props, events, state and derived values.
     fn script(w: &mut Writer, context: &Context<'_>) {
         let component = context.component;
-        let responsive = component.is_responsive()
+        let responsive = component.reads_parent_width()
             || !emit::varying_tokens(context.tokens, component).is_empty();
 
         w.line("<script setup lang=\"ts\">");
@@ -84,10 +84,24 @@ impl Vue {
                 import.name, import.module
             ));
         }
-        if responsive {
-            w.line("import { useWeftWidth, weftPick } from './weft-width'");
+        let window = component.reads_window_width();
+        if responsive || window {
+            let mut names: Vec<&str> = Vec::new();
+            if responsive {
+                names.push("useWeftWidth");
+            }
+            if window {
+                names.push("useWeftWindowWidth");
+            }
+            if responsive {
+                names.push("weftPick");
+            }
+            w.line(format!(
+                "import {{ {} }} from './weft-width'",
+                names.join(", ")
+            ));
         }
-        if !component.imports.is_empty() || !runtime.is_empty() || responsive {
+        if !component.imports.is_empty() || !runtime.is_empty() || responsive || window {
             w.blank();
         }
 
@@ -135,6 +149,9 @@ impl Vue {
         }
         if responsive {
             w.line("const weftWidth = useWeftWidth()");
+        }
+        if window {
+            w.line("const weftWindowWidth = useWeftWindowWidth()");
         }
         w.line("</script>");
     }

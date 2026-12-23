@@ -133,19 +133,28 @@ impl Compose {
     /// The composable's body, inside a width reader when anything in it adapts.
     fn body(w: &mut Writer, context: &Context<'_>) {
         let component = context.component;
-        let responsive = component.is_responsive()
+        let responsive = component.reads_parent_width()
             || !emit::varying_tokens(context.tokens, component).is_empty();
         let view = view::View {
             adapters: context.adapters,
             tokens: context.tokens,
         };
-        if responsive {
-            // The space the parent gave, not the window, so a component adapts to its container.
-            w.block("WeftWidthReader { weftWidth ->", "}", |w| {
+        // The space the parent gave, not the window, so a component adapts to its container. A
+        // component that switches on the window asks for a second reader for that.
+        let window = component.reads_window_width();
+        let inner = |w: &mut Writer| {
+            if window {
+                w.block("WeftWindowWidthReader { weftWindowWidth ->", "}", |w| {
+                    view.node(w, &component.body, false);
+                });
+            } else {
                 view.node(w, &component.body, false);
-            });
+            }
+        };
+        if responsive {
+            w.block("WeftWidthReader { weftWidth ->", "}", inner);
         } else {
-            view.node(w, &component.body, false);
+            inner(w);
         }
     }
 

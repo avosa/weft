@@ -3,7 +3,7 @@
 use emit::{TokenNames, Writer, camel_from_kebab, number, quoted};
 use ir::{
     Accessibility, Action, Attribute, Element, Expr, Node, Primitive, Responsive, TextPart, Value,
-    Width, WidthClass,
+    Width,
 };
 use pass::Adapters;
 
@@ -66,24 +66,26 @@ impl View<'_> {
                 w.indented(|w| self.node(w, body));
                 w.line("}");
             }
-            Node::Adaptive { arms, .. } => {
-                w.line("switch weftWidth {");
-                for class in WidthClass::ALL {
-                    let Some(body) = arms.at(class) else { continue };
-                    // A class that inherits draws the same arm, so only written ones get a case.
-                    if !arms.classes().any(|written| written == class) {
-                        continue;
-                    }
-                    w.line(format!("case .{}:", class.as_str()));
+            Node::Adaptive {
+                arms, by_window, ..
+            } => {
+                // A component that asked for the window is handed it by a second reader, and the
+                // switch has to be over that one.
+                let read = if *by_window {
+                    "weftWindowWidth"
+                } else {
+                    "weftWidth"
+                };
+                w.line(format!("switch {read} {{"));
+                // Every class gets a case, grouped by the arm it inherits, so a class between
+                // two written arms draws the smaller one rather than nothing.
+                for (classes, body) in arms.groups() {
+                    let names: Vec<String> = classes
+                        .iter()
+                        .map(|class| format!(".{}", class.as_str()))
+                        .collect();
+                    w.line(format!("case {}:", names.join(", ")));
                     w.indented(|w| self.node(w, body));
-                }
-                if arms.classes().count() < WidthClass::ALL.len() {
-                    w.line("default:");
-                    let fallback = arms.at(WidthClass::XLarge);
-                    w.indented(|w| match fallback {
-                        Some(body) => self.node(w, body),
-                        None => w.line("EmptyView()"),
-                    });
                 }
                 w.line("}");
             }

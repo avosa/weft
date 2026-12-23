@@ -192,6 +192,16 @@ impl Component {
         self.body.is_responsive()
     }
 
+    /// Whether anything in the component reads the width the parent gave.
+    pub fn reads_parent_width(&self) -> bool {
+        self.body.reads_parent_width()
+    }
+
+    /// Whether anything in the component switches on the window's width.
+    pub fn reads_window_width(&self) -> bool {
+        self.body.reads_window_width()
+    }
+
     /// Whether the component should be asked to confirm a phone-only design.
     ///
     /// A collection that draws identically from a phone to a desktop monitor is usually an
