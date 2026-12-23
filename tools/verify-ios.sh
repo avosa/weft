@@ -1,0 +1,37 @@
+#!/bin/sh
+# Compiles the SwiftUI Weft generated for the example project against the real iOS SDK, with the
+# previews included. This is the question Lynx failed: does the generated code actually build as
+# ordinary native source? It needs a Mac with Xcode; elsewhere it says so and stops.
+set -eu
+cd "$(dirname "$0")/.."
+
+if [ -x ".local/rust/current/bin/cargo" ]; then
+    PATH="$(pwd)/.local/rust/current/bin:$PATH"
+    export PATH
+fi
+
+command -v xcrun > /dev/null 2>&1 || {
+    echo "verify-ios: no xcrun; this check needs a Mac with Xcode" >&2
+    exit 0
+}
+sdk="$(xcrun --sdk iphonesimulator --show-sdk-path 2>/dev/null || true)"
+[ -n "$sdk" ] || {
+    echo "verify-ios: no iOS simulator SDK; install one through Xcode" >&2
+    exit 0
+}
+
+project="examples/chat"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+cargo run --quiet --bin weft -- --root "$project" build > /dev/null
+cp "$project"/ios/Generated/Weft/*.swift "$work/"
+cp tools/ios-host/*.swift "$work/"
+
+target="arm64-apple-ios$(sed -n 's/^ios_min *= *"\{0,1\}\([0-9.]*\).*/\1/p' "$project/weft.config" | head -1)-simulator"
+echo "verify-ios: typechecking $(ls "$work"/*.swift | wc -l | tr -d ' ') files for $target"
+xcrun --sdk iphonesimulator swiftc -typecheck \
+    -sdk "$sdk" -target "$target" -swift-version 6 -D DEBUG \
+    "$work"/*.swift
+
+echo "verify-ios: the generated SwiftUI compiles, previews included"

@@ -9,6 +9,7 @@ use weft_plugin::{Reader, Registry};
 pub fn build() -> Registry {
     let mut registry = Registry::new();
     registry.add_reader(Box::new(VueReader));
+    registry.add_emitter(Box::new(weft_emit_swiftui::SwiftUi));
     registry
 }
 
@@ -43,6 +44,13 @@ mod tests {
         let registry = build();
         assert!(registry.reader_for("Card.ui.vue").is_some());
         assert_eq!(registry.languages().len(), 1);
+    }
+
+    #[test]
+    fn this_build_writes_swiftui() {
+        let registry = build();
+        let ios = registry.emitter(&weft_ir::Target::known(weft_ir::Target::IOS));
+        assert_eq!(ios.map(weft_plugin::Emitter::extension), Some("swift"));
     }
 
     #[test]

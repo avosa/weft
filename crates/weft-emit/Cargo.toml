@@ -1,0 +1,17 @@
+[package]
+name = "weft-emit"
+description = "What every emitter shares: the writer, the generated-file header and name casing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+weft-diag = { workspace = true }
+weft-ir = { workspace = true }
+weft-tokens = { workspace = true }
+
+[lints]
+workspace = true
