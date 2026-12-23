@@ -1,0 +1,13 @@
+{
+  "name": "weft-web-host",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "bun run check.ts"
+  },
+  "devDependencies": {
+    "@vue/compiler-sfc": "^3.5.13",
+    "typescript": "^5.7.2",
+    "vue": "^3.5.13"
+  }
+}

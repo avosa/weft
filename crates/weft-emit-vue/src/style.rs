@@ -1,0 +1,204 @@
+//! The one stylesheet every generated component leans on.
+//!
+//! Styling the primitive classes once, rather than per component, is what keeps the markup
+//! readable and the design in one place. Container queries make a component adapt to the space
+//! its parent gives it rather than to the window.
+
+use weft_emit::Writer;
+use weft_ir::WidthClass;
+
+/// The stylesheet, as text.
+pub fn sheet() -> String {
+    let mut w = Writer::new("  ");
+    w.line("/* The primitives, styled once. Every component imports this stylesheet. */");
+    w.blank();
+    containers(&mut w);
+    text(&mut w);
+    controls(&mut w);
+    leaves(&mut w);
+    widths(&mut w);
+    motion(&mut w);
+    w.finish()
+}
+
+/// The stacks and the scrolling containers.
+fn containers(w: &mut Writer) {
+    w.line(".weft-vstack,");
+    w.line(".weft-hstack,");
+    w.line(".weft-zstack,");
+    w.line(".weft-list,");
+    w.line(".weft-scroll {");
+    w.indented(|w| {
+        w.line("display: flex;");
+        w.line("box-sizing: border-box;");
+        w.line("min-width: 0;");
+        // Every container is a query container, so a child adapts to the space it has.
+        w.line("container-type: inline-size;");
+    });
+    w.line("}");
+    w.blank();
+
+    for (class, direction) in [
+        (".weft-vstack, .weft-list, .weft-scroll", "column"),
+        (".weft-hstack", "row"),
+    ] {
+        w.line(format!("{class} {{"));
+        w.indented(|w| w.line(format!("flex-direction: {direction};")));
+        w.line("}");
+        w.blank();
+    }
+
+    w.line(".weft-hstack {");
+    w.indented(|w| w.line("align-items: center;"));
+    w.line("}");
+    w.blank();
+
+    w.line(".weft-zstack {");
+    w.indented(|w| {
+        w.line("display: grid;");
+        w.line("grid-template-areas: 'weft';");
+    });
+    w.line("}");
+    w.blank();
+    w.line(".weft-zstack > * {");
+    w.indented(|w| w.line("grid-area: weft;"));
+    w.line("}");
+    w.blank();
+
+    w.line(".weft-scroll {");
+    w.indented(|w| {
+        w.line("overflow-y: auto;");
+        w.line("-webkit-overflow-scrolling: touch;");
+    });
+    w.line("}");
+    w.blank();
+}
+
+/// Text, and the line limit a component sets on it.
+fn text(w: &mut Writer) {
+    w.line(".weft-text {");
+    w.indented(|w| {
+        w.line("display: block;");
+        w.line("min-width: 0;");
+        // A line limit is a custom property, so one rule covers every component that sets one.
+        w.line("overflow-wrap: anywhere;");
+    });
+    w.line("}");
+    w.blank();
+    w.line(".weft-text[style*='--weft-line-limit'] {");
+    w.indented(|w| {
+        w.line("display: -webkit-box;");
+        w.line("-webkit-box-orient: vertical;");
+        w.line("-webkit-line-clamp: var(--weft-line-limit);");
+        w.line("line-clamp: var(--weft-line-limit);");
+        w.line("overflow: hidden;");
+    });
+    w.line("}");
+    w.blank();
+}
+
+/// The one control, and the states a pointer and a keyboard give it.
+fn controls(w: &mut Writer) {
+    w.line(".weft-button {");
+    w.indented(|w| {
+        w.line("display: inline-flex;");
+        w.line("align-items: center;");
+        w.line("justify-content: center;");
+        w.line("box-sizing: border-box;");
+        // The larger of the two native minimums, so a control is never smaller than a finger.
+        w.line("min-width: 48px;");
+        w.line("min-height: 48px;");
+        w.line("border: 0;");
+        w.line("background: none;");
+        w.line("font: inherit;");
+        w.line("color: inherit;");
+        w.line("cursor: pointer;");
+    });
+    w.line("}");
+    w.blank();
+    w.line("@media (hover: hover) {");
+    w.indented(|w| {
+        w.line(".weft-button:hover {");
+        w.indented(|w| w.line("opacity: 0.85;"));
+        w.line("}");
+    });
+    w.line("}");
+    w.blank();
+    w.line(".weft-button:focus-visible {");
+    w.indented(|w| {
+        w.line("outline: 2px solid var(--weft-color-accent, currentColor);");
+        w.line("outline-offset: 2px;");
+    });
+    w.line("}");
+    w.blank();
+}
+
+/// The leaves: space, pictures and rules.
+fn leaves(w: &mut Writer) {
+    w.line(".weft-spacer {");
+    w.indented(|w| {
+        w.line("flex: 1 1 auto;");
+        w.line("min-width: 0;");
+    });
+    w.line("}");
+    w.blank();
+
+    w.line(".weft-image {");
+    w.indented(|w| {
+        w.line("display: block;");
+        w.line("max-width: 100%;");
+        w.line("object-fit: cover;");
+    });
+    w.line("}");
+    w.blank();
+
+    w.line(".weft-divider {");
+    w.indented(|w| {
+        w.line("border: 0;");
+        w.line("border-top: 1px solid var(--weft-color-separator, currentColor);");
+        w.line("margin: 0;");
+        w.line("align-self: stretch;");
+    });
+    w.line("}");
+    w.blank();
+}
+
+/// The width classes, as container queries.
+fn widths(w: &mut Writer) {
+    w.line("/* The width classes, as container queries, in the same units every platform uses. */");
+    for class in WidthClass::ALL {
+        if class == WidthClass::Compact {
+            continue;
+        }
+        w.line(format!(
+            "@container (min-width: {}px) {{",
+            class.min_width()
+        ));
+        w.indented(|w| {
+            w.line(format!(
+                "/* {} begins here; a token written for it is set by weft-tokens.css. */",
+                class.as_str()
+            ));
+            w.line(format!(
+                ":root {{ --weft-width-class: '{}'; }}",
+                class.as_str()
+            ));
+        });
+        w.line("}");
+    }
+    w.blank();
+}
+
+/// What a reader who asked for less motion gets.
+fn motion(w: &mut Writer) {
+    w.line("@media (prefers-reduced-motion: reduce) {");
+    w.indented(|w| {
+        w.line("*, *::before, *::after {");
+        w.indented(|w| {
+            w.line("animation-duration: 0.01ms !important;");
+            w.line("transition-duration: 0.01ms !important;");
+        });
+        w.line("}");
+    });
+    w.line("}");
+}

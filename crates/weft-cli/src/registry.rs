@@ -11,6 +11,7 @@ pub fn build() -> Registry {
     registry.add_reader(Box::new(VueReader));
     registry.add_emitter(Box::new(weft_emit_swiftui::SwiftUi));
     registry.add_emitter(Box::new(weft_emit_compose::Compose));
+    registry.add_emitter(Box::new(weft_emit_vue::Vue));
     registry
 }
 
@@ -59,6 +60,13 @@ mod tests {
         let registry = build();
         let android = registry.emitter(&weft_ir::Target::known(weft_ir::Target::ANDROID));
         assert_eq!(android.map(weft_plugin::Emitter::extension), Some("kt"));
+    }
+
+    #[test]
+    fn this_build_writes_vue() {
+        let registry = build();
+        let web = registry.emitter(&weft_ir::Target::known(weft_ir::Target::WEB));
+        assert_eq!(web.map(weft_plugin::Emitter::extension), Some("vue"));
     }
 
     #[test]

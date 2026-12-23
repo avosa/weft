@@ -37,6 +37,9 @@
 
 # The project-local toolchain tools/toolchain-sync installs, and build output anywhere.
 /.local/
+/tools/web-host/node_modules/
+/tools/web-host/.work/
+/tools/web-host/bun.lock
 target/
 **/target/
 .DS_Store
