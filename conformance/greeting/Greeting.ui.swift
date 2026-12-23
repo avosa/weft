@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// A greeting with a title, a detail and one button.
 struct Greeting: WeftComponent {
   let title: String
   let detail: String

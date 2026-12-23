@@ -180,3 +180,31 @@ fn a_switch_on_something_else_says_what_a_switch_is_for() {
     let rendered = report.render(diag::Color::Never, false);
     assert!(rendered.contains("weftWidth"), "{rendered}");
 }
+
+#[test]
+fn a_comment_is_not_a_view() {
+    let component = read_named(
+        "Panel",
+        "
+/// What this panel is for.
+struct Panel: WeftComponent {
+  let title: String
+
+  var body: some View {
+    // The stack.
+    VStack(spacing: WeftSpace.sm) {
+      /* The title. */
+      Text(title)
+        // Styled.
+        .weftType(WeftType.headline)
+    }
+  }
+}
+",
+    );
+    assert_eq!(component.doc.as_deref(), Some("What this panel is for."));
+    let Node::Element { element } = &component.body else {
+        panic!("a stack")
+    };
+    assert_eq!(element.children.len(), 1, "a comment draws nothing");
+}

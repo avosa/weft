@@ -113,3 +113,13 @@ fn a_union_of_names_beside_undefined_is_an_optional_enum() {
         })
     );
 }
+
+#[test]
+fn the_comment_a_script_opens_with_documents_the_component() {
+    let source = ROSTER.replace(
+        "<script setup lang=\"ts\">",
+        "<script setup lang=\"ts\">\n// What this roster is for.",
+    );
+    let component = read(&source);
+    assert_eq!(component.doc.as_deref(), Some("What this roster is for."));
+}

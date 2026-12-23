@@ -19,6 +19,9 @@ pub fn write(component: &Component) -> String {
     if !component.imports.is_empty() {
         out.blank();
     }
+    if let Some(doc) = &component.doc {
+        out.block_comment("/**", " * ", " */", doc);
+    }
     out.line("@Composable");
     let parameters = self::parameters(component);
     if parameters.is_empty() {

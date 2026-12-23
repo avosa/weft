@@ -1,5 +1,6 @@
 package weft.generated
 
+/** A greeting with a title, a detail and one button. */
 @Composable
 fun Greeting(
     title: String,

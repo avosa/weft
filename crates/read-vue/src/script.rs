@@ -21,6 +21,26 @@ struct Text<'a> {
     offset: u32,
 }
 
+/// The comment a script opens with, which documents the component.
+///
+/// A person writing a component says what it is for at the top of the script, so that is where
+/// Weft reads it from, and every target's generated file carries it.
+fn leading_doc(source: &str) -> Option<String> {
+    let mut lines: Vec<&str> = Vec::new();
+    for line in source.lines() {
+        let line = line.trim();
+        if line.is_empty() && lines.is_empty() {
+            continue;
+        }
+        if line.starts_with("//") || line.starts_with("/*") || line.starts_with('*') {
+            lines.push(line);
+            continue;
+        }
+        break;
+    }
+    diag::doc_text(&lines.join("\n"))
+}
+
 /// Everything the script declares.
 #[derive(Debug, Default)]
 pub struct Script {
@@ -61,7 +81,10 @@ pub fn read(path: &Path, text: &str, block: &Block, report: &mut Report) -> Opti
         return None;
     }
 
-    let mut script = Script::default();
+    let mut script = Script {
+        doc: leading_doc(source),
+        ..Script::default()
+    };
     let block = Text {
         path,
         source,

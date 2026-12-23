@@ -110,7 +110,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         name,
         language: Language::known(Language::COMPOSE),
         source: path.to_path_buf(),
-        doc: None,
+        doc: doc_above(root, declaration),
         imports: Vec::new(),
         props: signature.props,
         events: signature.events,
@@ -129,6 +129,26 @@ pub fn component_name(path: &Path) -> String {
         // `Card.swift` both name a component called `Card`.
         .map(|name| name.split('.').next().unwrap_or(name).to_owned())
         .unwrap_or_default()
+}
+
+/// The documentation written immediately above `node`, when there is any.
+///
+/// A doc comment is a sibling of what it documents, so this reads backwards from the declaration
+/// and stops at the first thing that is not a comment.
+fn doc_above(root: Node<'_>, node: Node<'_>) -> Option<String> {
+    let children = root.children();
+    let at = children
+        .iter()
+        .position(|child| child.span() == node.span())?;
+    let mut lines: Vec<String> = Vec::new();
+    for child in children[..at].iter().rev() {
+        if !matches!(child.kind(), "comment" | "line_comment" | "block_comment") {
+            break;
+        }
+        lines.push(child.text().to_owned());
+    }
+    lines.reverse();
+    diag::doc_text(&lines.join("\n"))
 }
 
 /// The function a file declares as a Weft component.
