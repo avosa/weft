@@ -58,3 +58,10 @@ cut, which happens when the first application adopts Weft.
   to fail when anything on disk is not what this Weft would write.
 - `tools/verify-ios.sh`, which compiles the generated `SwiftUI` against the real iOS SDK with the
   previews included. The gate runs it, and skips it where there is no Xcode.
+- The Compose emitter: composable functions with their parameters and state, real Compose
+  components, one fixed modifier order, tokens as objects resolving against the appearance the
+  system reports, a width reader built on `BoxWithConstraints`, the platform's minimum touch
+  target, imports for exactly what a component uses, and previews at every required width class
+  in both appearances.
+- `tools/verify-android.sh`, which compiles the generated Compose with `kotlinc` against
+  stand-ins for the slice of Compose it touches, so the check needs no Android SDK.

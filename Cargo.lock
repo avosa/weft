@@ -943,6 +943,7 @@ dependencies = [
  "clap",
  "weft-config",
  "weft-diag",
+ "weft-emit-compose",
  "weft-emit-swiftui",
  "weft-ir",
  "weft-pass",
@@ -975,6 +976,20 @@ version = "0.0.0"
 dependencies = [
  "weft-diag",
  "weft-ir",
+ "weft-tokens",
+]
+
+[[package]]
+name = "weft-emit-compose"
+version = "0.0.0"
+dependencies = [
+ "weft-config",
+ "weft-diag",
+ "weft-emit",
+ "weft-ir",
+ "weft-pass",
+ "weft-plugin",
+ "weft-read-vue",
  "weft-tokens",
 ]
 

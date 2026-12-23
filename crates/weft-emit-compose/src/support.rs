@@ -1,0 +1,518 @@
+//! The files a project needs once: the tokens, the width reader, the theme and the image.
+
+use weft_config::Config;
+use weft_emit::{TokenNames, Writer, header, number};
+use weft_ir::{Target, Theme, TokenKind, WidthClass};
+use weft_plugin::{Generated, SupportContext};
+use weft_tokens::{Color, TokenSet};
+
+/// The package the generated Kotlin declares, taken from the output directory.
+///
+/// A Gradle module's package has to match its path, so the path is the one source of truth and
+/// the package follows it rather than being configured twice.
+pub fn package(config: &Config) -> String {
+    let directory = config.output_dir(&Target::known(Target::ANDROID));
+    let parts: Vec<String> = directory
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().to_string())
+        .skip_while(|part| part != "kotlin" && part != "java")
+        .skip(1)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() {
+        "weft.generated".to_owned()
+    } else {
+        parts.join(".")
+    }
+}
+
+/// Every support file, in the order a reader would meet them.
+pub fn files(context: &SupportContext<'_>, target: &Target) -> Vec<Generated> {
+    vec![
+        Generated::new("WeftTokens.kt", tokens(context, target)),
+        Generated::new("WeftWidth.kt", width(context, target)),
+        Generated::new("WeftSupport.kt", views(context, target)),
+    ]
+}
+
+/// The design tokens, as objects whose members are the names a designer wrote.
+fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
+    let set = context.tokens;
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.blank();
+    w.line(format!("package {}", package(context.config)));
+    w.blank();
+    for import in [
+        "androidx.compose.runtime.Composable",
+        "androidx.compose.ui.graphics.Color",
+        "androidx.compose.ui.text.TextStyle",
+        "androidx.compose.ui.text.font.FontWeight",
+        "androidx.compose.ui.unit.Dp",
+        "androidx.compose.ui.unit.dp",
+        "androidx.compose.ui.unit.sp",
+    ] {
+        w.line(format!("import {import}"));
+    }
+    w.blank();
+
+    colors(&mut w, set);
+    dimensions(&mut w, set, TokenKind::Dimension);
+    dimensions(&mut w, set, TokenKind::Radius);
+    numbers(&mut w, set);
+    durations(&mut w, set);
+    typography(&mut w, set);
+
+    w.finish()
+}
+
+/// One token, as a value when it is the same at every width and as a function of the class when
+/// it is not. Every group goes through here, so no group quietly lacks the ability.
+fn member(
+    w: &mut Writer,
+    set: &TokenSet,
+    token: &weft_ir::TokenRef,
+    kotlin_type: &str,
+    annotation: Option<&str>,
+    literal: &dyn Fn(WidthClass) -> Option<String>,
+) {
+    if let Some(description) = set.description(token) {
+        w.block_comment("/**", " * ", " */", description);
+    }
+    let name = TokenNames::member(token);
+    if !weft_emit::varies_by_width(set, token) {
+        let Some(value) = literal(WidthClass::Compact) else {
+            return;
+        };
+        match annotation {
+            Some(annotation) => {
+                w.line(annotation);
+                w.line(format!("val {name}: {kotlin_type}"));
+                w.indented(|w| w.line(format!("get() = {value}")));
+            }
+            None => w.line(format!("val {name}: {kotlin_type} = {value}")),
+        }
+        return;
+    }
+    if let Some(annotation) = annotation {
+        w.line(annotation);
+    }
+    w.line(format!(
+        "fun {name}(weftWidth: WeftWidthClass): {kotlin_type} ="
+    ));
+    w.indented(|w| {
+        let arguments: Vec<String> = WidthClass::ALL
+            .into_iter()
+            .filter_map(|class| literal(class).map(|v| format!("{} = {v}", class.as_str())))
+            .collect();
+        w.line(format!("weftWidth.pick({})", arguments.join(", ")));
+    });
+}
+
+/// Colours, each one resolved against the appearance the system reports.
+fn colors(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Color).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "The palette, light and dark, from the reference platform's design. ",
+    );
+    w.block(
+        format!("object {} {{", TokenNames::group(TokenKind::Color)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "Color", Some("@Composable"), &|class| {
+                    let (light, dark) = weft_emit::color_pair(set, token, class)?;
+                    Some(format!(
+                        "if (weftIsDark()) {} else {}",
+                        kotlin_color(dark),
+                        kotlin_color(light)
+                    ))
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// A length group, in density-independent pixels.
+fn dimensions(w: &mut Writer, set: &TokenSet, kind: TokenKind) {
+    let names: Vec<_> = set.in_group(kind).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(format!("object {} {{", TokenNames::group(kind)), "}", |w| {
+        for token in &names {
+            member(w, set, token, "Dp", None, &|class| {
+                weft_emit::dimension_at(set, token, class)
+                    .map(|value| format!("{}.dp", number(value)))
+            });
+        }
+    });
+    w.blank();
+}
+
+/// Plain numbers, such as a pressed opacity.
+fn numbers(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Number).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("object {} {{", TokenNames::group(TokenKind::Number)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "Float", None, &|class| match set.get(
+                    token,
+                    class,
+                    Theme::Light,
+                ) {
+                    Some(weft_tokens::TokenValue::Number { value }) => {
+                        Some(format!("{}f", number(*value)))
+                    }
+                    _ => None,
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// Durations, in milliseconds, which is the unit Compose animates in.
+fn durations(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Duration).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("object {} {{", TokenNames::group(TokenKind::Duration)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "Int", None, &|class| match set.get(
+                    token,
+                    class,
+                    Theme::Light,
+                ) {
+                    Some(weft_tokens::TokenValue::Duration { milliseconds }) => {
+                        Some(number(*milliseconds))
+                    }
+                    _ => None,
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// Text styles, each one a `TextStyle` a `Text` takes directly.
+fn typography(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Typography).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "Text styles. The family is left to the platform wherever a token does not name one, \
+         which is what keeps type native.",
+    );
+    w.block(
+        format!("object {} {{", TokenNames::group(TokenKind::Typography)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "TextStyle", None, &|class| {
+                    let style = weft_emit::typography_at(set, token, class)?;
+                    let mut arguments = vec![
+                        format!("fontSize = {}.sp", number(style.size)),
+                        format!("fontWeight = FontWeight.{}", weight(style.weight.0)),
+                    ];
+                    if let Some(height) = style.line_height {
+                        arguments.push(format!("lineHeight = {}.sp", number(height)));
+                    }
+                    if let Some(tracking) = style.letter_spacing {
+                        arguments.push(format!("letterSpacing = {}.sp", number(tracking)));
+                    }
+                    Some(format!("TextStyle({})", arguments.join(", ")))
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// The width class, and the reader that measures the space a parent gave.
+fn width(context: &SupportContext<'_>, target: &Target) -> String {
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.blank();
+    w.line(format!("package {}", package(context.config)));
+    w.blank();
+    for import in [
+        "androidx.compose.foundation.layout.BoxWithConstraints",
+        "androidx.compose.runtime.Composable",
+        "androidx.compose.ui.unit.Dp",
+    ] {
+        w.line(format!("import {import}"));
+    }
+    w.blank();
+    width_class(&mut w);
+    w.blank();
+    width_reader(&mut w);
+    w.finish()
+}
+
+/// The five classes, and the value picker every responsive value goes through.
+fn width_class(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "How much width a view has been given. One set of five classes on every platform, in \
+         density-independent pixels here, so a component behaves the same full screen on a phone \
+         and in a narrow pane on a tablet.",
+    );
+    w.block(
+        "enum class WeftWidthClass(val minWidthDp: Int) {",
+        "}",
+        |w| {
+            let entries: Vec<String> = WidthClass::ALL
+                .into_iter()
+                .map(|class| {
+                    format!(
+                        "{}({})",
+                        weft_emit::upper_camel(class.as_str()),
+                        class.min_width()
+                    )
+                })
+                .collect();
+            w.line(format!("{};", entries.join(", ")));
+            w.blank();
+            w.block_comment(
+                "/**",
+                " * ",
+                " */",
+                "The value written for this class, or the nearest smaller one that has a value. A \
+             value written only for a wide class still draws on a phone rather than vanishing.",
+            );
+            let parameters: Vec<String> = WidthClass::ALL
+                .into_iter()
+                .map(|class| format!("{}: T? = null", class.as_str()))
+                .collect();
+            w.line(format!("fun <T> pick({}): T {{", parameters.join(", ")));
+            w.indented(|w| {
+                let pairs: Vec<String> = WidthClass::ALL
+                    .into_iter()
+                    .map(|class| {
+                        format!(
+                            "{} to {}",
+                            weft_emit::upper_camel(class.as_str()),
+                            class.as_str()
+                        )
+                    })
+                    .collect();
+                w.line(format!("val values = listOf({})", pairs.join(", ")));
+                w.line("// At or below this class, largest first; then the smallest written.");
+                w.line("values.reversed()");
+                w.indented(|w| {
+                    w.line(
+                        ".firstOrNull { (candidate, value) -> candidate <= this && value != null }",
+                    );
+                    w.line("?.second");
+                    w.line("?.let { return it }");
+                });
+                w.line("values.firstNotNullOfOrNull { it.second }?.let { return it }");
+                w.line("error(\"WeftWidthClass.pick was given no value at all\")");
+            });
+            w.line("}");
+            w.blank();
+            w.block("companion object {", "}", |w| {
+                w.block_comment("/**", " * ", " */", "The class a width falls in. ");
+                w.block("fun of(width: Dp): WeftWidthClass {", "}", |w| {
+                    w.line("val dp = width.value.toInt()");
+                    w.line("return when {");
+                    w.indented(|w| {
+                        for class in WidthClass::ALL {
+                            match class.max_width() {
+                                Some(max) => w.line(format!(
+                                    "dp <= {max} -> {}",
+                                    weft_emit::upper_camel(class.as_str())
+                                )),
+                                None => w.line(format!(
+                                    "else -> {}",
+                                    weft_emit::upper_camel(class.as_str())
+                                )),
+                            }
+                        }
+                    });
+                    w.line("}");
+                });
+            });
+        },
+    );
+}
+
+/// The reader that hands a width class to its content.
+fn width_reader(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "Measures the width a parent gave and hands its class to the content. Container width is \
+         the default, so a component adapts to the space it has rather than to the screen.",
+    );
+    w.line("@Composable");
+    w.block(
+        "fun WeftWidthReader(content: @Composable (WeftWidthClass) -> Unit) {",
+        "}",
+        |w| {
+            w.block("BoxWithConstraints {", "}", |w| {
+                w.line("content(WeftWidthClass.of(maxWidth))");
+            });
+        },
+    );
+}
+
+/// The theme, the image and the appearance helper.
+fn views(context: &SupportContext<'_>, target: &Target) -> String {
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.blank();
+    w.line(format!("package {}", package(context.config)));
+    w.blank();
+    for import in [
+        "androidx.compose.foundation.Image",
+        "androidx.compose.foundation.isSystemInDarkTheme",
+        "androidx.compose.runtime.Composable",
+        "androidx.compose.runtime.CompositionLocalProvider",
+        "androidx.compose.runtime.compositionLocalOf",
+        "androidx.compose.ui.Modifier",
+        "androidx.compose.ui.layout.ContentScale",
+        "androidx.compose.ui.res.painterResource",
+    ] {
+        w.line(format!("import {import}"));
+    }
+    w.blank();
+
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "The appearance in force. A preview sets it explicitly; everywhere else it follows the \
+         system, so a change of appearance while the app is running is picked up.",
+    );
+    w.line("private val WeftDark = compositionLocalOf<Boolean?> { null }");
+    w.blank();
+    w.line("@Composable");
+    w.line("internal fun weftIsDark(): Boolean = WeftDark.current ?: isSystemInDarkTheme()");
+    w.blank();
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "Pins the appearance for everything inside it. ",
+    );
+    w.line("@Composable");
+    w.block(
+        "fun WeftTheme(dark: Boolean? = null, content: @Composable () -> Unit) {",
+        "}",
+        |w| {
+            w.block(
+                "CompositionLocalProvider(WeftDark provides dark) {",
+                "}",
+                |w| {
+                    w.line("content()");
+                },
+            );
+        },
+    );
+    w.blank();
+
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "How a picture fills the space it is given. ",
+    );
+    w.line("enum class WeftFit { Fill, Fit }");
+    w.blank();
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "A picture from a URL or from the resources, so one primitive covers both. A URL needs a \
+         loader the app chooses, which is what `weftImageLoader` is for.",
+    );
+    w.line("@Composable");
+    w.line("fun WeftImage(");
+    w.indented(|w| {
+        w.line("url: String? = null,");
+        w.line("name: String? = null,");
+        w.line("contentDescription: String? = null,");
+        w.line("fit: WeftFit = WeftFit.Fill,");
+        w.line("modifier: Modifier = Modifier,");
+    });
+    w.line(") {");
+    w.indented(|w| {
+        w.line("val scale = if (fit == WeftFit.Fill) ContentScale.Crop else ContentScale.Fit");
+        w.line("when {");
+        w.indented(|w| {
+            w.line("url != null -> weftImageLoader(url, contentDescription, scale, modifier)");
+            w.line("name != null -> Image(");
+            w.indented(|w| {
+                w.line("painter = painterResource(weftResource(name)),");
+                w.line("contentDescription = contentDescription,");
+                w.line("contentScale = scale,");
+                w.line("modifier = modifier,");
+            });
+            w.line(")");
+        });
+        w.line("}");
+    });
+    w.line("}");
+
+    w.finish()
+}
+
+/// The header every support file carries.
+fn head(context: &SupportContext<'_>, target: &Target) -> String {
+    header(
+        "//",
+        std::path::Path::new("weft.config"),
+        context.weft_version,
+        target,
+    )
+    .trim_end()
+    .to_owned()
+}
+
+/// A colour as a Compose literal.
+fn kotlin_color(color: Color) -> String {
+    format!(
+        "Color(0x{:02X}{:02X}{:02X}{:02X})",
+        color.alpha, color.red, color.green, color.blue
+    )
+}
+
+/// The `FontWeight` member a numeric weight names.
+fn weight(value: u16) -> &'static str {
+    match value {
+        0..=149 => "Thin",
+        150..=249 => "ExtraLight",
+        250..=349 => "Light",
+        350..=449 => "Normal",
+        450..=549 => "Medium",
+        550..=649 => "SemiBold",
+        650..=749 => "Bold",
+        750..=849 => "ExtraBold",
+        _ => "Black",
+    }
+}

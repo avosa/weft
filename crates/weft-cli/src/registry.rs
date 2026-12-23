@@ -10,6 +10,7 @@ pub fn build() -> Registry {
     let mut registry = Registry::new();
     registry.add_reader(Box::new(VueReader));
     registry.add_emitter(Box::new(weft_emit_swiftui::SwiftUi));
+    registry.add_emitter(Box::new(weft_emit_compose::Compose));
     registry
 }
 
@@ -51,6 +52,13 @@ mod tests {
         let registry = build();
         let ios = registry.emitter(&weft_ir::Target::known(weft_ir::Target::IOS));
         assert_eq!(ios.map(weft_plugin::Emitter::extension), Some("swift"));
+    }
+
+    #[test]
+    fn this_build_writes_compose() {
+        let registry = build();
+        let android = registry.emitter(&weft_ir::Target::known(weft_ir::Target::ANDROID));
+        assert_eq!(android.map(weft_plugin::Emitter::extension), Some("kt"));
     }
 
     #[test]

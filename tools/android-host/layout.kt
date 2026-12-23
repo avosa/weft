@@ -1,0 +1,85 @@
+@file:Suppress("unused", "UNUSED_PARAMETER")
+
+package androidx.compose.foundation.layout
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+
+object Arrangement {
+    class Spaced(val space: Dp)
+
+    fun spacedBy(space: Dp): Spaced = Spaced(space)
+}
+
+fun Modifier.padding(all: Dp): Modifier = this
+
+fun Modifier.sizeIn(minWidth: Dp = Dp(0f), minHeight: Dp = Dp(0f)): Modifier = this
+
+fun Modifier.fillMaxWidth(): Modifier = this
+
+fun Modifier.width(value: Dp): Modifier = this
+
+fun Modifier.widthIn(max: Dp): Modifier = this
+
+// `weight` belongs to the row and column scopes in Compose, not to Modifier at large, which is
+// why nothing imports it.
+interface ColumnScope {
+    fun Modifier.weight(value: Float): Modifier = this
+}
+
+interface RowScope {
+    fun Modifier.weight(value: Float): Modifier = this
+}
+
+interface BoxScope
+
+private object InColumn : ColumnScope
+
+private object InRow : RowScope
+
+private object InBox : BoxScope
+
+@Composable
+fun Column(
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Spaced? = null,
+    horizontalAlignment: Alignment? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    InColumn.content()
+}
+
+@Composable
+fun Row(
+    modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Spaced? = null,
+    verticalAlignment: Alignment? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    InRow.content()
+}
+
+@Composable
+fun Box(
+    modifier: Modifier = Modifier,
+    contentAlignment: Alignment? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    InBox.content()
+}
+
+@Composable
+fun Spacer(modifier: Modifier = Modifier) {
+}
+
+class BoxWithConstraintsScope(val maxWidth: Dp)
+
+@Composable
+fun BoxWithConstraints(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxWithConstraintsScope.() -> Unit,
+) {
+    BoxWithConstraintsScope(Dp(390f)).content()
+}
