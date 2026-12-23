@@ -1,0 +1,27 @@
+[package]
+name = "registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# The two tree-sitter readers, which need a C compiler that targets the host. The WebAssembly
+# build leaves them out: a browser build has no such compiler, so that build reads Vue.
+default = ["tree-sitter-readers"]
+tree-sitter-readers = ["dep:read-compose", "dep:read-swift"]
+
+[dependencies]
+diag = { workspace = true }
+emit-compose = { workspace = true }
+emit-swiftui = { workspace = true }
+emit-vue = { workspace = true }
+ir = { workspace = true }
+plugin = { workspace = true }
+read-compose = { workspace = true, optional = true }
+read-swift = { workspace = true, optional = true }
+read-vue = { workspace = true }

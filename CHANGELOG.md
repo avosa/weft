@@ -154,6 +154,11 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- `weft init --language swift` and `--language compose`, so a team adopting Weft from an iOS or
+  Android codebase starts from a component in the language they already write. The starter is the
+  same component in all three, and it passes every rule whichever one is picked.
+- `registry`, the one list of what a build carries. The command line, the language server and the
+  `WebAssembly` build all ask it, so none of them can drift from the others on what Weft reads.
 - `conformance/gallery` and `conformance/signature`, which cover the rest of the subset in all
   three languages: every primitive that takes children, an image, a divider, a spacer, a scrolling
   container, the accessibility attributes, every width form, a conditional chain, and the whole
@@ -178,6 +183,8 @@ cut, which happens when the first application adopts Weft.
 - A Vue component with an optional prop was written back out as `note?: string | undefined`, which
   reads as a union of types. The question mark says it once. The reader also now accepts
   `string | undefined`, which is the other way a person writes it.
+- A picture's source read as a name from a fixed set, so `<Image name="star">` generated
+  `WeftImage(name: .star)`, which is not Swift. A source is text, in every language.
 - A `Column` that scrolls reads back as Weft's scrolling container rather than as a stack.
 
 ### Changed

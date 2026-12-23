@@ -2,7 +2,7 @@
 
 use std::process::ExitCode;
 
-use crate::{registry, report};
+use crate::report;
 
 /// Print every language and target this binary carries.
 pub fn run() -> ExitCode {

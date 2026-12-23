@@ -248,7 +248,12 @@ impl Template<'_> {
                     style.push(format!("'align-items': {}", Self::value(attribute)));
                 }
                 (true, "url" | "name") => {
-                    attributes.push(Written::bound("src", Self::value(attribute)));
+                    // A literal source is a plain attribute; binding one would be a detour
+                    // through the expression compiler for a value that never changes.
+                    attributes.push(match Self::literal_text(attribute) {
+                        Some(text) => Written::plain("src", text),
+                        None => Written::bound("src", Self::value(attribute)),
+                    });
                 }
                 (true, "fit") => {
                     style.push(format!("'object-fit': {}", Self::value(attribute)));
@@ -334,6 +339,20 @@ impl Template<'_> {
                     quoted(&format!("{}px", emit::number(*limit)))
                 }
             },
+        }
+    }
+
+    /// The text a uniform literal attribute holds, when it holds one.
+    fn literal_text(attribute: &Attribute) -> Option<String> {
+        if !attribute.is_uniform() {
+            return None;
+        }
+        match attribute.value.base()? {
+            Value::Expr {
+                expr: Expr::Text { value, .. },
+            } => Some(value.clone()),
+            Value::Keyword { keyword } => Some(keyword.clone()),
+            _ => None,
         }
     }
 

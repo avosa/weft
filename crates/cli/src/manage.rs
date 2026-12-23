@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use diag::{Code, Color, Report};
 use ir::Language;
 
-use crate::{check, registry, report};
+use crate::{check, report};
 
 /// Take a generated file out of Weft's hands, as ordinary code nobody regenerates.
 ///
@@ -347,7 +347,7 @@ mod tests {
     fn transferring_to_a_language_nothing_reads_says_what_this_build_reads() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         // This build reads all three, so a language it does not read is an invented one.
@@ -361,7 +361,7 @@ mod tests {
     fn transferring_to_a_language_this_build_reads_reports_the_one_step_left() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(
@@ -374,7 +374,7 @@ mod tests {
     fn transferring_to_the_language_it_already_is_says_so() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(
@@ -387,7 +387,7 @@ mod tests {
     fn transferring_a_component_that_does_not_exist_suggests_one_that_does() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(
@@ -400,7 +400,7 @@ mod tests {
     fn formatting_a_fresh_project_changes_nothing() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(fmt(&dir, Color::Never, true), ExitCode::SUCCESS);
@@ -410,7 +410,7 @@ mod tests {
     fn formatting_reports_a_file_that_needs_it_and_then_fixes_it() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         let source = dir.join("weft/components/Greeting.ui.vue");
@@ -425,7 +425,7 @@ mod tests {
     fn transferring_writes_the_new_source_and_removes_the_old_one() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(
@@ -447,7 +447,7 @@ mod tests {
     fn transferring_to_the_language_it_is_already_in_changes_nothing() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(

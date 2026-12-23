@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use diag::{Diagnostic, Report, Severity};
 use serde_json::{Value, json};
 
-use crate::{check, registry};
+use crate::check;
 
 /// One message read from the client.
 #[derive(Debug, PartialEq)]

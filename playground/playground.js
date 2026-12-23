@@ -93,6 +93,17 @@ const props = defineProps<{ title: string }>()
 `,
 }
 
+/**
+ * What the module should call the source on screen, which is what picks the reader.
+ *
+ * This build reads Vue. The Swift and Kotlin readers are tree-sitter grammars written in C, and a
+ * browser build has no C compiler that targets WebAssembly, so the command line carries those two
+ * and this page does not. Everything else here is the same compiler.
+ */
+function sourceName() {
+  return 'Card.ui.vue'
+}
+
 /** Read a length-prefixed answer out of the module's memory. */
 function readAnswer() {
   const address = weft.exports.weft_compile(lastLength)
@@ -116,7 +127,7 @@ function compile(request) {
 function run() {
   if (!weft) return
   answer = compile({
-    name: 'Card.ui.vue',
+    name: sourceName(),
     source: elements.source.value,
     tokens: elements.tokens.value,
     tokens_dark: elements.tokensDark.value,

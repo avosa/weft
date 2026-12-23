@@ -11,6 +11,7 @@ const emit = defineEmits<{ pick: [] }>()
         <Text :type="type.headline" :foreground="color.ink" :line-limit="1">{{ title }}</Text>
         <Text :type="type.body" :foreground="color.inkMuted" :opacity="0.8">{{ note }}</Text>
       </VStack>
+      <Image name="star" fit="fit" a11y-hidden />
       <Spacer />
       <Button a11y-label="Pick" a11y-hint="Shows the detail" @tap="emit('pick')">
         <Text :type="type.body" :foreground="color.accent">Pick</Text>

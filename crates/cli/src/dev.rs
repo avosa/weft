@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime};
 
 use diag::{Color, Report};
 
-use crate::{build, check, registry, report};
+use crate::{build, check, report};
 
 /// How often the watcher looks.
 ///
@@ -174,7 +174,7 @@ mod tests {
     fn the_watcher_sees_every_file_a_change_would_matter_in() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         let mut diagnostics = Report::new();
@@ -199,7 +199,7 @@ mod tests {
     fn one_pass_generates_and_returns() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(run(&dir, Color::Never, true), ExitCode::SUCCESS);

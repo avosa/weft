@@ -1,7 +1,9 @@
-//! The readers and emitters this build carries.
+//! The readers and emitters a build carries.
 //!
 //! Adding a target or a language means registering one more here, and nothing else in the
-//! compiler changes. `weft targets` prints what this function returned.
+//! compiler changes. Every surface asks for the same set: the command line, the language server
+//! and the `WebAssembly` build all read whatever this returns, so none of them can drift from
+//! the others on what Weft understands.
 
 use plugin::{Reader, Registry};
 
@@ -9,8 +11,11 @@ use plugin::{Reader, Registry};
 pub fn build() -> Registry {
     let mut registry = Registry::new();
     registry.add_reader(Box::new(VueReader));
-    registry.add_reader(Box::new(SwiftReader));
-    registry.add_reader(Box::new(ComposeReader));
+    #[cfg(feature = "tree-sitter-readers")]
+    {
+        registry.add_reader(Box::new(SwiftReader));
+        registry.add_reader(Box::new(ComposeReader));
+    }
     registry.add_emitter(Box::new(emit_swiftui::SwiftUi));
     registry.add_emitter(Box::new(emit_compose::Compose));
     registry.add_emitter(Box::new(emit_vue::Vue));
@@ -40,8 +45,10 @@ impl Reader for VueReader {
 }
 
 /// The `SwiftUI` reader, behind the trait every reader implements.
+#[cfg(feature = "tree-sitter-readers")]
 struct SwiftReader;
 
+#[cfg(feature = "tree-sitter-readers")]
 impl Reader for SwiftReader {
     fn language(&self) -> ir::Language {
         ir::Language::known(ir::Language::SWIFT)
@@ -62,8 +69,10 @@ impl Reader for SwiftReader {
 }
 
 /// The Compose reader, behind the same trait.
+#[cfg(feature = "tree-sitter-readers")]
 struct ComposeReader;
 
+#[cfg(feature = "tree-sitter-readers")]
 impl Reader for ComposeReader {
     fn language(&self) -> ir::Language {
         ir::Language::known(ir::Language::COMPOSE)

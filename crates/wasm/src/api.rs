@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use config::Config;
 use diag::{Color, Report, Severity};
 use ir::Target;
-use plugin::{Context, Registry, SupportContext};
+use plugin::{Context, SupportContext};
 use serde::{Deserialize, Serialize};
 use tokens::{Layer, TokenSet};
 
@@ -104,16 +104,31 @@ pub fn compile(request: &Request) -> Answer {
     let path = PathBuf::from(&request.name);
     let mut report = Report::new();
 
-    let mut registry = Registry::new();
-    registry.add_emitter(Box::new(emit_swiftui::SwiftUi));
-    registry.add_emitter(Box::new(emit_compose::Compose));
-    registry.add_emitter(Box::new(emit_vue::Vue));
+    // The same readers and emitters the command line carries, so the page cannot drift from it.
+    let registry = registry::build();
 
     let tokens = token_set(request, &mut report);
     let adapters = adapter_set(request, &mut report);
     let config = configure(request);
 
-    let component = read_vue::read(&path, &request.source, &mut report);
+    let reader = registry.reader_for(&request.name);
+    if reader.is_none() {
+        report.push(
+            diag::Diagnostic::error(diag::Code::SyntaxError)
+                .message(format!("nothing in this build reads {}", request.name))
+                .at(&path, diag::Span::ZERO, "here")
+                .help(format!(
+                    "name the file `.ui.vue`, `.ui.swift` or `.ui.kt`; this build reads {}",
+                    registry
+                        .languages()
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )),
+        );
+    }
+    let component = reader.and_then(|reader| reader.read(&path, &request.source, &mut report));
     let mut outputs = Vec::new();
     let mut document = String::new();
 
@@ -441,5 +456,86 @@ const emit = defineEmits<{ open: [] }>()
         let swift = &answer.outputs[0].files[0].text;
         // Below iOS 17 the preview macro is unavailable, so the older provider is written.
         assert!(swift.contains("PreviewProvider"), "{swift}");
+    }
+
+    const CARD_SWIFT: &str = "
+struct Card: WeftComponent {
+  let title: String
+  var onOpen: () -> Void = {}
+
+  var body: some View {
+    VStack(spacing: WeftSpace.md) {
+      Text(title)
+        .weftType(WeftType.body)
+        .foregroundStyle(WeftColor.ink)
+      Button(action: onOpen, label: {
+        Text(\"Open\")
+      })
+        .accessibilityLabel(\"Open\")
+    }
+      .background(WeftColor.surface)
+  }
+}
+";
+
+    const CARD_KOTLIN: &str = "
+@Composable
+fun Card(
+    title: String,
+    onOpen: () -> Unit = {},
+) {
+    Column(
+        modifier = Modifier.background(WeftColor.surface),
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+    ) {
+        Text(title, style = WeftType.body, color = WeftColor.ink)
+        Button(
+            onClick = { onOpen() },
+            modifier = Modifier.semantics { contentDescription = \"Open\" },
+        ) {
+            Text(\"Open\")
+        }
+    }
+}
+";
+
+    #[test]
+    fn the_page_compiles_every_language_this_build_reads() {
+        let reads = |language: &str| {
+            registry::build()
+                .languages()
+                .iter()
+                .any(|known| known.as_str() == language)
+        };
+        for (language, name, source) in [
+            ("vue", "Card.ui.vue", CARD),
+            ("swift", "Card.ui.swift", CARD_SWIFT),
+            ("compose", "Card.ui.kt", CARD_KOTLIN),
+        ] {
+            if !reads(language) {
+                continue;
+            }
+            let answer = compile(&Request {
+                name: name.to_owned(),
+                source: source.to_owned(),
+                ..request(source)
+            });
+            assert!(!answer.failed, "{name}: {:?}", answer.problems);
+            assert_eq!(answer.outputs.len(), 3, "{name} writes every target");
+        }
+    }
+
+    #[test]
+    fn a_name_nothing_reads_says_what_the_page_reads() {
+        let answer = compile(&Request {
+            name: "Card.txt".to_owned(),
+            ..request(CARD)
+        });
+        assert!(answer.failed);
+        let said = answer
+            .problems
+            .iter()
+            .any(|problem| problem.help.as_deref().unwrap_or_default().contains("vue"));
+        assert!(said, "{:?}", answer.problems);
     }
 }

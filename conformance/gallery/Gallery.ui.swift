@@ -24,6 +24,8 @@ struct Gallery: WeftComponent {
             .opacity(0.8)
         }
           .frame(maxWidth: 320)
+        WeftImage(name: "star", fit: .fit)
+          .accessibilityHidden(true)
         Spacer()
         Button(action: onPick, label: {
           Text("Pick")

@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use diag::{Code, Color, Diagnostic, Report, SourceFile};
 use ir::Language;
 
-use crate::{registry, report};
+use crate::report;
 
 /// What an import was asked to do.
 #[derive(Debug, Default, Clone)]

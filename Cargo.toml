@@ -23,6 +23,7 @@ ir = { path = "crates/ir" }
 pass = { path = "crates/pass" }
 plugin = { path = "crates/plugin" }
 read-compose = { path = "crates/read-compose" }
+registry = { path = "crates/registry" }
 read-tree = { path = "crates/read-tree" }
 read-swift = { path = "crates/read-swift" }
 read-vue = { path = "crates/read-vue" }
