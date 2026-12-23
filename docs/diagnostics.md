@@ -35,6 +35,7 @@ by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 | `E0306` | this component needs a prop that was not given |
 | `E0307` | this component reports no event of that name |
 | `E0308` | these components use each other in a circle |
+| `E0309` | this is not one of the names the value can hold |
 | `E0400` | no token has this name |
 | `E0401` | this token is the wrong type for the property |
 | `E0402` | the design token file could not be read |

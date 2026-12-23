@@ -154,6 +154,9 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- E0309: comparing a value of a fixed set of names with a name it cannot hold. Weft wrote that
+  comparison out faithfully on all three platforms, where it was always false, and a typo in a case
+  is the usual way one is written.
 - A prop of a fixed set of names is expressible in all three languages: a union of string literals
   in Vue, a nested `enum Size: String` in Swift, an `enum class Size` in Kotlin. The cases are read
   from any of them and written back into any of them, so an enum prop now survives a transfer.
@@ -205,6 +208,7 @@ cut, which happens when the first application adopts Weft.
 - A Vue component with an optional prop was written back out as `note?: string | undefined`, which
   reads as a union of types. The question mark says it once. The reader also now accepts
   `string | undefined`, which is the other way a person writes it.
+- The generated Kotlin documented a composable with `///` rather than KDoc.
 - Text that mixes words with a value was read as the value alone, so `Text("Hello \(name), welcome")`
   lost both halves of the sentence. Both native readers now read every part of a string in the
   order it was written, which is the ordinary way a person writes one.

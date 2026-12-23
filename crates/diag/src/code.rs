@@ -162,6 +162,10 @@ codes! {
         "A component that uses itself, directly or through others, would draw forever. The \
          message names the circle.\n\nBreak it by passing what differs in as a prop, or by \
          moving the shared part into a third component.";
+    EnumCaseUnknown = 309, "this is not one of the names the value can hold",
+        "A prop of a fixed set of names can only ever equal one of them, so comparing it with \
+         anything else is a comparison that is always false on every platform.\n\nThe message \
+         names the cases it does hold.";
 
     // Tokens and adapters.
     UnknownToken = 400, "no token has this name",

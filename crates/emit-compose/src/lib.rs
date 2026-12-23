@@ -52,7 +52,8 @@ impl Emitter for Compose {
         w.blank();
 
         if let Some(doc) = &component.doc {
-            w.comment("/// ", doc);
+            // Kotlin documents with KDoc, which is a block comment rather than a line one.
+            w.block_comment("/**", " * ", " */", doc);
         }
         w.line("@Composable");
         w.line(format!("fun {}(", component.name));

@@ -7,7 +7,8 @@ use std::path::Path;
 
 use diag::{Code, Diagnostic, Span};
 use ir::{
-    Action, Binding, Component, Element, ElementKind, Expr, Node, Primitive, TextPart, Value, Width,
+    Action, BinaryOp, Binding, Component, Element, ElementKind, Expr, Node, Primitive, TextPart,
+    Value, Width,
 };
 
 use crate::adapter::Adapters;
@@ -45,6 +46,7 @@ pub fn check(
                     .map(|c| (c.name.clone(), Binding::Computed)),
             )
             .collect(),
+        enums: enum_names(component),
         adapters,
         siblings,
         diagnostics: Vec::new(),
@@ -61,6 +63,8 @@ struct Checker<'a> {
     path: std::path::PathBuf,
     declared: Vec<String>,
     kinds: Vec<(String, Binding)>,
+    /// The fixed set of names each enum-typed prop or piece of state can hold.
+    enums: Vec<(String, Vec<String>)>,
     adapters: &'a Adapters,
     /// Every other component the project holds, which this one may use.
     siblings: &'a [Component],
@@ -213,6 +217,8 @@ impl Checker<'_> {
             }
         });
 
+        self.check_enum_comparisons(expr);
+
         for (name, span) in unknown {
             let mut candidates: Vec<&str> = self.declared.iter().map(String::as_str).collect();
             for (item, index) in loops {
@@ -229,6 +235,58 @@ impl Checker<'_> {
                 None => diagnostic.help(
                     "declare it with `defineProps`, `ref` or `computed`, or bind it in a `v-for`",
                 ),
+            };
+            self.diagnostics.push(diagnostic);
+        }
+    }
+
+    /// A value of a fixed set of names can only equal one of them.
+    ///
+    /// Comparing it with anything else is a comparison that is always false on every platform, and
+    /// a typo in a case is the usual way one is written.
+    fn check_enum_comparisons(&mut self, expr: &Expr) {
+        if self.enums.is_empty() {
+            return;
+        }
+        let mut wrong: Vec<(String, String, Vec<String>, Span)> = Vec::new();
+        expr.visit(&mut |inner| {
+            let Expr::Binary {
+                op, left, right, ..
+            } = inner
+            else {
+                return;
+            };
+            if !matches!(op, BinaryOp::Equal | BinaryOp::NotEqual) {
+                return;
+            }
+            // Either side may be the name, and either may be the value.
+            for (name, value) in [(left, right), (right, left)] {
+                let Expr::Ref { name, path, .. } = name.as_ref() else {
+                    continue;
+                };
+                if !path.is_empty() {
+                    continue;
+                }
+                let Some((_, cases)) = self.enums.iter().find(|(known, _)| known == name) else {
+                    continue;
+                };
+                let Expr::Text { value, span } = value.as_ref() else {
+                    continue;
+                };
+                if cases.iter().any(|case| case == value) {
+                    continue;
+                }
+                wrong.push((name.clone(), value.clone(), cases.clone(), *span));
+            }
+        });
+
+        for (name, value, cases, span) in wrong {
+            let mut diagnostic = Diagnostic::error(Code::EnumCaseUnknown)
+                .message(format!("`{name}` is never `{value}`"))
+                .at(self.path(), span, "compared here");
+            diagnostic = match diag::closest(&value, cases.iter().map(String::as_str)) {
+                Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                None => diagnostic.help(format!("it holds {}", cases.join(" or "))),
             };
             self.diagnostics.push(diagnostic);
         }
@@ -618,6 +676,30 @@ pub fn check_state_writes(component: &Component) -> Vec<Diagnostic> {
         }
     });
     diagnostics
+}
+
+/// The cases each enum-typed prop or piece of state can hold.
+fn enum_names(component: &Component) -> Vec<(String, Vec<String>)> {
+    let mut found = Vec::new();
+    let types = component
+        .props
+        .iter()
+        .map(|prop| (&prop.name, &prop.ty))
+        .chain(component.state.iter().map(|state| (&state.name, &state.ty)));
+    for (name, ty) in types {
+        if let ir::Type::Enum { cases } = innermost(ty) {
+            found.push((name.clone(), cases.clone()));
+        }
+    }
+    found
+}
+
+/// The type inside a list or an optional, which is where an enum hides.
+fn innermost(ty: &ir::Type) -> &ir::Type {
+    match ty {
+        ir::Type::List { of } | ir::Type::Optional { of } => innermost(of),
+        other => other,
+    }
 }
 
 /// Every circle of components that use each other, as the path around each one.
