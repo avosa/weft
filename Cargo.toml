@@ -15,6 +15,7 @@ weft-config = { path = "crates/weft-config" }
 weft-diag = { path = "crates/weft-diag" }
 weft-ir = { path = "crates/weft-ir" }
 weft-pass = { path = "crates/weft-pass" }
+weft-plugin = { path = "crates/weft-plugin" }
 weft-read-vue = { path = "crates/weft-read-vue" }
 weft-tokens = { path = "crates/weft-tokens" }
 
@@ -48,8 +49,9 @@ result_large_err = "allow"
 trivially_copy_pass_by_ref = "allow"
 
 [profile.release]
+# A compiler is linked far more often than it is shipped, and one codegen unit across a
+# dependency tree this size costs minutes per gate for a fraction of a second at run time.
 lto = "thin"
-codegen-units = 1
 # Cargo would strip debug info by default here, which asks rustc for an LLVM tool the pinned
 # toolchain does not ship. A panic in a compiler is worth a readable backtrace; distribution
 # strips at packaging time with the platform's own tool.

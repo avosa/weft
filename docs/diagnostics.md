@@ -11,6 +11,7 @@ by `tools/diagnostics.sh`; edit the registry in `crates/weft-diag/src/code.rs`.
 | `E0004` | weft.lock disagrees with weft.config |
 | `E0005` | the reference platform must be ios, android or web |
 | `E0006` | this Weft release does not support that toolchain version |
+| `E0007` | nothing in this build writes that target |
 | `E0100` | this file could not be parsed |
 | `E0101` | a Weft component needs a template |
 | `E0102` | a Weft component needs a script setup block |

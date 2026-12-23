@@ -30,6 +30,9 @@ verification  reader conformance, golden files per emitter, snapshots at every w
 | `weft-config` | `weft.config`, `weft.lock`, toolchain profiles and the compatibility policy |
 | `weft-ir` | The view tree, the type system, the expression grammar, width classes and themes |
 | `weft-tokens` | DTCG 2025.10 tokens, resolved per width class and per appearance |
+| `weft-read-vue` | The Vue subset reader |
+| `weft-pass` | Check, resolve, and the adapters they read |
+| `weft-plugin` | The reader and emitter traits, and the registry a build consults |
 
 More crates land with the readers, the passes and the emitters. Each one does a single job, and a
 reader never knows about an emitter: they meet at the IR.
@@ -74,6 +77,32 @@ width = "expanded"
 
 A colour that is the same in light and dark is reported, because it almost always means the dark
 layer was forgotten. `examples/tokens` is a working set.
+
+## Targets and languages are open
+
+A target is a short identifier: `ios`, `android`, `web`, and anything else a team needs, such as
+`harmonyos`, `macos`, `linux` or `web-react`. What an identifier means is carried by the emitter
+registered for it, not by a list in the core, so a new platform or a second framework on an
+existing one is a crate that implements one trait.
+
+The same is true of authoring languages. Weft ships the Vue reader and names the two that come
+next; a reader for React, Svelte or anything else registers itself the same way.
+
+```
+weft targets        # what this build reads and writes
+```
+
+Three things make this real rather than a promise:
+
+- **The IR is the contract**, and it is published, versioned and JSON-serialisable. An emitter
+  outside Rust reads the document `weft build --ir` writes and owes Weft nothing.
+- **Nothing is privileged.** Weft's own three targets use only the public surface: the IR, the
+  token set, the adapters, the width classes, the diagnostics.
+- **Adapters are keyed by identifier.** Every key in an adapter that is not `kind` or `doc` names
+  a target, and a framework falls back to its platform's symbol, so `web-react` uses the `web`
+  component until a project names one for it.
+
+[extending.md](extending.md) has the two traits and a worked example.
 
 ## Rules the layout enforces
 

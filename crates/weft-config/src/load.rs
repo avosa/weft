@@ -81,6 +81,7 @@ pub fn load(start: &Path, report: &mut Report) -> Option<Project> {
 
     let config = parse(&config_path, &text, report)?;
     check_versions(&config_path, &text, &config, report);
+    check_reference(&config_path, &text, &config, report);
 
     let lock = read_lock(&root, &config, report);
     Some(Project { root, config, lock })
@@ -172,8 +173,30 @@ pub fn check_versions(path: &Path, text: &str, config: &Config, report: &mut Rep
     }
 }
 
-/// The span of `key = ...` in the configuration text, so a version error points at its line.
-fn key_span(text: &str, key: &str) -> Span {
+/// The reference target's design is what the others follow, so the project has to generate for it.
+pub fn check_reference(path: &Path, text: &str, config: &Config, report: &mut Report) {
+    let reference = &config.design.reference;
+    if config.generates(reference) {
+        return;
+    }
+    let listed: Vec<String> = config.targets().iter().map(ToString::to_string).collect();
+    let mut diagnostic = Diagnostic::error(Code::ReferenceUnknown)
+        .message(format!(
+            "`{reference}` is the reference, and this project does not generate for it"
+        ))
+        .at(path, key_span(text, "reference"), "named here")
+        .help(format!(
+            "add `{reference}` to `[project] targets`, or make the reference one of {}",
+            listed.join(", ")
+        ));
+    if let Some(found) = weft_diag::closest(reference.as_str(), listed.iter().map(String::as_str)) {
+        diagnostic = diagnostic.help(format!("did you mean `{found}`?"));
+    }
+    report.push(diagnostic);
+}
+
+/// The span of `key = ...` in the configuration text, so a diagnostic points at its own line.
+pub fn key_span(text: &str, key: &str) -> Span {
     let mut offset = 0usize;
     for line in text.lines() {
         let trimmed = line.trim_start();
@@ -315,7 +338,6 @@ fn read_first(root: &Path, candidates: &[&str]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::platform::Platform;
 
     fn temp() -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -347,7 +369,7 @@ mod tests {
         let mut report = Report::new();
         let project = load(&nested, &mut report).unwrap();
         assert_eq!(project.root, dir);
-        assert_eq!(project.config.design.reference, Platform::Web);
+        assert_eq!(project.config.design.reference.as_str(), "web");
         assert!(
             !report.has_errors(),
             "{}",
@@ -380,11 +402,28 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_reference_platform_is_rejected() {
+    fn a_reference_the_project_does_not_generate_for_is_refused() {
+        let text = "[project]\ntargets = [\"ios\", \"web\"]\n[design]\nreference = \"android\"\n";
         let mut report = Report::new();
-        let text = "[design]\nreference = \"flutter\"\n";
-        assert!(parse(Path::new("weft.config"), text, &mut report).is_none());
-        assert!(report.has_errors());
+        let config = parse(Path::new("weft.config"), text, &mut report).unwrap();
+        report.add_source(SourceFile::new("weft.config", text));
+        check_reference(Path::new("weft.config"), text, &config, &mut report);
+        let rendered = report.render(weft_diag::Color::Never, false);
+        assert!(rendered.contains("E0005"), "{rendered}");
+        assert!(rendered.contains("weft.config:4:1"), "{rendered}");
+    }
+
+    #[test]
+    fn a_reference_on_a_target_the_project_generates_for_passes() {
+        let text = "[project]\ntargets = [\"harmonyos\"]\n[design]\nreference = \"harmonyos\"\n";
+        let mut report = Report::new();
+        let config = parse(Path::new("weft.config"), text, &mut report).unwrap();
+        check_reference(Path::new("weft.config"), text, &config, &mut report);
+        assert!(
+            !report.has_errors(),
+            "{}",
+            report.render(weft_diag::Color::Never, false)
+        );
     }
 
     #[test]

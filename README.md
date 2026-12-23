@@ -32,6 +32,7 @@ compiles, debugs and profiles like any other screen.
 | Native on purpose | System fonts, toggles, pickers, sheets, back gestures, ripples, text scaling |
 | Adaptive | Five width classes from phone to desktop monitor, enforced by the compiler |
 | Leaving | `weft eject` turns any generated file into ordinary hand-written code |
+| Extending | A target or a language is an identifier plus one trait, not a change to the core |
 
 ## How it works
 
@@ -45,6 +46,10 @@ Vue, SwiftUI or Compose  ->  Weft IR  ->  SwiftUI views, Compose functions, Vue 
 
 One Rust core powers every surface, so a component compiles identically in Xcode, Android
 Studio, VS Code, CI and the browser playground. See [docs/architecture.md](docs/architecture.md).
+
+Targets are open identifiers. Weft ships `ios`, `android` and `web`; `harmonyos`, `macos`,
+`linux`, `web-react` and anything else is an emitter that registers itself, against the same
+published IR. [docs/extending.md](docs/extending.md) is the guide.
 
 ## Authoring
 

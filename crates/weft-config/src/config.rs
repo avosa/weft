@@ -1,13 +1,13 @@
 //! `weft.config`: the one file that says which toolchains to generate for, whose design the
-//! other two platforms follow, and where sources and outputs live.
+//! other two targets follow, and where sources and outputs live.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use weft_ir::{Theme, WidthClass};
+use weft_ir::{Target, Theme, WidthClass};
 
-use crate::platform::Platform;
 use crate::version::{Pin, Version};
 
 /// The name of the configuration file, at the root of a project.
@@ -40,8 +40,9 @@ pub struct Project {
     pub components: Vec<PathBuf>,
     /// The directory holding adapter declarations.
     pub adapters: PathBuf,
-    /// Platforms to generate for. Leaving one out skips its emitter entirely.
-    pub platforms: Vec<Platform>,
+    /// Targets to generate for. Leaving one out skips its emitter entirely, and a target this
+    /// build has no emitter for is reported by name.
+    pub targets: Vec<Target>,
 }
 
 impl Default for Project {
@@ -50,7 +51,7 @@ impl Default for Project {
             name: "app".to_owned(),
             components: vec![PathBuf::from("weft/components")],
             adapters: PathBuf::from("weft/adapters"),
-            platforms: Platform::ALL.to_vec(),
+            targets: Target::builtin(),
         }
     }
 }
@@ -100,7 +101,7 @@ impl Default for Targets {
 #[serde(deny_unknown_fields, default)]
 pub struct Design {
     /// The platform designers sign off on. Its tokens carry to the other two.
-    pub reference: Platform,
+    pub reference: Target,
     /// The base DTCG token file, in the 2025.10 format: light, at every width.
     pub tokens: PathBuf,
     /// Further token files, each overriding the base for one appearance or width class.
@@ -111,7 +112,7 @@ pub struct Design {
 impl Default for Design {
     fn default() -> Self {
         Self {
-            reference: Platform::Ios,
+            reference: Target::known(Target::IOS),
             tokens: PathBuf::from("weft/tokens.json"),
             layers: Vec::new(),
         }
@@ -147,46 +148,75 @@ impl Design {
     }
 }
 
-/// Where each emitter writes its generated source.
+/// Where each emitter writes its generated source, keyed by target.
+///
+/// A target with no entry here writes under `generated/<target>`, so a new target needs no
+/// configuration to try and one line to place properly.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, default)]
+#[serde(transparent)]
 pub struct Output {
-    /// The Swift package directory the `SwiftUI` emitter writes into.
-    pub ios: PathBuf,
-    /// The Gradle module directory the Compose emitter writes into.
-    pub android: PathBuf,
-    /// The directory the Vue emitter writes into.
-    pub web: PathBuf,
+    directories: BTreeMap<Target, PathBuf>,
+}
+
+impl Output {
+    /// Where this target writes, falling back to `generated/<target>`.
+    pub fn directory(&self, target: &Target) -> PathBuf {
+        self.directories
+            .get(target)
+            .cloned()
+            .unwrap_or_else(|| PathBuf::from("generated").join(target.as_str()))
+    }
+
+    /// Whether the project placed this target itself.
+    pub fn is_placed(&self, target: &Target) -> bool {
+        self.directories.contains_key(target)
+    }
+
+    /// Place a target.
+    pub fn place(&mut self, target: Target, directory: impl Into<PathBuf>) {
+        self.directories.insert(target, directory.into());
+    }
+
+    /// Every target the project placed, in identifier order.
+    pub fn placed(&self) -> impl Iterator<Item = (&Target, &PathBuf)> {
+        self.directories.iter()
+    }
 }
 
 impl Default for Output {
     fn default() -> Self {
-        Self {
-            ios: PathBuf::from("ios/Generated/Weft"),
-            android: PathBuf::from("android/ui/src/main/kotlin/weft/generated"),
-            web: PathBuf::from("web/src/weft/generated"),
-        }
+        // The three Weft ships land where each platform's own build expects them.
+        let mut directories = BTreeMap::new();
+        directories.insert(
+            Target::known(Target::IOS),
+            PathBuf::from("ios/Generated/Weft"),
+        );
+        directories.insert(
+            Target::known(Target::ANDROID),
+            PathBuf::from("android/ui/src/main/kotlin/weft/generated"),
+        );
+        directories.insert(
+            Target::known(Target::WEB),
+            PathBuf::from("web/src/weft/generated"),
+        );
+        Self { directories }
     }
 }
 
 impl Config {
-    /// Where this platform's generated files go.
-    pub fn output_dir(&self, platform: Platform) -> &Path {
-        match platform {
-            Platform::Ios => &self.output.ios,
-            Platform::Android => &self.output.android,
-            Platform::Web => &self.output.web,
-        }
+    /// Where this target's generated files go, relative to the project root.
+    pub fn output_dir(&self, target: &Target) -> PathBuf {
+        self.output.directory(target)
     }
 
-    /// Whether this platform is generated for at all.
-    pub fn generates(&self, platform: Platform) -> bool {
-        self.project.platforms.contains(&platform)
+    /// Whether this target is generated for at all.
+    pub fn generates(&self, target: &Target) -> bool {
+        self.project.targets.contains(target)
     }
 
-    /// The platforms to generate for, in reporting order.
-    pub fn platforms(&self) -> impl Iterator<Item = Platform> + '_ {
-        Platform::ALL.into_iter().filter(|p| self.generates(*p))
+    /// The targets to generate for, in the order the project wrote them.
+    pub fn targets(&self) -> &[Target] {
+        &self.project.targets
     }
 
     /// The configuration as TOML, in the order a reader expects it.
@@ -200,11 +230,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_cover_all_three_platforms() {
+    fn defaults_cover_the_three_targets_weft_ships() {
         let c = Config::default();
-        assert_eq!(c.platforms().count(), 3);
-        assert_eq!(c.design.reference, Platform::Ios);
-        assert!(c.output_dir(Platform::Android).ends_with("generated"));
+        assert_eq!(c.targets().len(), 3);
+        assert_eq!(c.design.reference.as_str(), "ios");
+        assert!(c.output_dir(&target("android")).ends_with("generated"));
+    }
+
+    #[test]
+    fn a_target_weft_never_heard_of_writes_somewhere_sensible() {
+        let text = "[project]\ntargets = [\"ios\", \"harmonyos\"]\n";
+        let c: Config = toml::from_str(text).unwrap();
+        assert!(c.generates(&target("harmonyos")));
+        assert_eq!(
+            c.output_dir(&target("harmonyos")),
+            PathBuf::from("generated/harmonyos")
+        );
+        assert!(!c.output.is_placed(&target("harmonyos")));
+    }
+
+    #[test]
+    fn a_project_places_a_new_target_in_one_line() {
+        let text = concat!(
+            "[project]\n",
+            "targets = [\"ios\", \"harmonyos\"]\n",
+            "[output]\n",
+            "harmonyos = \"harmony/entry/src/main/ets/weft\"\n",
+        );
+        let c: Config = toml::from_str(text).unwrap();
+        assert_eq!(
+            c.output_dir(&target("harmonyos")),
+            PathBuf::from("harmony/entry/src/main/ets/weft")
+        );
+        assert!(c.output.is_placed(&target("harmonyos")));
+    }
+
+    #[test]
+    fn an_identifier_that_is_not_one_is_refused() {
+        assert!(toml::from_str::<Config>("[project]\ntargets = [\"Web React\"]\n").is_err());
+    }
+
+    fn target(id: &str) -> Target {
+        id.parse().unwrap()
     }
 
     #[test]
@@ -244,9 +311,9 @@ mod tests {
 
     #[test]
     fn skips_an_emitter_a_team_leaves_out() {
-        let text = "[project]\nplatforms = [\"ios\", \"web\"]\n";
+        let text = "[project]\ntargets = [\"ios\", \"web\"]\n";
         let c: Config = toml::from_str(text).unwrap();
-        assert!(c.generates(Platform::Ios));
-        assert!(!c.generates(Platform::Android));
+        assert!(c.generates(&target("ios")));
+        assert!(!c.generates(&target("android")));
     }
 }

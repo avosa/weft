@@ -945,6 +945,7 @@ dependencies = [
  "weft-diag",
  "weft-ir",
  "weft-pass",
+ "weft-plugin",
  "weft-read-vue",
  "weft-tokens",
 ]
@@ -982,10 +983,20 @@ version = "0.0.0"
 dependencies = [
  "serde",
  "toml",
- "weft-config",
  "weft-diag",
  "weft-ir",
  "weft-read-vue",
+ "weft-tokens",
+]
+
+[[package]]
+name = "weft-plugin"
+version = "0.0.0"
+dependencies = [
+ "weft-config",
+ "weft-diag",
+ "weft-ir",
+ "weft-pass",
  "weft-tokens",
 ]
 

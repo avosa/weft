@@ -4,11 +4,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use weft_diag::{Color, Report};
-use weft_ir::{Component, Language};
+use weft_ir::{Component, Target};
 use weft_pass::Adapters;
+use weft_plugin::Registry;
 use weft_tokens::{Layer, TokenSet};
 
-use crate::report;
+use crate::{registry, report};
 
 /// Everything a build needs, read once.
 pub struct Project {
@@ -20,12 +21,27 @@ pub struct Project {
     pub adapters: Adapters,
     /// Every component that passed every rule.
     pub components: Vec<Component>,
+    /// The readers and emitters this build carries.
+    pub registry: Registry,
 }
 
 /// Read and check the project rooted at or above `root`.
 pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
     let project = weft_config::load(root, diagnostics)?;
-    let platforms: Vec<weft_config::Platform> = project.config.platforms().collect();
+    let registry = registry::build();
+    let targets: Vec<Target> = project.config.targets().to_vec();
+    // Checking needs no emitter, so a target nothing writes is worth saying once, together.
+    let config_path = project.config_path();
+    let config_text = std::fs::read_to_string(&config_path).unwrap_or_default();
+    let missing = registry.missing_targets(&targets);
+    if !missing.is_empty() {
+        diagnostics.push(registry.no_emitter_for_all(
+            &missing,
+            &config_path,
+            weft_config::key_span(&config_text, "targets"),
+            weft_diag::Severity::Note,
+        ));
+    }
 
     let layers: Vec<Layer> = project
         .config
@@ -41,11 +57,11 @@ pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
     }
 
     let adapter_dir = project.path(&project.config.project.adapters);
-    let (adapters, problems) = Adapters::load(&adapter_dir, &platforms);
+    let (adapters, problems) = Adapters::load(&adapter_dir, &targets);
     diagnostics.extend(problems);
 
     let mut components = Vec::new();
-    for source in sources(&project) {
+    for source in sources(&project, &registry) {
         add_source(diagnostics, &source);
         let Ok(text) = std::fs::read_to_string(&source) else {
             continue;
@@ -54,7 +70,8 @@ pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
             .strip_prefix(&project.root)
             .unwrap_or(&source)
             .to_path_buf();
-        let Some(mut component) = read_one(&relative, &source, &text, diagnostics) else {
+        let Some(mut component) = read_one(&registry, &relative, &source, &text, diagnostics)
+        else {
             continue;
         };
         if weft_pass::run(&mut component, &adapters, &tokens, diagnostics) {
@@ -67,46 +84,58 @@ pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
         tokens,
         adapters,
         components,
+        registry,
     })
 }
 
 /// Read one source file with the reader its extension names.
 fn read_one(
+    registry: &Registry,
     relative: &Path,
     source: &Path,
     text: &str,
     diagnostics: &mut Report,
 ) -> Option<Component> {
     let name = source.file_name()?.to_str()?;
-    match Language::of_file(name) {
-        Some(Language::Vue) => weft_read_vue::read(relative, text, diagnostics),
-        // The SwiftUI and Compose readers land together, so a file in either language is
-        // reported rather than half-read.
-        Some(language) => {
-            diagnostics.push(
-                weft_diag::Diagnostic::error(weft_diag::Code::SyntaxError)
-                    .message(format!("this Weft release has no {language} reader yet"))
-                    .at(relative, weft_diag::Span::ZERO, "here")
-                    .help("write the component in Vue, or wait for the reader this release names"),
-            );
-            None
-        }
-        None => None,
-    }
+    let Some(reader) = registry.reader_for(name) else {
+        // A file Weft recognises as a component but has no reader for, such as a `.ui.swift`
+        // before the SwiftUI reader lands.
+        diagnostics.push(
+            weft_diag::Diagnostic::error(weft_diag::Code::SyntaxError)
+                .message("nothing in this build reads this file")
+                .at(relative, weft_diag::Span::ZERO, "here")
+                .help(format!(
+                    "this build reads {}; a reader for another language is a crate that \
+                     registers one",
+                    registry
+                        .languages()
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )),
+        );
+        return None;
+    };
+    reader.read(relative, text, diagnostics)
 }
 
 /// Every Weft source file under the configured component directories, in a stable order.
-pub fn sources(project: &weft_config::Project) -> Vec<PathBuf> {
+///
+/// A file is a component when a registered reader claims its name, or when it sits beside one
+/// and carries the `.ui.` marker, so a language with no reader yet is still reported rather than
+/// silently skipped.
+pub fn sources(project: &weft_config::Project, registry: &Registry) -> Vec<PathBuf> {
     let mut found = Vec::new();
     for directory in &project.config.project.components {
-        walk(&project.path(directory), &mut found);
+        walk(&project.path(directory), registry, &mut found);
     }
     found.sort();
     found
 }
 
 /// Walk a directory, collecting every file whose name a reader recognises.
-fn walk(directory: &Path, found: &mut Vec<PathBuf>) {
+fn walk(directory: &Path, registry: &Registry, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
@@ -114,11 +143,11 @@ fn walk(directory: &Path, found: &mut Vec<PathBuf>) {
     children.sort();
     for child in children {
         if child.is_dir() {
-            walk(&child, found);
+            walk(&child, registry, found);
         } else if child
             .file_name()
             .and_then(|name| name.to_str())
-            .is_some_and(|name| Language::of_file(name).is_some())
+            .is_some_and(|name| registry.reader_for(name).is_some() || name.contains(".ui."))
         {
             found.push(child);
         }
@@ -150,6 +179,17 @@ pub fn run(root: &Path, color: Color) -> ExitCode {
             plural(loaded.tokens.len()),
             loaded.adapters.len(),
             plural(loaded.adapters.len())
+        ));
+        report::done(&format!(
+            "read with the {} reader{}",
+            loaded
+                .registry
+                .languages()
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+            plural(loaded.registry.languages().len())
         ));
     }
     if failed {

@@ -8,17 +8,19 @@ mod component;
 mod expr;
 mod node;
 mod schema;
+mod target;
 mod theme;
 mod ty;
 mod width;
 
-pub use component::{Component, Computed, Event, Import, Language, Param, Prop, State};
+pub use component::{Component, Computed, Event, Import, Param, Prop, State};
 pub use expr::{BinaryOp, Binding, Builtin, Expr, UnaryOp};
 pub use node::{
     Accessibility, Action, Attribute, Branch, Element, ElementKind, Handler, Node, Primitive,
     TextPart, Value, Width,
 };
 pub use schema::{Document, IR_VERSION, MIGRATIONS, Migration, migrate_with, read};
+pub use target::{BadIdentifier, Language, Target};
 pub use theme::{Theme, Themed, UnknownTheme};
 pub use ty::{TokenKind, TokenRef, Type};
 pub use width::{Responsive, UnknownWidthClass, WidthClass};

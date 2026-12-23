@@ -68,6 +68,12 @@ codes! {
          message names the version it found and the range it accepts.\n\nEither lower the version \
          in `[targets]`, or upgrade Weft itself.";
 
+    NoEmitterForTarget = 7, "nothing in this build writes that target",
+        "A target is an identifier, and what it means is carried by the emitter registered for \
+         it. This build has no emitter for the one named.\n\nWeft ships three targets. A fourth \
+         is a crate that implements one trait and registers itself, and needs no change to Weft \
+         itself: see docs/extending.md.";
+
     // Reading a source file.
     SyntaxError = 100, "this file could not be parsed",
         "The authoring language's own parser rejected this file, so Weft never reached the \

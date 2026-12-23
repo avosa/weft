@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use weft_config::Platform;
 use weft_diag::{Code, Diagnostic, Span};
+use weft_ir::Target;
 
 /// How an adapter is meant to look.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,33 +35,50 @@ impl Kind {
 }
 
 /// One adapter, as the file declares it.
+///
+/// Every key that is not `kind` or `doc` names a target, so adapting a component for a target
+/// Weft has never heard of is one line in a file rather than a change to Weft.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Adapter {
     /// Whether it is brand, platform or extern.
     pub kind: Kind,
-    /// The symbol to write on iOS.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ios: Option<String>,
-    /// The symbol to write on Android.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub android: Option<String>,
-    /// The symbol to write on web.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub web: Option<String>,
     /// What the component is for, carried into the generated code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
+    /// The symbol to write on each target.
+    #[serde(flatten)]
+    symbols: BTreeMap<Target, String>,
 }
 
 impl Adapter {
-    /// The symbol this adapter writes on one platform.
-    pub fn symbol(&self, platform: Platform) -> Option<&str> {
-        match platform {
-            Platform::Ios => self.ios.as_deref(),
-            Platform::Android => self.android.as_deref(),
-            Platform::Web => self.web.as_deref(),
+    /// An adapter of `kind` with no target named yet.
+    pub fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            doc: None,
+            symbols: BTreeMap::new(),
         }
+    }
+
+    /// The symbol this adapter writes on one target.
+    ///
+    /// A target with nothing of its own falls back to its family, so `web-react` uses the `web`
+    /// symbol until a project names one for it.
+    pub fn symbol(&self, target: &Target) -> Option<&str> {
+        self.symbols
+            .get(target)
+            .or_else(|| self.symbols.get(target.family()))
+            .map(String::as_str)
+    }
+
+    /// Name what this component becomes on a target.
+    pub fn name_on(&mut self, target: Target, symbol: impl Into<String>) {
+        self.symbols.insert(target, symbol.into());
+    }
+
+    /// Every target this adapter names, in identifier order.
+    pub fn targets(&self) -> impl Iterator<Item = &Target> {
+        self.symbols.keys()
     }
 
     /// Whether the host writes this component by hand.
@@ -112,8 +129,8 @@ impl Adapters {
         self.by_name.insert(name.into(), adapter);
     }
 
-    /// Read one adapter file, checking that each adapter covers every platform it must.
-    pub fn absorb(&mut self, path: &Path, text: &str, platforms: &[Platform]) -> Vec<Diagnostic> {
+    /// Read one adapter file, checking that each adapter covers every target it must.
+    pub fn absorb(&mut self, path: &Path, text: &str, targets: &[Target]) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
         let declared: BTreeMap<String, Adapter> = match toml::from_str(text) {
             Ok(declared) => declared,
@@ -133,10 +150,10 @@ impl Adapters {
 
         for (name, adapter) in declared {
             if adapter.kind != Kind::Extern {
-                let missing: Vec<&str> = platforms
+                let missing: Vec<&str> = targets
                     .iter()
-                    .filter(|platform| adapter.symbol(**platform).is_none())
-                    .map(|platform| platform.as_str())
+                    .filter(|target| adapter.symbol(target).is_none())
+                    .map(Target::as_str)
                     .collect();
                 if !missing.is_empty() {
                     diagnostics.push(
@@ -161,7 +178,7 @@ impl Adapters {
     }
 
     /// Read every `*.toml` in an adapter directory.
-    pub fn load(directory: &Path, platforms: &[Platform]) -> (Self, Vec<Diagnostic>) {
+    pub fn load(directory: &Path, targets: &[Target]) -> (Self, Vec<Diagnostic>) {
         let mut adapters = Self::new();
         let mut diagnostics = Vec::new();
         let Ok(entries) = std::fs::read_dir(directory) else {
@@ -176,7 +193,7 @@ impl Adapters {
         files.sort();
         for file in files {
             match std::fs::read_to_string(&file) {
-                Ok(text) => diagnostics.extend(adapters.absorb(&file, &text, platforms)),
+                Ok(text) => diagnostics.extend(adapters.absorb(&file, &text, targets)),
                 Err(error) => diagnostics.push(
                     Diagnostic::error(Code::AdapterInvalid)
                         .message(format!("this adapter file could not be read: {error}"))
@@ -207,7 +224,7 @@ kind = "brand"
 ios = "GossAvatar"
 android = "GossAvatar"
 web = "GAvatar"
-doc = "A person's picture, round on no platform"
+doc = "A person's picture, a rounded square on every platform"
 
 [Toggle]
 kind = "platform"
@@ -219,16 +236,27 @@ web = "GSwitch"
 kind = "extern"
 "#;
 
+    fn targets(ids: &[&str]) -> Vec<Target> {
+        ids.iter().map(|id| id.parse().unwrap()).collect()
+    }
+
+    fn target(id: &str) -> Target {
+        id.parse().unwrap()
+    }
+
     #[test]
     fn reads_every_kind() {
         let mut adapters = Adapters::new();
-        let diagnostics =
-            adapters.absorb(Path::new("weft/adapters/goss.toml"), FILE, &Platform::ALL);
+        let diagnostics = adapters.absorb(
+            Path::new("weft/adapters/goss.toml"),
+            FILE,
+            &targets(&["ios", "android", "web"]),
+        );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert_eq!(adapters.len(), 3);
         assert_eq!(adapters.get("Avatar").unwrap().kind, Kind::Brand);
         assert_eq!(
-            adapters.get("Toggle").unwrap().symbol(Platform::Android),
+            adapters.get("Toggle").unwrap().symbol(&target("android")),
             Some("Switch")
         );
         assert!(adapters.get("MapView").unwrap().is_extern());
@@ -239,12 +267,54 @@ kind = "extern"
     }
 
     #[test]
-    fn an_adapter_missing_a_platform_is_refused() {
+    fn a_target_weft_never_heard_of_is_named_like_any_other() {
+        let mut adapters = Adapters::new();
+        let diagnostics = adapters.absorb(
+            Path::new("weft/adapters/goss.toml"),
+            "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\nharmonyos = \"GossAvatar\"\n",
+            &targets(&["ios", "harmonyos"]),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        let avatar = adapters.get("Avatar").unwrap();
+        assert_eq!(avatar.symbol(&target("harmonyos")), Some("GossAvatar"));
+        assert_eq!(avatar.targets().count(), 2);
+    }
+
+    #[test]
+    fn a_framework_falls_back_to_its_platforms_symbol() {
+        let mut adapters = Adapters::new();
+        let diagnostics = adapters.absorb(
+            Path::new("weft/adapters/goss.toml"),
+            "[Avatar]\nkind = \"brand\"\nweb = \"GAvatar\"\n",
+            &targets(&["web", "web-react"]),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert_eq!(
+            adapters.get("Avatar").unwrap().symbol(&target("web-react")),
+            Some("GAvatar")
+        );
+    }
+
+    #[test]
+    fn a_framework_may_name_its_own_symbol_instead() {
+        let mut adapters = Adapters::new();
+        adapters.absorb(
+            Path::new("weft/adapters/goss.toml"),
+            "[Avatar]\nkind = \"brand\"\nweb = \"GAvatar\"\nweb-react = \"RAvatar\"\n",
+            &targets(&["web", "web-react"]),
+        );
+        let avatar = adapters.get("Avatar").unwrap();
+        assert_eq!(avatar.symbol(&target("web-react")), Some("RAvatar"));
+        assert_eq!(avatar.symbol(&target("web")), Some("GAvatar"));
+    }
+
+    #[test]
+    fn an_adapter_missing_a_target_is_refused() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/goss.toml"),
             "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n",
-            &Platform::ALL,
+            &targets(&["ios", "android", "web"]),
         );
         assert_eq!(diagnostics.len(), 1);
         assert!(
@@ -255,12 +325,12 @@ kind = "extern"
     }
 
     #[test]
-    fn a_platform_a_team_does_not_generate_for_is_not_asked_about() {
+    fn a_target_a_team_does_not_generate_for_is_not_asked_about() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/goss.toml"),
             "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n",
-            &[Platform::Ios],
+            &targets(&["ios"]),
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert!(adapters.contains("Avatar"));
@@ -272,7 +342,7 @@ kind = "extern"
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/goss.toml"),
             "[MapView]\nkind = \"extern\"\n",
-            &Platform::ALL,
+            &targets(&["ios", "android", "web"]),
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert!(adapters.get("MapView").unwrap().is_extern());
@@ -284,7 +354,19 @@ kind = "extern"
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/goss.toml"),
             "[Avatar]\nkind = \"sparkly\"\n",
-            &Platform::ALL,
+            &targets(&["ios"]),
+        );
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].code, Code::AdapterInvalid);
+    }
+
+    #[test]
+    fn a_key_that_is_not_an_identifier_is_refused() {
+        let mut adapters = Adapters::new();
+        let diagnostics = adapters.absorb(
+            Path::new("weft/adapters/goss.toml"),
+            "[Avatar]\nkind = \"brand\"\n\"Web React\" = \"RAvatar\"\n",
+            &targets(&["ios"]),
         );
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].code, Code::AdapterInvalid);
@@ -293,7 +375,7 @@ kind = "extern"
     #[test]
     fn a_project_with_no_adapter_directory_is_fine() {
         let (adapters, diagnostics) =
-            Adapters::load(Path::new("weft/does-not-exist"), &Platform::ALL);
+            Adapters::load(Path::new("weft/does-not-exist"), &targets(&["ios"]));
         assert!(adapters.is_empty());
         assert!(diagnostics.is_empty());
     }

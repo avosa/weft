@@ -1,6 +1,6 @@
 //! Printing diagnostics and command-level failures, so every subcommand reports alike.
 
-use std::io::IsTerminal as _;
+use std::io::{IsTerminal as _, Write as _};
 
 use weft_diag::{Color, Report};
 
@@ -28,6 +28,13 @@ pub fn fail(message: &str, help: &str) {
 }
 
 /// Print a line confirming what a command did.
+///
+/// A closed pipe, which is what `weft targets | head` leaves behind, ends the output quietly
+/// rather than panicking the way `println!` would.
 pub fn done(message: &str) {
-    println!("{message}");
+    let mut out = std::io::stdout().lock();
+    if writeln!(out, "{message}").is_err() {
+        // Nothing is reading any more, so there is nothing left to say.
+        std::process::exit(0);
+    }
 }
