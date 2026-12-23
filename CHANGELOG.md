@@ -28,3 +28,12 @@ cut, which happens when the first application adopts Weft.
   publishes, installed either into a Nix shell or into a project-local prefix by one command on a
   machine with neither Rust nor Nix.
 - Git hooks running the gate, a commit-message check, and a shell-script check.
+- The Vue reader: the single-file component splitter, the template subset with its six
+  directives, `<Adaptive>` with a slot per width class, values written per class, and
+  `<script setup>` read through the same Rust parser Vite's bundler uses.
+- The expression lowerer, which accepts the grammar every platform can write and reports
+  anything else by name, with the alternative that would have worked.
+- The check pass: name resolution with loop shadowing, the subset, accessibility, the width
+  rules and the phone-only warning. The resolve pass: every token exists and fits where it is
+  used.
+- Adapters, marked brand, platform or extern, each naming what a component becomes per platform.

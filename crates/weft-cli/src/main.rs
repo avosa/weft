@@ -1,5 +1,6 @@
 //! The `weft` command line.
 
+mod check;
 mod doctor;
 mod report;
 
@@ -66,6 +67,8 @@ enum Command {
         #[arg(long)]
         list: bool,
     },
+    /// Read every component and run every rule, writing nothing.
+    Check,
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
 }
@@ -87,6 +90,7 @@ fn main() -> ExitCode {
                 explain(code.as_deref().unwrap_or_default(), color)
             }
         }
+        Command::Check => check::run(&root, color),
         Command::Doctor => doctor::run(&root, color),
     }
 }

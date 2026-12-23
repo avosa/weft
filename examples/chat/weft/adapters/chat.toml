@@ -1,0 +1,12 @@
+[Avatar]
+kind = "brand"
+ios = "ChatAvatar"
+android = "ChatAvatar"
+web = "ChatAvatar"
+doc = "A person's picture, a rounded square on every platform"
+
+[UnreadDot]
+kind = "brand"
+ios = "UnreadDot"
+android = "UnreadDot"
+web = "UnreadDot"

@@ -1,0 +1,129 @@
+# Authoring in Vue
+
+A Weft component is a Vue single-file component with two blocks and nothing else: a
+`<script setup lang="ts">` that declares what crosses the boundary, and a `<template>` of Weft
+primitives. No `<style>` block: styling comes from tokens, because CSS has no meaning in
+`SwiftUI` or Compose.
+
+```vue
+<script setup lang="ts">
+import type { Post } from '@goss/models'
+const props = defineProps<{ post: Post; lines?: number }>()
+const emit = defineEmits<{ like: []; open: [id: string] }>()
+const expanded = ref(false)
+</script>
+
+<template>
+  <VStack :spacing="space.md" :padding="space.lg" :background="color.surface">
+    <HStack :spacing="space.sm">
+      <Text :type="type.headline">{{ post.author.name }}</Text>
+      <Spacer />
+      <Text :type="type.footnote">{{ post.timestamp }}</Text>
+    </HStack>
+    <Text :line-limit="expanded ? undefined : 3">{{ post.body }}</Text>
+    <Button a11y-label="Like this post" @tap="emit('like')">
+      <Text>Like</Text>
+    </Button>
+  </VStack>
+</template>
+```
+
+## The script
+
+| Written | Becomes |
+| --- | --- |
+| `defineProps<{ post: Post }>()` | A `let` on iOS, a parameter on Android, a prop on web |
+| `defineEmits<{ like: [] }>()` | A closure, a lambda, an emit |
+| `ref(false)` | `@State`, `remember { mutableStateOf(…) }`, `ref` |
+| `computed(() => …)` | A computed property, a `remember`, a `computed` |
+| `defineOptions({ fixedLayout: true })` | Confirms the component draws the same at every width |
+| `import type { Post } from '…'` | The model type each platform imports |
+
+A prop is text, a number, a boolean, a union of string literals, an imported model type, a list
+of those, or a callback. Anything else cannot be written as a Swift `let`, a Kotlin parameter and
+a Vue prop at once, and is reported by name.
+
+Local state holds a scalar, because `@State`, `mutableStateOf` and `ref` all have to agree on its
+type. Data loading, navigation and business logic stay in a native view model.
+
+## The template
+
+Primitives: `VStack`, `HStack`, `ZStack`, `Text`, `Image`, `Button`, `List`, `Spacer`, `Scroll`,
+`Divider`. Anything else is a component you register as an adapter. A raw HTML tag is an error
+that names the primitive to use instead.
+
+Directives: `v-if`, `v-else-if`, `v-else`, `v-for`, `v-show`, `v-bind` with its `:` shorthand,
+and `v-on` with its `@` shorthand. Nothing else has a native equivalent.
+
+Accessibility: `a11y-label`, `a11y-hint`, `a11y-hidden`, `a11y-merge`. A control with no text of
+its own needs a label, and an image is either described or marked decorative.
+
+Widths: `width="fit"`, `"fill"`, `"max(600)"` or `"fixed(44)"`. A fixed width above 360 is an
+error, because it stops adapting at exactly the point a tablet begins.
+
+## Expressions
+
+Literals, names, properties, indexing, arithmetic, comparison, logic, `??`, the conditional
+operator, and ten calls: `count`, `isEmpty`, `trim`, `uppercase`, `lowercase`, `round`, `min`,
+`max`, `clamp`, `text`.
+
+That is the whole grammar, on purpose: every expression Weft accepts has to be writable in Swift
+and Kotlin too. Anything larger moves to a native view model and arrives as a prop.
+
+## Adapting to width
+
+A value per class, mobile-first, where a class that is not written inherits the next smaller one:
+
+```vue
+<VStack :columns="{ compact: 1, medium: 2, expanded: 3 }">
+```
+
+A different structure per class:
+
+```vue
+<Adaptive>
+  <template #compact><VStack><Text>stacked</Text></VStack></template>
+  <template #expanded><HStack><Text>side by side</Text></HStack></template>
+</Adaptive>
+```
+
+By default a component adapts to the space its parent gives it, not to the screen. `by-window` on
+an `<Adaptive>` reads the whole window instead, which a very few components genuinely need.
+
+## Handlers
+
+An event handler reports an event or changes local state, and nothing else:
+
+```vue
+@tap="emit('like')"
+@tap="emit('open', post.id)"
+@tap="expanded = !expanded"
+```
+
+`expanded = !expanded` reads back as a toggle, so every platform writes the idiomatic form.
+
+## Adapters
+
+An adapter says what a component name becomes on each platform, and whether it is **brand**
+(identical everywhere, driven by tokens) or **platform** (the native control).
+
+```toml
+# weft/adapters/goss.toml
+[Avatar]
+kind = "brand"
+ios = "GossAvatar"
+android = "GossAvatar"
+web = "GAvatar"
+
+[Toggle]
+kind = "platform"
+ios = "Toggle"
+android = "Switch"
+web = "GSwitch"
+
+[MapView]
+kind = "extern"
+```
+
+An `extern` component is declared in Weft and written by hand on each platform. Weft generates
+the Swift protocol, the Kotlin interface and the Vue prop types; your app implements them.
