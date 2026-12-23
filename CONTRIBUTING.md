@@ -19,8 +19,13 @@ first if the machine has none.
 sh tools/gate.sh
 ```
 
-The gate is formatting, the lint wall, the whole test suite and a release build. It is the same
-thing CI runs, and nothing lands red.
+The gate is formatting, the lint wall, the whole test suite and a release build, then the output
+itself: the generated Swift, Kotlin and Vue compiled by their own tooling, the build plugins run,
+and every component rendered at all five width classes against the snapshots in `snapshots/`. It
+is the same thing CI runs, and nothing lands red.
+
+A change that is meant to change what Weft writes updates the snapshots in the same commit:
+`sh tools/snapshot-web.sh --bless`, then read the diff before you keep it.
 
 ## How the code is laid out
 

@@ -48,6 +48,7 @@ run "generated example" cargo run --quiet --bin weft -- --root examples/chat bui
 run "generated iOS compiles" sh tools/verify-ios.sh
 run "generated Android compiles" sh tools/verify-android.sh
 run "generated web compiles" sh tools/verify-web.sh
+run "width snapshots" sh tools/snapshot-web.sh
 run "build plugins run" sh tools/verify-plugins.sh
 run "the playground module answers" sh tools/verify-wasm.sh
 

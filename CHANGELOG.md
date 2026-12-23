@@ -121,6 +121,9 @@ cut, which happens when the first application adopts Weft.
   a token is `color.ink` rather than a resolved value and nothing about previews appears. Every
   writer round-trips: authoring a component and reading the result gives the IR it started from,
   and that is a test rather than a claim.
+- Width-class snapshots. Every generated component is rendered at all five classes by Vue's own
+  server renderer and compared with `snapshots/web`, so a change in what a layout decision does
+  shows up as a diff rather than as a surprise. `tools/snapshot-web.sh --bless` rewrites them.
 - `weft import`, which turns a component an application already has into a Weft source, in its own
   language or another one, with `--as`, `--dry-run` and `--into`. The written source is read back
   and compared before anything reaches the disk, so an import that would lose something fails
