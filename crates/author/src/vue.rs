@@ -24,6 +24,9 @@ pub fn write(component: &Component) -> String {
 /// `<script setup lang="ts">`: the props, the events, the state and the derived values.
 fn script(out: &mut Writer, component: &Component) {
     out.line("<script setup lang=\"ts\">");
+    if let Some(doc) = &component.doc {
+        out.comment("// ", doc);
+    }
     for import in &component.imports {
         out.line(format!(
             "import type {{ {} }} from {}",

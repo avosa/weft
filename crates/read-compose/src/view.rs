@@ -31,7 +31,13 @@ impl View<'_> {
             match statement.kind() {
                 // Declarations were read before the body, so they are skipped here, and a
                 // lambda with one statement carries its parameters beside that statement.
-                "property_declaration" | "lambda_parameters" | "comment" | "{" | "}" => continue,
+                "property_declaration"
+                | "lambda_parameters"
+                | "comment"
+                | "line_comment"
+                | "block_comment"
+                | "{"
+                | "}" => continue,
                 "if_expression" => {
                     self.conditional(statement, &mut pending, &mut nodes)?;
                     continue;

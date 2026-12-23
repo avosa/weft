@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// A greeting with a title, a detail and one button.
 const props = defineProps<{ title: string; detail: string }>()
 const emit = defineEmits<{ open: [] }>()
 </script>

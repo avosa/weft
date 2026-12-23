@@ -154,6 +154,9 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- A component's documentation is read in every language and written into every target: the `///`
+  above a struct, the `/** … */` above a composable, and the comment a Vue script opens with. It
+  was declared in the IR and filled by nobody, so a documented component arrived undocumented.
 - `tools/verify-plugins.sh` now runs the Gradle task and a real Vite build against a project and
   reads the generated source back, rather than only compiling the plugins. A second Gradle run has
   to report nothing to do, which is what the declared inputs and output are for.
@@ -186,6 +189,8 @@ cut, which happens when the first application adopts Weft.
 - A Vue component with an optional prop was written back out as `note?: string | undefined`, which
   reads as a union of types. The question mark says it once. The reader also now accepts
   `string | undefined`, which is the other way a person writes it.
+- A block comment inside a view body was read as a view, so `/* … */` anywhere in a `SwiftUI` or
+  Compose component was reported as outside the subset. A comment is a comment, wherever it is.
 - The Gradle plugin declared a guessed output directory, `ui/src/main/kotlin/weft/generated`,
   whatever the project's `[output] android` said. Gradle decides whether the task is up to date
   from that, so a project that places its Kotlin anywhere else had a task that never settled.

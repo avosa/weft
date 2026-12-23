@@ -241,6 +241,8 @@ impl View<'_> {
         let mut pending: Vec<(Expr, IrNode)> = Vec::new();
         for statement in node.children() {
             match statement.kind() {
+                // A comment is a comment, wherever a person puts one.
+                "comment" | "multiline_comment" => continue,
                 "if_statement" => {
                     self.conditional(statement, &mut pending, &mut nodes)?;
                     continue;

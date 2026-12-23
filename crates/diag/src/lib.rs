@@ -163,3 +163,65 @@ mod tests {
         assert!(text.contains("b.ui.vue:2:3"), "{text}");
     }
 }
+
+/// The text of a doc comment, with its markers removed and its lines joined.
+///
+/// `///`, `/** … */`, `//` and `<!-- … -->` all mean the same thing to a reader: the sentence a
+/// person wrote about the thing below. Every reader cleans one the same way, and every emitter
+/// wraps it again in whatever its own language's comment is.
+pub fn doc_text(comment: &str) -> Option<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for line in comment.lines() {
+        let line = line.trim();
+        let line = line
+            .strip_prefix("/**")
+            .or_else(|| line.strip_prefix("///"))
+            .or_else(|| line.strip_prefix("/*"))
+            .or_else(|| line.strip_prefix("//"))
+            .or_else(|| line.strip_prefix("<!--"))
+            .unwrap_or(line);
+        let line = line
+            .strip_suffix("*/")
+            .or_else(|| line.strip_suffix("-->"))
+            .unwrap_or(line);
+        let line = line.strip_prefix('*').unwrap_or(line).trim();
+        if !line.is_empty() {
+            lines.push(line.to_owned());
+        }
+    }
+    (!lines.is_empty()).then(|| lines.join(" "))
+}
+
+#[cfg(test)]
+mod doc_tests {
+    use super::doc_text;
+
+    #[test]
+    fn every_comment_spelling_says_the_same_thing() {
+        let expected = Some("What it is for.".to_owned());
+        assert_eq!(doc_text("/// What it is for."), expected);
+        assert_eq!(doc_text("// What it is for."), expected);
+        assert_eq!(doc_text("/** What it is for. */"), expected);
+        assert_eq!(doc_text("<!-- What it is for. -->"), expected);
+        assert_eq!(
+            doc_text("/**\n * What it is for.\n */"),
+            expected,
+            "a block comment's continuation stars are markers, not words"
+        );
+    }
+
+    #[test]
+    fn several_lines_become_one_paragraph() {
+        assert_eq!(
+            doc_text("/// One line.\n///\n/// And another."),
+            Some("One line. And another.".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_comment_with_nothing_in_it_is_nothing() {
+        assert_eq!(doc_text("///"), None);
+        assert_eq!(doc_text(""), None);
+        assert_eq!(doc_text("/** */"), None);
+    }
+}

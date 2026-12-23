@@ -15,6 +15,9 @@ pub fn write(component: &Component) -> String {
         out.line(format!("import {}", import.module));
     }
     out.blank();
+    if let Some(doc) = &component.doc {
+        out.comment("/// ", doc);
+    }
     out.block(
         format!("struct {}: WeftComponent {{", component.name),
         "}",
