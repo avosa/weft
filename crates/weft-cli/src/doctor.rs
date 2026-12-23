@@ -25,12 +25,13 @@ pub fn run(root: &Path, color: Color) -> ExitCode {
         project.root.display()
     ));
     report::done(&format!(
-        "reference platform {}, generating for {}",
+        "reference {}, generating for {}",
         project.config.design.reference,
         project
             .config
-            .platforms()
-            .map(|p| p.as_str().to_owned())
+            .targets()
+            .iter()
+            .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join(", ")
     ));

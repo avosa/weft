@@ -9,7 +9,6 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-weft-config = { workspace = true }
 weft-diag = { workspace = true }
 weft-ir = { workspace = true }
 weft-tokens = { workspace = true }

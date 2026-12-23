@@ -7,15 +7,15 @@
 mod config;
 mod load;
 mod lock;
-mod platform;
 mod supported;
 mod version;
 
 pub use config::{
     CONFIG_FILE, Config, Design, LOCK_FILE, Output, Project as ProjectPaths, Targets,
 };
-pub use load::{Project, check_versions, find_root, load, parse, resolve_auto};
+pub use load::{
+    Project, check_reference, check_versions, find_root, key_span, load, parse, resolve_auto,
+};
 pub use lock::{Lock, digest};
-pub use platform::{Platform, UnknownPlatform};
 pub use supported::Tool;
 pub use version::{BadVersion, Pin, Supported, Version};

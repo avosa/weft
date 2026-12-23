@@ -5,55 +5,8 @@ use weft_diag::Span;
 
 use crate::expr::Expr;
 use crate::node::Node;
+pub use crate::target::Language;
 use crate::ty::Type;
-
-/// The language a component's one source file is written in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Language {
-    /// A Vue single-file component, `*.ui.vue`.
-    Vue,
-    /// A `SwiftUI` view, `*.ui.swift`.
-    Swift,
-    /// A Compose function, `*.ui.kt`.
-    Compose,
-}
-
-impl Language {
-    /// Every language, in the order documentation lists them.
-    pub const ALL: [Language; 3] = [Language::Vue, Language::Swift, Language::Compose];
-
-    /// The name used on the command line, as in `weft transfer PostCard --to vue`.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Vue => "vue",
-            Self::Swift => "swift",
-            Self::Compose => "compose",
-        }
-    }
-
-    /// The extension a source file in this language has.
-    pub const fn extension(self) -> &'static str {
-        match self {
-            Self::Vue => "ui.vue",
-            Self::Swift => "ui.swift",
-            Self::Compose => "ui.kt",
-        }
-    }
-
-    /// The language a file name is written in, if it is a Weft source file.
-    pub fn of_file(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|l| name.ends_with(l.extension()))
-    }
-}
-
-impl std::fmt::Display for Language {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
 
 /// A model type a component's props refer to, and where it is imported from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -256,7 +209,7 @@ mod tests {
     fn component() -> Component {
         Component {
             name: "PostCard".into(),
-            language: Language::Vue,
+            language: Language::known(Language::VUE),
             source: "weft/components/PostCard.ui.vue".into(),
             doc: None,
             imports: vec![Import {
@@ -328,17 +281,6 @@ mod tests {
     #[test]
     fn a_component_without_a_collection_is_not_asked() {
         assert!(!component().needs_adaptive_confirmation());
-    }
-
-    #[test]
-    fn reads_the_language_from_a_file_name() {
-        assert_eq!(Language::of_file("PostCard.ui.vue"), Some(Language::Vue));
-        assert_eq!(
-            Language::of_file("PostCard.ui.swift"),
-            Some(Language::Swift)
-        );
-        assert_eq!(Language::of_file("PostCard.ui.kt"), Some(Language::Compose));
-        assert_eq!(Language::of_file("PostCard.swift"), None);
     }
 
     #[test]

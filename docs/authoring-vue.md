@@ -127,3 +127,21 @@ kind = "extern"
 
 An `extern` component is declared in Weft and written by hand on each platform. Weft generates
 the Swift protocol, the Kotlin interface and the Vue prop types; your app implements them.
+
+## Vue, Nuxt and everything else built on Vue
+
+The Vue target writes plain Vue 3 single-file components with `<script setup lang="ts">`, and
+nothing framework-specific: no router, no store, no app-level import. That is deliberate, and it
+is what makes the output work unchanged in a plain Vite app, in Nuxt, in Quasar, in Ionic Vue, in
+Storybook and under Vitest.
+
+For Nuxt, point the output at the directory Nuxt already scans and its auto-import finds the
+components with no further configuration:
+
+```toml
+[output]
+web = "web/app/components/weft"
+```
+
+React and Svelte are not Vue, so each is its own target rather than a setting on this one, and
+each is an emitter against the same IR.

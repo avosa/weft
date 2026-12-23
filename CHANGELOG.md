@@ -36,4 +36,13 @@ cut, which happens when the first application adopts Weft.
 - The check pass: name resolution with loop shadowing, the subset, accessibility, the width
   rules and the phone-only warning. The resolve pass: every token exists and fits where it is
   used.
-- Adapters, marked brand, platform or extern, each naming what a component becomes per platform.
+- Adapters, marked brand, platform or extern, each naming what a component becomes per target.
+- Targets and authoring languages as open identifiers rather than a closed list, so a new
+  platform, a second framework on an existing one, or a new language to author in is a crate that
+  registers itself.
+- The reader and emitter traits, and the registry a build consults. `weft targets` prints what a
+  build carries.
+- Output directories and adapter symbols keyed by target, where a framework falls back to its
+  platform's symbol, so `web-react` uses the `web` component until a project names its own.
+- The reference target has to be one the project generates for, reported by name when it is not.
+- `weft check`, which reads every component and runs every rule without writing anything.

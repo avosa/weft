@@ -38,7 +38,7 @@ mod tests {
     use std::path::Path;
 
     use weft_diag::{Color, Report};
-    use weft_ir::{Component, Language};
+    use weft_ir::Component;
     use weft_tokens::{Layer, TokenSet};
 
     use super::*;
@@ -65,7 +65,7 @@ mod tests {
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/goss.toml"),
             ADAPTERS,
-            &weft_config::Platform::ALL,
+            &weft_ir::Target::builtin(),
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         adapters
@@ -84,7 +84,7 @@ mod tests {
         let Some(mut component) = component else {
             return (None, report);
         };
-        assert_eq!(component.language, Language::Vue);
+        assert_eq!(component.language.as_str(), "vue");
         run(&mut component, &adapters(), &tokens(), &mut report);
         (Some(component), report)
     }

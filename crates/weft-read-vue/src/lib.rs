@@ -77,7 +77,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
     let name = component_name(path);
     Some(Component {
         name,
-        language: Language::Vue,
+        language: Language::known(Language::VUE),
         source: path.to_path_buf(),
         doc: script.doc,
         imports: script.imports,
@@ -144,7 +144,7 @@ const expanded = ref(false)
         let component = component.unwrap_or_else(|| panic!("{}", rendered(&report)));
         assert!(!report.has_errors(), "{}", rendered(&report));
         assert_eq!(component.name, "Card");
-        assert_eq!(component.language, Language::Vue);
+        assert_eq!(component.language.as_str(), "vue");
         assert_eq!(component.props.len(), 2);
         assert_eq!(component.events.len(), 2);
         assert_eq!(component.state.len(), 1);

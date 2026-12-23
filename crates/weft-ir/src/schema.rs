@@ -138,7 +138,7 @@ mod tests {
             "0.0.0",
             Component {
                 name: "Empty".into(),
-                language: Language::Vue,
+                language: Language::known(Language::VUE),
                 source: "weft/components/Empty.ui.vue".into(),
                 doc: None,
                 imports: Vec::new(),

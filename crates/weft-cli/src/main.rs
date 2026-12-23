@@ -2,7 +2,9 @@
 
 mod check;
 mod doctor;
+mod registry;
 mod report;
+mod targets;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -71,6 +73,8 @@ enum Command {
     Check,
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
+    /// List the targets this build can write, and the languages it can read.
+    Targets,
 }
 
 fn main() -> ExitCode {
@@ -92,6 +96,7 @@ fn main() -> ExitCode {
         }
         Command::Check => check::run(&root, color),
         Command::Doctor => doctor::run(&root, color),
+        Command::Targets => targets::run(),
     }
 }
 
