@@ -1,5 +1,6 @@
 //! The `weft` command line.
 
+mod build;
 mod check;
 mod doctor;
 mod registry;
@@ -71,6 +72,20 @@ enum Command {
     },
     /// Read every component and run every rule, writing nothing.
     Check,
+    /// Generate every target's source.
+    Build {
+        /// Also write the intermediate representation, which another tool can read.
+        #[arg(long)]
+        ir: bool,
+
+        /// Report what would be written without writing it.
+        #[arg(long)]
+        dry_run: bool,
+
+        /// Fail when anything on disk is not what this Weft would write.
+        #[arg(long)]
+        check: bool,
+    },
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
     /// List the targets this build can write, and the languages it can read.
@@ -95,6 +110,7 @@ fn main() -> ExitCode {
             }
         }
         Command::Check => check::run(&root, color),
+        Command::Build { ir, dry_run, check } => build::run(&root, color, ir, dry_run, check),
         Command::Doctor => doctor::run(&root, color),
         Command::Targets => targets::run(),
     }

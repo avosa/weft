@@ -943,6 +943,7 @@ dependencies = [
  "clap",
  "weft-config",
  "weft-diag",
+ "weft-emit-swiftui",
  "weft-ir",
  "weft-pass",
  "weft-plugin",
@@ -966,6 +967,29 @@ name = "weft-diag"
 version = "0.0.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "weft-emit"
+version = "0.0.0"
+dependencies = [
+ "weft-diag",
+ "weft-ir",
+ "weft-tokens",
+]
+
+[[package]]
+name = "weft-emit-swiftui"
+version = "0.0.0"
+dependencies = [
+ "weft-config",
+ "weft-diag",
+ "weft-emit",
+ "weft-ir",
+ "weft-pass",
+ "weft-plugin",
+ "weft-read-vue",
+ "weft-tokens",
 ]
 
 [[package]]

@@ -1,0 +1,483 @@
+//! Writing a Weft view tree as `SwiftUI`.
+
+use weft_emit::{TokenNames, Writer, camel_from_kebab, number, quoted};
+use weft_ir::{
+    Accessibility, Action, Attribute, Element, Expr, Node, Primitive, Responsive, TextPart, Value,
+    Width, WidthClass,
+};
+use weft_pass::Adapters;
+
+use crate::expr;
+
+/// Everything writing a view needs beyond the tree itself.
+pub struct View<'a> {
+    /// What each component name becomes on iOS.
+    pub adapters: &'a Adapters,
+    /// Every token, so one that varies by width class is read as a function of it.
+    pub tokens: &'a weft_tokens::TokenSet,
+}
+
+impl View<'_> {
+    /// Write one node and the modifiers on it.
+    pub fn node(&self, w: &mut Writer, node: &Node) {
+        match node {
+            Node::Element { element } => self.element(w, element),
+            Node::Text { parts, .. } => w.line(text_literal(parts)),
+            Node::Conditional {
+                branches, fallback, ..
+            } => {
+                for (i, branch) in branches.iter().enumerate() {
+                    let keyword = if i == 0 { "if" } else { "} else if" };
+                    w.line(format!("{keyword} {} {{", expr::write(&branch.condition)));
+                    w.indented(|w| self.node(w, &branch.body));
+                }
+                match fallback {
+                    Some(fallback) => {
+                        w.line("} else {");
+                        w.indented(|w| self.node(w, fallback));
+                        w.line("}");
+                    }
+                    None => w.line("}"),
+                }
+            }
+            Node::Each {
+                item,
+                index,
+                list,
+                key,
+                body,
+                ..
+            } => {
+                let identity = key_path(key, item);
+                match index {
+                    Some(index) => {
+                        w.line(format!(
+                            "ForEach(Array({}.enumerated()), id: \\.offset) {{ {index}, {item} in",
+                            expr::write(list)
+                        ));
+                    }
+                    None => {
+                        w.line(format!(
+                            "ForEach({}, id: {identity}) {{ {item} in",
+                            expr::write(list)
+                        ));
+                    }
+                }
+                w.indented(|w| self.node(w, body));
+                w.line("}");
+            }
+            Node::Adaptive { arms, .. } => {
+                w.line("switch weftWidth {");
+                for class in WidthClass::ALL {
+                    let Some(body) = arms.at(class) else { continue };
+                    // A class that inherits draws the same arm, so only written ones get a case.
+                    if !arms.classes().any(|written| written == class) {
+                        continue;
+                    }
+                    w.line(format!("case .{}:", class.as_str()));
+                    w.indented(|w| self.node(w, body));
+                }
+                if arms.classes().count() < WidthClass::ALL.len() {
+                    w.line("default:");
+                    let fallback = arms.at(WidthClass::XLarge);
+                    w.indented(|w| match fallback {
+                        Some(body) => self.node(w, body),
+                        None => w.line("EmptyView()"),
+                    });
+                }
+                w.line("}");
+            }
+            Node::Fragment { children, .. } => {
+                w.line("Group {");
+                w.indented(|w| {
+                    for child in children {
+                        self.node(w, child);
+                    }
+                });
+                w.line("}");
+            }
+        }
+    }
+
+    /// Write one element, its children and its modifiers.
+    fn element(&self, w: &mut Writer, element: &Element) {
+        if let Some(primitive) = element.kind.primitive() {
+            let modifiers = self.modifiers(element);
+            self.primitive(w, element, primitive, &modifiers);
+        } else {
+            // A registered component takes its attributes as arguments, so only the
+            // accessibility and the width become modifiers on it.
+            let mut modifiers = Vec::new();
+            if let Some(width) = element.attribute("width") {
+                modifiers.extend(self.width(width, false));
+            }
+            modifiers.extend(accessibility(&element.a11y));
+            self.component(w, element, &modifiers);
+        }
+    }
+
+    /// A primitive, in the real `SwiftUI` component it maps to.
+    fn primitive(
+        &self,
+        w: &mut Writer,
+        element: &Element,
+        primitive: Primitive,
+        modifiers: &[String],
+    ) {
+        match primitive {
+            Primitive::VStack | Primitive::HStack | Primitive::ZStack => {
+                let name = match primitive {
+                    Primitive::VStack => "VStack",
+                    Primitive::HStack => "HStack",
+                    _ => "ZStack",
+                };
+                let mut arguments = Vec::new();
+                if let Some(alignment) = element.attribute("align") {
+                    arguments.push(format!("alignment: .{}", keyword_of(alignment)));
+                }
+                if primitive != Primitive::ZStack
+                    && let Some(spacing) = element.attribute("spacing")
+                {
+                    arguments.push(format!("spacing: {}", self.value(spacing)));
+                }
+                let head = if arguments.is_empty() {
+                    format!("{name} {{")
+                } else {
+                    format!("{name}({}) {{", arguments.join(", "))
+                };
+                self.container(w, element, &head, "}", modifiers);
+            }
+            Primitive::Text => {
+                let content = element
+                    .children
+                    .iter()
+                    .find_map(|child| match child {
+                        Node::Text { parts, .. } => Some(text_literal(parts)),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| quoted(""));
+                Self::leaf(w, &format!("Text({content})"), modifiers);
+            }
+            Primitive::Image => {
+                let source = element
+                    .attribute("url")
+                    .map(|a| format!("url: {}", self.value(a)))
+                    .or_else(|| {
+                        element
+                            .attribute("name")
+                            .map(|a| format!("name: {}", self.value(a)))
+                    })
+                    .unwrap_or_else(|| "name: \"\"".to_owned());
+                let fit = element
+                    .attribute("fit")
+                    .map(|a| format!(", fit: .{}", keyword_of(a)))
+                    .unwrap_or_default();
+                Self::leaf(w, &format!("WeftImage({source}{fit})"), modifiers);
+            }
+            Primitive::Button => {
+                let action = element
+                    .handler("tap")
+                    .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
+                // The label is named rather than trailing: with an action closure beside it,
+                // a trailing closure is ambiguous against `Button(role:action:)`.
+                self.container(
+                    w,
+                    element,
+                    &format!("Button(action: {action}, label: {{"),
+                    "})",
+                    modifiers,
+                );
+            }
+            Primitive::List => self.container(w, element, "List {", "}", modifiers),
+            Primitive::Scroll => {
+                let axis = element
+                    .attribute("axis")
+                    .map(|a| format!("(.{})", keyword_of(a)))
+                    .unwrap_or_default();
+                self.container(w, element, &format!("ScrollView{axis} {{"), "}", modifiers);
+            }
+            Primitive::Spacer => Self::leaf(w, "Spacer()", modifiers),
+            Primitive::Divider => Self::leaf(w, "Divider()", modifiers),
+        }
+    }
+
+    /// A registered component or an extern, in whatever it was declared as on iOS.
+    fn component(&self, w: &mut Writer, element: &Element, modifiers: &[String]) {
+        let name = element.kind.name();
+        let symbol = self
+            .adapters
+            .get(name)
+            .and_then(|adapter| adapter.symbol(&weft_ir::Target::known(weft_ir::Target::IOS)))
+            .unwrap_or(name);
+        let arguments: Vec<String> = element
+            .attributes
+            .iter()
+            .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width"))
+            .map(|attribute| {
+                format!(
+                    "{}: {}",
+                    camel_from_kebab(&attribute.name),
+                    self.value(attribute)
+                )
+            })
+            .collect();
+        let head = format!("{symbol}({})", arguments.join(", "));
+        if element.children.is_empty() {
+            Self::leaf(w, &head, modifiers);
+        } else {
+            self.container(w, element, &format!("{head} {{"), "}", modifiers);
+        }
+    }
+
+    /// Write an element that takes children, then close it and apply its modifiers.
+    fn container(
+        &self,
+        w: &mut Writer,
+        element: &Element,
+        head: &str,
+        close: &str,
+        modifiers: &[String],
+    ) {
+        w.line(head);
+        w.indented(|w| {
+            for child in &element.children {
+                // A `Text`'s own content is written into the call, not as a child view.
+                if element.kind.primitive() == Some(Primitive::Text)
+                    && matches!(child, Node::Text { .. })
+                {
+                    continue;
+                }
+                self.node(w, child);
+            }
+        });
+        w.line(close);
+        if !modifiers.is_empty() {
+            w.indented(|w| {
+                for modifier in modifiers {
+                    w.line(modifier);
+                }
+            });
+        }
+    }
+
+    /// Write an element with no children, then its modifiers.
+    fn leaf(w: &mut Writer, head: &str, modifiers: &[String]) {
+        if modifiers.is_empty() {
+            w.line(head);
+            return;
+        }
+        w.line(head);
+        w.indented(|w| {
+            for modifier in modifiers {
+                w.line(modifier);
+            }
+        });
+    }
+
+    /// Every modifier an element's attributes and accessibility ask for, in a stable order.
+    fn modifiers(&self, element: &Element) -> Vec<String> {
+        let mut out = Vec::new();
+        let interactive = element
+            .kind
+            .primitive()
+            .is_some_and(Primitive::is_interactive);
+
+        for attribute in &element.attributes {
+            match attribute.name.as_str() {
+                // Already written into the element's own call.
+                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot" => {}
+                "padding" => out.push(format!(".padding({})", self.value(attribute))),
+                "background" => {
+                    out.push(format!(".background({})", self.value(attribute)));
+                }
+                "foreground" | "color" => {
+                    out.push(format!(".foregroundStyle({})", self.value(attribute)));
+                }
+                "type" | "text-style" => {
+                    out.push(format!(".weftType({})", self.value(attribute)));
+                }
+                "line-limit" => out.push(format!(".lineLimit({})", self.value(attribute))),
+                "radius" | "corner-radius" => {
+                    out.push(format!(
+                        ".clipShape(.rect(cornerRadius: {}))",
+                        self.value(attribute)
+                    ));
+                }
+                "opacity" => out.push(format!(".opacity({})", self.value(attribute))),
+                "visible" => {
+                    // `v-show` keeps the element in the tree and hides it, as it does on the web.
+                    out.push(format!(".opacity({} ? 1 : 0)", self.value(attribute)));
+                }
+                "width" => out.extend(self.width(attribute, interactive)),
+                other => out.push(format!(
+                    ".{}({})",
+                    camel_from_kebab(other),
+                    self.value(attribute)
+                )),
+            }
+        }
+
+        if interactive && !element.attributes.iter().any(|a| a.name == "width") {
+            // The platform minimum, so a control is never smaller than a finger.
+            out.push(".frame(minWidth: 44, minHeight: 44)".to_owned());
+        }
+
+        out.extend(accessibility(&element.a11y));
+        out
+    }
+
+    /// The frame an element's width asks for.
+    fn width(&self, attribute: &Attribute, interactive: bool) -> Vec<String> {
+        let mut out = Vec::new();
+        let minimum = if interactive { ", minHeight: 44" } else { "" };
+        match attribute.value.base() {
+            Some(Value::Width { width }) => match width {
+                Width::Fit => {}
+                Width::Fill => out.push(format!(".frame(maxWidth: .infinity{minimum})")),
+                Width::Max { limit } => {
+                    out.push(format!(".frame(maxWidth: {}{minimum})", number(*limit)));
+                }
+                Width::Fixed { value } => {
+                    out.push(format!(".frame(width: {}{minimum})", number(*value)));
+                }
+            },
+            _ => out.push(format!(".frame(maxWidth: {})", self.value(attribute))),
+        }
+        out
+    }
+
+    /// One attribute's value, reading the width class when it differs by one.
+    fn value(&self, attribute: &Attribute) -> String {
+        if attribute.is_uniform() {
+            return attribute
+                .value
+                .base()
+                .map_or_else(|| "nil".to_owned(), |value| self.one(value));
+        }
+        responsive_pick(&attribute.value, |value| self.one(value))
+    }
+
+    /// One value, whatever kind it is.
+    fn one(&self, value: &Value) -> String {
+        match value {
+            Value::Token { token }
+            | Value::Expr {
+                expr: Expr::Token { token, .. },
+            } => self.token(token),
+            Value::Expr { expr } => expr::write(expr),
+            Value::Keyword { keyword } => format!(".{}", camel_from_kebab(keyword)),
+            Value::Width { width } => match width {
+                Width::Fit | Width::Fill => ".infinity".to_owned(),
+                Width::Max { limit } | Width::Fixed { value: limit } => number(*limit),
+            },
+        }
+    }
+}
+
+impl View<'_> {
+    /// A token, read as a function of the width class when its value varies by one.
+    fn token(&self, token: &weft_ir::TokenRef) -> String {
+        let name = TokenNames::qualified(token);
+        if weft_emit::varies_by_width(self.tokens, token) {
+            format!("{name}(weftWidth)")
+        } else {
+            name
+        }
+    }
+}
+
+/// A value that differs by width class, as a call on the class the view is reading.
+fn responsive_pick(value: &Responsive<Value>, mut one: impl FnMut(&Value) -> String) -> String {
+    let arguments: Vec<String> = value
+        .entries()
+        .map(|(class, value)| format!("{}: {}", class.as_str(), one(value)))
+        .collect();
+    format!("weftWidth.pick({})", arguments.join(", "))
+}
+
+/// The keypath a `ForEach` identifies items by.
+fn key_path(key: &Expr, item: &str) -> String {
+    match key {
+        Expr::Ref { name, path, .. } if name == item && !path.is_empty() => {
+            format!("\\.{}", path.join("."))
+        }
+        // A key that is the item itself asks the element to identify itself.
+        _ => "\\.self".to_owned(),
+    }
+}
+
+/// The closure a handler becomes.
+fn action_body(action: &Action) -> String {
+    match action {
+        Action::Emit { event, args } => {
+            let arguments: Vec<String> = args.iter().map(expr::write).collect();
+            format!(
+                "{{ {}({}) }}",
+                weft_emit::lower_camel(&format!("on{}", weft_emit::upper_camel(event))),
+                arguments.join(", ")
+            )
+        }
+        Action::SetState { name, value } => {
+            format!("{{ {name} = {} }}", expr::write(value))
+        }
+        Action::ToggleState { name } => format!("{{ {name}.toggle() }}"),
+    }
+}
+
+/// The modifiers an element's accessibility asks for.
+fn accessibility(a11y: &Accessibility) -> Vec<String> {
+    let mut out = Vec::new();
+    if a11y.hidden {
+        out.push(".accessibilityHidden(true)".to_owned());
+    }
+    if a11y.merge_children {
+        out.push(".accessibilityElement(children: .combine)".to_owned());
+    }
+    if let Some(label) = &a11y.label {
+        out.push(format!(".accessibilityLabel({})", value_text(label)));
+    }
+    if let Some(hint) = &a11y.hint {
+        out.push(format!(".accessibilityHint({})", value_text(hint)));
+    }
+    out
+}
+
+/// A value where Swift wants text, such as an accessibility label.
+fn value_text(value: &Value) -> String {
+    match value {
+        Value::Expr { expr } => expr::write(expr),
+        Value::Keyword { keyword } => quoted(keyword),
+        Value::Token { token } => TokenNames::qualified(token),
+        Value::Width { .. } => quoted(""),
+    }
+}
+
+/// A run of text, with interpolation, as one Swift string literal.
+fn text_literal(parts: &[TextPart]) -> String {
+    let mut out = String::from("\"");
+    for part in parts {
+        match part {
+            TextPart::Literal { text } => {
+                for c in text.chars() {
+                    match c {
+                        '"' => out.push_str("\\\""),
+                        '\\' => out.push_str("\\\\"),
+                        '\n' => out.push_str("\\n"),
+                        other => out.push(other),
+                    }
+                }
+            }
+            TextPart::Interpolation { expr } => out.push_str(&expr::interpolated(expr)),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// The keyword an attribute was given, without its leading dot.
+fn keyword_of(attribute: &Attribute) -> String {
+    match attribute.value.base() {
+        Some(Value::Keyword { keyword }) => camel_from_kebab(keyword),
+        _ => "center".to_owned(),
+    }
+}

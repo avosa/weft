@@ -46,3 +46,15 @@ cut, which happens when the first application adopts Weft.
   platform's symbol, so `web-react` uses the `web` component until a project names its own.
 - The reference target has to be one the project generates for, reported by name when it is not.
 - `weft check`, which reads every component and runs every rule without writing anything.
+- The shared emitter layer: the writer, the generated-file header naming the Weft and IR
+  versions, and the token names every target spells alike.
+- The `SwiftUI` emitter: view structs with their props and state, real `SwiftUI` components,
+  tokens as enums carrying light and dark, a width reader built on `GeometryReader` that keeps
+  the real width iOS throws away, the platform's minimum touch target, and previews at every
+  required width class in both appearances.
+- A token that varies by width class is generated as a function of it, and using one makes a
+  component read the width, so the two can never fall out of step.
+- `weft build`, with `--ir` to write the intermediate representation, `--dry-run`, and `--check`
+  to fail when anything on disk is not what this Weft would write.
+- `tools/verify-ios.sh`, which compiles the generated `SwiftUI` against the real iOS SDK with the
+  previews included. The gate runs it, and skips it where there is no Xcode.
