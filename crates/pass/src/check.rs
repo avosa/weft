@@ -19,7 +19,7 @@ const COMPACT_LIMIT: f64 = 360.0;
 pub fn check(
     component: &mut Component,
     adapters: &Adapters,
-    siblings: &[String],
+    siblings: &[Component],
 ) -> Vec<Diagnostic> {
     let mut checker = Checker {
         path: component.source.clone(),
@@ -63,7 +63,7 @@ struct Checker<'a> {
     kinds: Vec<(String, Binding)>,
     adapters: &'a Adapters,
     /// Every other component the project holds, which this one may use.
-    siblings: &'a [String],
+    siblings: &'a [Component],
     diagnostics: Vec<Diagnostic>,
 }
 
@@ -303,17 +303,92 @@ impl Checker<'_> {
         }
     }
 
+    /// Hold a use of another component to that component's own contract.
+    ///
+    /// The props a component declares are what every target writes its call from, so a name that
+    /// is not one of them, or a required one that is missing, is a build failure on all three
+    /// rather than something to discover per platform.
+    fn check_use_of(&mut self, sibling: &Component, element: &Element) {
+        // Weft's own attributes ride on any element, whatever it is.
+        let weft_own = ["slot", "key", "width", "visible"];
+        for attribute in &element.attributes {
+            if weft_own.contains(&attribute.name.as_str()) {
+                continue;
+            }
+            if sibling.prop(&attribute.name).is_some() {
+                continue;
+            }
+            let names: Vec<&str> = sibling.props.iter().map(|p| p.name.as_str()).collect();
+            let mut diagnostic = Diagnostic::error(Code::ComponentPropUnknown)
+                .message(format!(
+                    "`{}` takes no prop called `{}`",
+                    sibling.name, attribute.name
+                ))
+                .at(self.path(), attribute.span, "given here");
+            diagnostic = match diag::closest(&attribute.name, names.iter().copied()) {
+                Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                None if names.is_empty() => {
+                    diagnostic.help(format!("`{}` declares no props", sibling.name))
+                }
+                None => diagnostic.help(format!("it declares {}", names.join(", "))),
+            };
+            self.diagnostics.push(diagnostic);
+        }
+
+        for prop in &sibling.props {
+            if prop.is_optional() || element.attribute(&prop.name).is_some() {
+                continue;
+            }
+            self.diagnostics.push(
+                Diagnostic::error(Code::ComponentPropMissing)
+                    .message(format!(
+                        "`{}` needs `{}`, which is not given here",
+                        sibling.name, prop.name
+                    ))
+                    .at(self.path(), element.span, "used here")
+                    .help(format!(
+                        "pass `:{}=\"…\"`, or give the prop a default where it is declared",
+                        prop.name
+                    )),
+            );
+        }
+
+        for handler in &element.handlers {
+            if sibling.event(&handler.event).is_some() {
+                continue;
+            }
+            let names: Vec<&str> = sibling.events.iter().map(|e| e.name.as_str()).collect();
+            let mut diagnostic = Diagnostic::error(Code::ComponentEventUnknown)
+                .message(format!(
+                    "`{}` reports no event called `{}`",
+                    sibling.name, handler.event
+                ))
+                .at(self.path(), handler.span, "listened for here");
+            diagnostic = match diag::closest(&handler.event, names.iter().copied()) {
+                Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                None if names.is_empty() => {
+                    diagnostic.help(format!("`{}` reports no events", sibling.name))
+                }
+                None => diagnostic.help(format!("it reports {}", names.join(", "))),
+            };
+            self.diagnostics.push(diagnostic);
+        }
+    }
+
     /// Check one element: what it is, what it takes, and what it tells a screen reader.
     fn check_element(&mut self, element: &Element, parent: Option<Primitive>) {
         match &element.kind {
             ElementKind::Component { name } if name != "template" => {
                 // A name is either another component in the project or an adapter the app writes.
-                let is_sibling = self.siblings.iter().any(|sibling| sibling == name);
-                if !is_sibling && !self.adapters.contains(name) {
+                let sibling = self.siblings.iter().find(|sibling| sibling.name == *name);
+                if let Some(sibling) = sibling {
+                    self.check_use_of(sibling, element);
+                }
+                if sibling.is_none() && !self.adapters.contains(name) {
                     let known: Vec<&str> = self
                         .adapters
                         .names()
-                        .chain(self.siblings.iter().map(String::as_str))
+                        .chain(self.siblings.iter().map(|one| one.name.as_str()))
                         .collect();
                     let mut diagnostic = Diagnostic::error(Code::UnknownComponent)
                         .message(format!("nothing declares a component called `{name}`"))
@@ -543,4 +618,82 @@ pub fn check_state_writes(component: &Component) -> Vec<Diagnostic> {
         }
     });
     diagnostics
+}
+
+/// Every circle of components that use each other, as the path around each one.
+///
+/// A component that uses itself, directly or through others, draws forever. The circle is a fact
+/// about the project rather than about one component, so it is found once over all of them.
+pub fn cycles(components: &[Component]) -> Vec<Diagnostic> {
+    let names: Vec<&str> = components.iter().map(|one| one.name.as_str()).collect();
+    let mut out = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for component in components {
+        let mut path = vec![component.name.clone()];
+        if let Some(circle) = walk(component, components, &names, &mut path) {
+            // One circle is one problem, however many of its components are visited first.
+            let mut sorted = circle.clone();
+            sorted.sort();
+            let key = sorted.join(" ");
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            out.push(
+                Diagnostic::error(Code::ComponentCycle)
+                    .message(format!(
+                        "`{}` uses itself, through {}",
+                        circle[0],
+                        circle.join(" → ")
+                    ))
+                    .at(&component.source, component.body.span(), "drawn here")
+                    .help(
+                        "pass what differs in as a prop, or move the shared part into a third \
+                         component",
+                    ),
+            );
+        }
+    }
+    out
+}
+
+/// Walk what `component` uses, depth first, and report the first circle back to the start.
+fn walk(
+    component: &Component,
+    components: &[Component],
+    names: &[&str],
+    path: &mut Vec<String>,
+) -> Option<Vec<String>> {
+    for used in uses(component, names) {
+        if used == path[0] {
+            return Some(path.clone());
+        }
+        if path.contains(&used) {
+            continue;
+        }
+        let Some(next) = components.iter().find(|one| one.name == used) else {
+            continue;
+        };
+        path.push(used);
+        if let Some(found) = walk(next, components, names, path) {
+            return Some(found);
+        }
+        path.pop();
+    }
+    None
+}
+
+/// Every component this one uses, by name, without repeats.
+fn uses(component: &Component, names: &[&str]) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && let ElementKind::Component { name } = &element.kind
+            && names.contains(&name.as_str())
+            && !found.contains(name)
+        {
+            found.push(name.clone());
+        }
+    });
+    found
 }

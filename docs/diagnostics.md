@@ -31,6 +31,10 @@ by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 | `E0302` | this template emits an event that is not declared |
 | `E0303` | this name is declared twice |
 | `E0304` | local state has to hold a value Weft can type |
+| `E0305` | this component takes no prop of that name |
+| `E0306` | this component needs a prop that was not given |
+| `E0307` | this component reports no event of that name |
+| `E0308` | these components use each other in a circle |
 | `E0400` | no token has this name |
 | `E0401` | this token is the wrong type for the property |
 | `E0402` | the design token file could not be read |

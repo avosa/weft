@@ -13,19 +13,20 @@ use diag::Report;
 use ir::Component;
 
 pub use adapter::{Adapter, Adapters, Kind};
-pub use check::check;
+pub use check::{check, cycles};
 pub use resolve::resolve;
 
 /// Run every pass over `component`, annotating it in place.
 ///
-/// `siblings` names every other component the project holds, because a component may use one.
+/// `siblings` is every other component the project holds, because a component may use one, and
+/// using one is checked against its props and its events.
 ///
 /// Returns `true` when the component is ready for an emitter, which is to say nothing stopped it.
 pub fn run(
     component: &mut Component,
     adapters: &Adapters,
     tokens: &tokens::TokenSet,
-    siblings: &[String],
+    siblings: &[Component],
     report: &mut Report,
 ) -> bool {
     let before = report.error_count();
@@ -314,9 +315,29 @@ const expanded = ref(false)
         );
     }
 
+    /// A component called `Greeting` that takes one prop and reports one event.
+    fn greeting() -> Component {
+        let (read, report) = component(
+            r#"
+<script setup lang="ts">
+const props = defineProps<{ name: string }>()
+const emit = defineEmits<{ greet: [] }>()
+</script>
+
+<template>
+  <Text :type="type.body" :foreground="color.ink">{{ name }}</Text>
+</template>
+"#,
+        );
+        let mut found = read.unwrap_or_else(|| panic!("{}", rendered(&report)));
+        found.name = "Greeting".to_owned();
+        found
+    }
+
     const USING: &str = r#"
 <script setup lang="ts">
 const props = defineProps<{ title: string }>()
+const emit = defineEmits<{ picked: [] }>()
 </script>
 
 <template>
@@ -341,9 +362,103 @@ const props = defineProps<{ title: string }>()
         // A sibling of that name is what it is.
         let (read, mut report) = component(USING);
         let mut using = read.expect("a component");
-        let siblings = vec!["Greeting".to_owned()];
+        let siblings = vec![greeting()];
         assert!(
             run(&mut using, &adapters(), &tokens(), &siblings, &mut report),
+            "{}",
+            rendered(&report)
+        );
+    }
+
+    /// A use of `Greeting` written in a template, with whatever is between the tag's braces.
+    fn using(attributes: &str) -> Component {
+        let source = USING.replace(":name=\"title\"", attributes);
+        let (read, report) = component(&source);
+        read.unwrap_or_else(|| panic!("{}", rendered(&report)))
+    }
+
+    #[test]
+    fn a_prop_that_is_not_declared_is_named_with_the_ones_that_are() {
+        let mut using = using(":nmae=\"title\"");
+        let mut report = Report::new();
+        assert!(!run(
+            &mut using,
+            &adapters(),
+            &tokens(),
+            &[greeting()],
+            &mut report
+        ));
+        let said = rendered(&report);
+        assert!(said.contains("takes no prop called `nmae`"), "{said}");
+        assert!(said.contains("did you mean `name`?"), "{said}");
+    }
+
+    #[test]
+    fn a_prop_with_no_default_has_to_be_given() {
+        let mut using = using("");
+        let mut report = Report::new();
+        assert!(!run(
+            &mut using,
+            &adapters(),
+            &tokens(),
+            &[greeting()],
+            &mut report
+        ));
+        assert!(
+            rendered(&report).contains("needs `name`, which is not given here"),
+            "{}",
+            rendered(&report)
+        );
+    }
+
+    #[test]
+    fn a_handler_listens_for_an_event_the_component_reports() {
+        let mut using = using(":name=\"title\" @poke=\"emit('picked')\"");
+        let mut report = Report::new();
+        assert!(!run(
+            &mut using,
+            &adapters(),
+            &tokens(),
+            &[greeting()],
+            &mut report
+        ));
+        let said = rendered(&report);
+        assert!(said.contains("reports no event called `poke`"), "{said}");
+        assert!(said.contains("it reports greet"), "{said}");
+    }
+
+    #[test]
+    fn components_that_use_each_other_in_a_circle_are_named() {
+        let mut first = using(":name=\"title\"");
+        first.name = "Shell".to_owned();
+        let mut second = greeting();
+        let ir::Node::Element { element } = &mut second.body else {
+            panic!("a text")
+        };
+        let mut shell = ir::Element::new(
+            ir::ElementKind::Component {
+                name: "Shell".to_owned(),
+            },
+            diag::Span::ZERO,
+        );
+        shell.attributes.push(ir::Attribute::uniform(
+            "title",
+            ir::Value::Expr {
+                expr: ir::Expr::Text {
+                    value: "x".to_owned(),
+                    span: diag::Span::ZERO,
+                },
+            },
+            diag::Span::ZERO,
+        ));
+        element.children.push(ir::Node::element(shell));
+
+        let found = cycles(&[first, second]);
+        assert_eq!(found.len(), 1, "one circle is one problem");
+        let mut report = Report::new();
+        report.extend(found);
+        assert!(
+            rendered(&report).contains("uses itself"),
             "{}",
             rendered(&report)
         );

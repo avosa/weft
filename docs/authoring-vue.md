@@ -215,7 +215,10 @@ A component may use any other component in the project, by name:
 ```
 
 Its props are the attributes and its events are the handlers, which is the same shape a primitive
-takes. Each target writes the call its own way: a `SwiftUI` initialiser, a composable call, and a
+takes, and Weft holds the use to the contract: a prop that is not declared, a required prop that is
+missing and a handler for an event the component does not report are each named with the ones that
+do exist. Components that end up using each other in a circle are named too, before anything draws
+forever. Each target writes the call its own way: a `SwiftUI` initialiser, a composable call, and a
 Vue component imported from the file beside it. Nothing has to be registered: an adapter is for a
 component the **app** writes, and this is one Weft writes.
 

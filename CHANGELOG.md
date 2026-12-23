@@ -154,6 +154,10 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- Using another component is checked against its contract: a prop it does not declare, a required
+  prop that is not given, and a handler for an event it does not report are each named with the
+  ones that do exist. A circle of components that use each other is named before anything draws
+  forever. Four codes, E0305 to E0308.
 - A component may use another component in the project. Its props are the attributes and its
   events are the handlers, and each target writes the call its own way: a `SwiftUI` initialiser, a
   composable call, and a Vue component imported from the file beside it. Until now only an adapter

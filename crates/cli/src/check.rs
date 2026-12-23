@@ -76,13 +76,17 @@ pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
             read.push(component);
         }
     }
-    let names: Vec<String> = read.iter().map(|one| one.name.clone()).collect();
+    // Checking a use of another component needs that component, so every one is kept as it was
+    // read: the props and events it declares are what the use is held to.
+    let all = read.clone();
+
+    diagnostics.extend(pass::cycles(&all));
 
     let mut components = Vec::new();
     for mut component in read {
-        let siblings: Vec<String> = names
+        let siblings: Vec<Component> = all
             .iter()
-            .filter(|name| **name != component.name)
+            .filter(|other| other.name != component.name)
             .cloned()
             .collect();
         if pass::run(&mut component, &adapters, &tokens, &siblings, diagnostics) {
