@@ -5,6 +5,8 @@ use std::process::ExitCode;
 
 use weft_config::{Pin, Tool};
 use weft_diag::{Color, Report};
+use weft_ir::WidthClass;
+use weft_tokens::{Layer, TokenSet};
 
 use crate::report;
 
@@ -45,12 +47,70 @@ pub fn run(root: &Path, color: Color) -> ExitCode {
         report::done(&format!("  {:<16} {state}", tool.key()));
     }
 
+    report_tokens(&project, &mut diagnostics);
+
     let failed = report::print(&diagnostics, color);
     if failed {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// Read the project's tokens and say how many there are, in both appearances.
+fn report_tokens(project: &weft_config::Project, diagnostics: &mut Report) {
+    let layers: Vec<Layer> = project
+        .config
+        .design
+        .token_layers(&project.root)
+        .into_iter()
+        .map(|(file, theme, width)| Layer { file, theme, width })
+        .collect();
+    let base = layers.first().map(|l| l.file.clone()).unwrap_or_default();
+    let (tokens, problems) = TokenSet::load(&layers);
+    diagnostics.extend(problems);
+    for layer in &layers {
+        diagnostics.add_source(weft_diag::SourceFile::new(
+            &layer.file,
+            std::fs::read_to_string(&layer.file).unwrap_or_default(),
+        ));
+    }
+    report::done(&format!(
+        "  {:<16} {} tokens across {} layer{}",
+        "tokens",
+        tokens.len(),
+        layers.len(),
+        if layers.len() == 1 { "" } else { "s" }
+    ));
+    for kind in weft_ir::TokenKind::ALL {
+        let count = tokens.in_group(kind).count();
+        if count > 0 {
+            report::done(&format!("    {:<14} {count}", kind.prefix()));
+        }
+    }
+    // A width class with nothing of its own still draws, so report what is actually declared.
+    let widened: Vec<String> = WidthClass::ALL
+        .into_iter()
+        .filter(|class| {
+            tokens
+                .iter()
+                .any(|(_, responsive)| responsive.classes().any(|c| c == *class))
+        })
+        .map(|class| class.to_string())
+        .collect();
+    if !widened.is_empty() {
+        report::done(&format!("    {:<14} {}", "widths", widened.join(", ")));
+    }
+    let both = tokens
+        .iter()
+        .filter(|(_, responsive)| responsive.entries().any(|(_, themed)| !themed.is_uniform()))
+        .count();
+    report::done(&format!(
+        "    {:<14} {both} of {} differ in dark",
+        "themes",
+        tokens.len()
+    ));
+    diagnostics.extend(tokens.report_missing_dark_forms(&base));
 }
 
 fn pin_of(targets: &weft_config::Targets, tool: Tool) -> Pin {

@@ -28,9 +28,52 @@ verification  reader conformance, golden files per emitter, snapshots at every w
 | --- | --- |
 | `weft-diag` | Spans, the error-code registry, and the renderer every surface reports through |
 | `weft-config` | `weft.config`, `weft.lock`, toolchain profiles and the compatibility policy |
+| `weft-ir` | The view tree, the type system, the expression grammar, width classes and themes |
+| `weft-tokens` | DTCG 2025.10 tokens, resolved per width class and per appearance |
 
-More crates land with the IR, the readers, the passes and the emitters. Each one does a single
-job, and a reader never knows about an emitter: they meet at the IR.
+More crates land with the readers, the passes and the emitters. Each one does a single job, and a
+reader never knows about an emitter: they meet at the IR.
+
+## Width classes
+
+One set of five on all three platforms, measured in density-independent units, with no gap
+between them.
+
+| Class | Width | Preview at |
+| --- | --- | --- |
+| `compact` | under 600 | 390 |
+| `medium` | 600 to 839 | 744 |
+| `expanded` | 840 to 1199 | 1024 |
+| `large` | 1200 to 1599 | 1366 |
+| `xlarge` | 1600 and up | 1920 |
+
+A class describes the space available, never the device, so split screen, multi-window and a
+resized browser tab all change class while the app runs. Values are mobile-first: a class a value
+is not written for inherits the next smaller one, and a value written only for a wide class still
+draws on a phone rather than vanishing.
+
+## Tokens
+
+A token holds a value per width class **and** per appearance. The base file is the light
+appearance at every width; each further layer overrides it for one appearance or one class, so a
+palette never drifts between light and dark.
+
+```toml
+[design]
+reference = "ios"
+tokens = "weft/tokens.json"
+
+[[design.layers]]
+file = "weft/tokens.dark.json"
+theme = "dark"
+
+[[design.layers]]
+file = "weft/tokens.expanded.json"
+width = "expanded"
+```
+
+A colour that is the same in light and dark is reported, because it almost always means the dark
+layer was forgotten. `examples/tokens` is a working set.
 
 ## Rules the layout enforces
 

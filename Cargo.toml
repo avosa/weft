@@ -13,6 +13,8 @@ authors = ["Weft authors"]
 [workspace.dependencies]
 weft-config = { path = "crates/weft-config" }
 weft-diag = { path = "crates/weft-diag" }
+weft-ir = { path = "crates/weft-ir" }
+weft-tokens = { path = "crates/weft-tokens" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -31,6 +33,10 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 must_use_candidate = "allow"
 return_self_not_must_use = "allow"
+# A diagnostic is returned by value everywhere, on purpose: it carries the span, the help and the
+# note a reader needs, and boxing it would buy nothing on a path that is already failing.
+result_large_err = "allow"
+trivially_copy_pass_by_ref = "allow"
 
 [profile.release]
 lto = "thin"

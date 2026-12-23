@@ -1,0 +1,368 @@
+//! A whole component: its signature, its local state and its view tree.
+
+use serde::{Deserialize, Serialize};
+use weft_diag::Span;
+
+use crate::expr::Expr;
+use crate::node::Node;
+use crate::ty::Type;
+
+/// The language a component's one source file is written in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    /// A Vue single-file component, `*.ui.vue`.
+    Vue,
+    /// A `SwiftUI` view, `*.ui.swift`.
+    Swift,
+    /// A Compose function, `*.ui.kt`.
+    Compose,
+}
+
+impl Language {
+    /// Every language, in the order documentation lists them.
+    pub const ALL: [Language; 3] = [Language::Vue, Language::Swift, Language::Compose];
+
+    /// The name used on the command line, as in `weft transfer PostCard --to vue`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Vue => "vue",
+            Self::Swift => "swift",
+            Self::Compose => "compose",
+        }
+    }
+
+    /// The extension a source file in this language has.
+    pub const fn extension(self) -> &'static str {
+        match self {
+            Self::Vue => "ui.vue",
+            Self::Swift => "ui.swift",
+            Self::Compose => "ui.kt",
+        }
+    }
+
+    /// The language a file name is written in, if it is a Weft source file.
+    pub fn of_file(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|l| name.ends_with(l.extension()))
+    }
+}
+
+impl std::fmt::Display for Language {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// A model type a component's props refer to, and where it is imported from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Import {
+    /// The type's name.
+    pub name: String,
+    /// The module, as written in the source.
+    pub module: String,
+}
+
+/// One declared prop.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Prop {
+    /// Its name.
+    pub name: String,
+    /// Its type.
+    pub ty: Type,
+    /// The value used when the prop is not given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<Expr>,
+    /// What the prop is for, carried into the generated code as documentation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Where it was declared.
+    #[serde(default, skip_serializing_if = "crate::component::span_is_zero")]
+    pub span: Span,
+}
+
+impl Prop {
+    /// Whether the prop may be left out.
+    pub fn is_optional(&self) -> bool {
+        self.ty.is_optional() || self.default.is_some()
+    }
+}
+
+/// One declared event.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Event {
+    /// Its name.
+    pub name: String,
+    /// Its payload, in order, each with the name the author gave it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub params: Vec<Param>,
+    /// Where it was declared.
+    #[serde(default, skip_serializing_if = "crate::component::span_is_zero")]
+    pub span: Span,
+}
+
+/// One value an event carries.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Param {
+    /// Its name.
+    pub name: String,
+    /// Its type.
+    pub ty: Type,
+}
+
+/// One piece of local state.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct State {
+    /// Its name.
+    pub name: String,
+    /// Its type.
+    pub ty: Type,
+    /// Its starting value.
+    pub initial: Expr,
+    /// Where it was declared.
+    #[serde(default, skip_serializing_if = "crate::component::span_is_zero")]
+    pub span: Span,
+}
+
+/// One value derived from props and state.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Computed {
+    /// Its name.
+    pub name: String,
+    /// Its type, once the check pass has worked it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ty: Option<Type>,
+    /// How it is worked out.
+    pub expr: Expr,
+    /// Where it was declared.
+    #[serde(default, skip_serializing_if = "crate::component::span_is_zero")]
+    pub span: Span,
+}
+
+pub(crate) fn span_is_zero(span: &Span) -> bool {
+    *span == Span::ZERO
+}
+
+/// A component, as every reader produces it and every emitter writes it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Component {
+    /// Its name, which matches its file name.
+    pub name: String,
+    /// The language its one source file is written in.
+    pub language: Language,
+    /// The source file, relative to the project root.
+    pub source: std::path::PathBuf,
+    /// What the component is for, carried into the generated code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Model types the props refer to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imports: Vec<Import>,
+    /// Its props.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub props: Vec<Prop>,
+    /// Its events.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<Event>,
+    /// Its local state.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub state: Vec<State>,
+    /// Its derived values.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub computed: Vec<Computed>,
+    /// Its view tree.
+    pub body: Node,
+    /// Whether the author has confirmed the component draws the same at every width.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fixed_layout: bool,
+}
+
+impl Component {
+    /// The prop with this name.
+    pub fn prop(&self, name: &str) -> Option<&Prop> {
+        self.props.iter().find(|p| p.name == name)
+    }
+
+    /// The event with this name.
+    pub fn event(&self, name: &str) -> Option<&Event> {
+        self.events.iter().find(|e| e.name == name)
+    }
+
+    /// The piece of state with this name.
+    pub fn state(&self, name: &str) -> Option<&State> {
+        self.state.iter().find(|s| s.name == name)
+    }
+
+    /// The derived value with this name.
+    pub fn computed(&self, name: &str) -> Option<&Computed> {
+        self.computed.iter().find(|c| c.name == name)
+    }
+
+    /// Every name a template may read, in one list, because they share one namespace.
+    pub fn declared_names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = Vec::with_capacity(
+            self.props.len() + self.state.len() + self.computed.len() + self.events.len(),
+        );
+        names.extend(self.props.iter().map(|p| p.name.as_str()));
+        names.extend(self.state.iter().map(|s| s.name.as_str()));
+        names.extend(self.computed.iter().map(|c| c.name.as_str()));
+        names.extend(self.events.iter().map(|e| e.name.as_str()));
+        names
+    }
+
+    /// Every model type the generated code has to import, without repeats.
+    pub fn models(&self) -> Vec<&str> {
+        let mut found: Vec<&str> = Vec::new();
+        for ty in self
+            .props
+            .iter()
+            .map(|p| &p.ty)
+            .chain(self.state.iter().map(|s| &s.ty))
+            .chain(
+                self.events
+                    .iter()
+                    .flat_map(|e| e.params.iter().map(|p| &p.ty)),
+            )
+        {
+            for model in ty.models() {
+                if !found.contains(&model) {
+                    found.push(model);
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether the component adapts to width anywhere.
+    pub fn is_responsive(&self) -> bool {
+        self.body.is_responsive()
+    }
+
+    /// Whether the component should be asked to confirm a phone-only design.
+    ///
+    /// A collection that draws identically from a phone to a desktop monitor is usually an
+    /// oversight, so Weft asks rather than guessing.
+    pub fn needs_adaptive_confirmation(&self) -> bool {
+        !self.fixed_layout && !self.is_responsive() && self.body.holds_collection()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::node::{Element, Primitive};
+
+    fn component() -> Component {
+        Component {
+            name: "PostCard".into(),
+            language: Language::Vue,
+            source: "weft/components/PostCard.ui.vue".into(),
+            doc: None,
+            imports: vec![Import {
+                name: "Post".into(),
+                module: "@goss/models".into(),
+            }],
+            props: vec![Prop {
+                name: "post".into(),
+                ty: Type::Model {
+                    name: "Post".into(),
+                    module: "@goss/models".into(),
+                },
+                default: None,
+                doc: None,
+                span: Span::ZERO,
+            }],
+            events: vec![Event {
+                name: "like".into(),
+                params: Vec::new(),
+                span: Span::ZERO,
+            }],
+            state: vec![State {
+                name: "expanded".into(),
+                ty: Type::Bool,
+                initial: Expr::Bool {
+                    value: false,
+                    span: Span::ZERO,
+                },
+                span: Span::ZERO,
+            }],
+            computed: Vec::new(),
+            body: Node::element(Element::primitive(Primitive::VStack, Span::ZERO)),
+            fixed_layout: false,
+        }
+    }
+
+    #[test]
+    fn every_declared_name_shares_one_namespace() {
+        let c = component();
+        assert_eq!(c.declared_names(), vec!["post", "expanded", "like"]);
+        assert!(c.prop("post").is_some());
+        assert!(c.state("expanded").is_some());
+        assert!(c.event("like").is_some());
+        assert!(c.computed("label").is_none());
+    }
+
+    #[test]
+    fn lists_each_model_once() {
+        let mut c = component();
+        c.events[0].params.push(Param {
+            name: "post".into(),
+            ty: Type::Model {
+                name: "Post".into(),
+                module: "@goss/models".into(),
+            },
+        });
+        assert_eq!(c.models(), vec!["Post"]);
+    }
+
+    #[test]
+    fn a_phone_only_collection_is_asked_about() {
+        let mut c = component();
+        c.body = Node::element(Element::primitive(Primitive::List, Span::ZERO));
+        assert!(c.needs_adaptive_confirmation());
+        c.fixed_layout = true;
+        assert!(!c.needs_adaptive_confirmation());
+    }
+
+    #[test]
+    fn a_component_without_a_collection_is_not_asked() {
+        assert!(!component().needs_adaptive_confirmation());
+    }
+
+    #[test]
+    fn reads_the_language_from_a_file_name() {
+        assert_eq!(Language::of_file("PostCard.ui.vue"), Some(Language::Vue));
+        assert_eq!(
+            Language::of_file("PostCard.ui.swift"),
+            Some(Language::Swift)
+        );
+        assert_eq!(Language::of_file("PostCard.ui.kt"), Some(Language::Compose));
+        assert_eq!(Language::of_file("PostCard.swift"), None);
+    }
+
+    #[test]
+    fn an_optional_prop_is_one_with_a_default_or_an_optional_type() {
+        let mut prop = Prop {
+            name: "count".into(),
+            ty: Type::Int,
+            default: None,
+            doc: None,
+            span: Span::ZERO,
+        };
+        assert!(!prop.is_optional());
+        prop.default = Some(Expr::Int {
+            value: 0,
+            span: Span::ZERO,
+        });
+        assert!(prop.is_optional());
+    }
+
+    #[test]
+    fn round_trips_through_json() {
+        let c = component();
+        let text = serde_json::to_string(&c).unwrap();
+        let back: Component = serde_json::from_str(&text).unwrap();
+        assert_eq!(c, back);
+    }
+}

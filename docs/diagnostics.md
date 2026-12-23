@@ -35,6 +35,7 @@ by `tools/diagnostics.sh`; edit the registry in `crates/weft-diag/src/code.rs`.
 | `E0402` | the design token file could not be read |
 | `E0403` | this adapter is incomplete |
 | `E0404` | nothing implements this extern component |
+| `E0405` | this colour has no dark form |
 | `E0500` | a fixed width wider than compact cannot adapt |
 | `E0501` | this is not one of the five width classes |
 | `E0502` | an Adaptive element needs at least one class |
