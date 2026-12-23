@@ -91,9 +91,42 @@ link_current() {
   fi
 }
 
+# The WebAssembly standard library, so the playground builds from the same toolchain. It is a
+# separate archive in the same release, and a machine that cannot fetch it is told, not failed.
+install_wasm() {
+  [ -d "$dest/lib/rustlib/wasm32-unknown-unknown" ] && return 0
+  name="rust-std-$ver-wasm32-unknown-unknown"
+  work="$(mktemp -d)"
+  if curl --proto '=https' --tlsv1.2 -fsSL \
+      "https://static.rust-lang.org/dist/$name.tar.xz" -o "$work/wasm.tar.xz" \
+    && curl --proto '=https' --tlsv1.2 -fsSL \
+      "https://static.rust-lang.org/dist/$name.tar.xz.sha256" -o "$work/wasm.sha256"; then
+    expected="$(cut -d' ' -f1 < "$work/wasm.sha256")"
+    if command -v shasum > /dev/null 2>&1; then
+      actual="$(shasum -a 256 "$work/wasm.tar.xz" | cut -d' ' -f1)"
+    else
+      actual="$(sha256sum "$work/wasm.tar.xz" | cut -d' ' -f1)"
+    fi
+    if [ "$expected" = "$actual" ]; then
+      if ! tar -xJf "$work/wasm.tar.xz" -C "$work" 2> /dev/null; then
+        xz -dc "$work/wasm.tar.xz" | tar -x -C "$work"
+      fi
+      cp -R "$work/$name/rust-std-wasm32-unknown-unknown/." "$dest/"
+      rm -f "$dest/manifest.in"
+      echo "toolchain-sync: the WebAssembly standard library is installed"
+    else
+      echo "toolchain-sync: digest mismatch for $name; the playground will not build" >&2
+    fi
+  else
+    echo "toolchain-sync: could not fetch $name; the playground will not build" >&2
+  fi
+  rm -rf "$work"
+}
+
 git -C "$root" config core.hooksPath .githooks
 
 if [ -x "$dest/bin/rustc$exe" ] && [ "$("$dest/bin/rustc$exe" --version | cut -d' ' -f2)" = "$ver" ]; then
+  install_wasm
   link_current
   echo "toolchain-sync: rust $ver already installed at $dest"
   exit 0
@@ -144,6 +177,7 @@ for binary in rustc cargo rustfmt clippy-driver; do
   }
 done
 
+install_wasm
 link_current
 echo "toolchain-sync: rust $ver installed at $dest"
 echo "toolchain-sync: add $current/bin to PATH, or run tools/gate.sh which finds it itself"

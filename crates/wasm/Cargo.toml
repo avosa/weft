@@ -1,0 +1,30 @@
+[package]
+name = "wasm"
+description = "The compiler as WebAssembly: one function in, the three outputs out."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+config = { workspace = true }
+diag = { workspace = true }
+emit = { workspace = true }
+emit-compose = { workspace = true }
+emit-swiftui = { workspace = true }
+emit-vue = { workspace = true }
+ir = { workspace = true }
+pass = { workspace = true }
+plugin = { workspace = true }
+read-vue = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokens = { workspace = true }
+
+[lints]
+workspace = true

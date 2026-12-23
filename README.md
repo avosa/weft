@@ -102,6 +102,15 @@ The version is pinned in `.rust-version` and nowhere else, and the installer cov
 with glibc or musl, Windows, FreeBSD and NetBSD, on every architecture the Rust channel
 publishes. [docs/toolchain.md](docs/toolchain.md) has the table.
 
+## The playground
+
+The same compiler, in a browser, showing a component beside its three outputs.
+
+```sh
+sh tools/build-playground.sh
+python3 -m http.server --directory playground 8080
+```
+
 ## Licence
 
 Apache 2.0. See [LICENSE.md](LICENSE.md) and [NOTICE.md](NOTICE.md).

@@ -40,6 +40,7 @@ Crates are named for what they do, with no prefix: the repository is already cal
 | `emit-compose` | Composable functions, against the declared SDK level |
 | `emit-vue` | Vue single-file components, with nothing framework-specific in them |
 | `cli` | The `weft` binary, and the registry this build carries |
+| `wasm` | The same core as `WebAssembly`, behind four functions, for the playground |
 
 More crates land with the readers, the passes and the emitters. Each one does a single job, and a
 reader never knows about an emitter: they meet at the IR.
@@ -127,6 +128,25 @@ conformance suite proves it.
 **Profiles, not guesses.** An emitter never uses an API newer than the team's declared minimum
 operating system without an availability check, and never writes syntax the declared language
 version cannot compile.
+
+## Surfaces
+
+| Surface | What it is |
+| --- | --- |
+| `weft` | The command line: init, check, build, dev, audit, eject, transfer, fmt, upgrade |
+| `weft lsp` | One language server for Xcode, Android Studio, VS Code and `WebStorm` |
+| `plugins/swiftpm` | A build-tool plugin that runs the binary before the Swift compiler |
+| `plugins/gradle` | A cacheable task that runs it before anything compiles Kotlin |
+| `plugins/vite` | A plugin that regenerates on change and reloads the browser |
+| `playground` | The core as `WebAssembly`, showing a component beside its three outputs |
+
+Every one of them wraps the same core, so a component compiles identically wherever it is read.
+
+## Unsafe
+
+There is no unsafe block anywhere in Weft. One crate allows the lint, because exporting a symbol
+across the `WebAssembly` ABI needs an attribute the lint covers; `tools/unsafe-check.sh` proves
+both halves of that claim on every gate.
 
 ## Diagnostics
 

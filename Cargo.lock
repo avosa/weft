@@ -1079,6 +1079,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
+name = "wasm"
+version = "0.0.0"
+dependencies = [
+ "config",
+ "diag",
+ "emit",
+ "emit-compose",
+ "emit-swiftui",
+ "emit-vue",
+ "ir",
+ "pass",
+ "plugin",
+ "read-vue",
+ "serde",
+ "serde_json",
+ "tokens",
+]
+
+[[package]]
 name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

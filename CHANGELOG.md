@@ -92,8 +92,19 @@ cut, which happens when the first application adopts Weft.
 - `tools/verify-plugins.sh`, which compiles and runs the `SwiftPM` plugin through a consumer
   package, type-checks the Vite plugin against Vite's own types, and compiles the Gradle plugin.
 
+- The compiler as `WebAssembly`, behind four functions: reserve, compile, read the length, read
+  the answer. Rust owns both buffers and tells the page where they are, so nothing on the Rust
+  side of that boundary is unsafe.
+- The playground: a page that shows a component beside its three outputs, with every diagnostic
+  and its long form underneath, running the same core the command line does.
+- `tools/build-playground.sh`, `tools/verify-wasm.sh` and `tools/unsafe-check.sh`, which proves
+  no unsafe block exists anywhere and that the lint is allowed only where the ABI needs it.
+
 ### Changed
 
 - Crates are named for what they do, with no prefix: `diag`, `config`, `ir`, `tokens`,
   `read-vue`, `pass`, `plugin`, `emit`, `emit-swiftui`, `emit-compose`, `emit-vue`, `cli`. The
   repository is already called Weft, and the binary still is.
+- `unsafe_code` is denied rather than forbidden across the workspace, so the one crate that
+  crosses the `WebAssembly` ABI can allow it with a reason. `tools/unsafe-check.sh` keeps that
+  exception to exactly one crate and to zero blocks.
