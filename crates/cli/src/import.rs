@@ -22,10 +22,68 @@ pub struct Options {
     pub dry_run: bool,
     /// Write into this directory rather than the first the project lists.
     pub into: Option<PathBuf>,
+    /// Say only what was written, because a caller is summarising many files itself.
+    pub quiet: bool,
 }
 
-/// Import `file` into the project rooted at or above `root`.
-pub fn run(root: &Path, file: &Path, color: Color, options: &Options) -> ExitCode {
+/// Import `path` into the project rooted at or above `root`.
+///
+/// A directory imports everything in it that reads cleanly, and says what stopped the rest, which
+/// is how a team moves a codebase across rather than one file at a time.
+pub fn run(root: &Path, path: &Path, color: Color, options: &Options) -> ExitCode {
+    if path.is_dir() {
+        return run_directory(root, path, color, options);
+    }
+    run_one(root, path, color, options)
+}
+
+/// Import every file in `directory` that reads cleanly.
+fn run_directory(root: &Path, directory: &Path, color: Color, options: &Options) -> ExitCode {
+    let audit = crate::audit::audit(directory, None);
+    if audit.passed.is_empty() {
+        report::fail(
+            &format!("nothing in {} reads cleanly yet", directory.display()),
+            "run `weft audit` on it to see what stopped each file",
+        );
+        return ExitCode::FAILURE;
+    }
+
+    let one = Options {
+        quiet: true,
+        ..options.clone()
+    };
+    let mut imported = 0;
+    for file in &audit.passed {
+        if run_one(root, file, color, &one) == ExitCode::SUCCESS {
+            imported += 1;
+        }
+    }
+
+    report::done("");
+    report::done(&format!(
+        "imported {imported} of the {} file{} in {}",
+        audit.total(),
+        if audit.total() == 1 { "" } else { "s" },
+        directory.display()
+    ));
+    if !audit.failed.is_empty() {
+        report::done("");
+        report::done("what stopped the rest");
+        for (code, count) in audit.reasons() {
+            report::done(&format!("  {count:>4}  {code}  {}", code.title()));
+        }
+    }
+    report::done("");
+    report::done("Next: `weft check`, then `weft build`.");
+    if imported == audit.passed.len() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Import one file into the project rooted at or above `root`.
+fn run_one(root: &Path, file: &Path, color: Color, options: &Options) -> ExitCode {
     let mut diagnostics = Report::new();
     let Some(project) = config::load(root, &mut diagnostics) else {
         report::print(&diagnostics, color);
@@ -162,6 +220,9 @@ fn place(
     }
 
     report::done(&format!("wrote {}", path.display()));
+    if options.quiet {
+        return ExitCode::SUCCESS;
+    }
     report::done("");
     report::done("Next: `weft check`, then `weft build`.");
     ExitCode::SUCCESS
@@ -363,6 +424,39 @@ struct Card: WeftComponent {
         assert_eq!(
             run(&dir, &file, Color::Never, &Options::default()),
             ExitCode::SUCCESS
+        );
+    }
+
+    #[test]
+    fn a_directory_imports_what_reads_cleanly_and_says_what_did_not() {
+        let dir = project();
+        let from = dir.join("app");
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::write(from.join("Card.swift"), SOURCE).unwrap();
+        std::fs::write(
+            from.join("Other.swift"),
+            "struct Other: View { var body: some View { Text(\"x\") } }",
+        )
+        .unwrap();
+
+        assert_eq!(
+            run(&dir, &from, Color::Never, &Options::default()),
+            ExitCode::SUCCESS
+        );
+        assert!(dir.join("weft/components/Card.ui.swift").exists());
+        // The one that is not a Weft component is left where it was.
+        assert!(!dir.join("weft/components/Other.ui.swift").exists());
+    }
+
+    #[test]
+    fn a_directory_with_nothing_readable_says_to_audit_it() {
+        let dir = project();
+        let from = dir.join("app");
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::write(from.join("notes.txt"), "nothing").unwrap();
+        assert_eq!(
+            run(&dir, &from, Color::Never, &Options::default()),
+            ExitCode::FAILURE
         );
     }
 }

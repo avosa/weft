@@ -154,6 +154,9 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- `weft import` takes a directory as well as a file, so a team moves a codebase across in one
+  command: everything that reads cleanly is imported, and what stopped the rest is counted by
+  diagnostic.
 - Using another component is checked against its contract: a prop it does not declare, a required
   prop that is not given, and a handler for an event it does not report are each named with the
   ones that do exist. A circle of components that use each other is named before anything draws
@@ -197,6 +200,9 @@ cut, which happens when the first application adopts Weft.
 - A Vue component with an optional prop was written back out as `note?: string | undefined`, which
   reads as a union of types. The question mark says it once. The reader also now accepts
   `string | undefined`, which is the other way a person writes it.
+- `weft audit` recognised nothing in a real codebase. A reader claims `.ui.swift`, and an
+  application's own file is called `Card.swift`, so every file was counted as unreadable. The
+  plain extension now decides when no reader claims the name outright.
 - A block comment inside a view body was read as a view, so `/* … */` anywhere in a `SwiftUI` or
   Compose component was reported as outside the subset. A comment is a comment, wherever it is.
 - The Gradle plugin declared a guessed output directory, `ui/src/main/kotlin/weft/generated`,
