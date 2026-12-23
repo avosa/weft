@@ -1,0 +1,33 @@
+# Everything the repository owns is re-included below; anything else that appears
+# at the root is ignored until it is claimed here, so a stray file never lands.
+/*
+!/.gitignore
+!/.githooks/
+!/.githooks/**
+!/Cargo.toml
+!/Cargo.lock
+!/rust-toolchain.toml
+!/rustfmt.toml
+!/clippy.toml
+!/deny.toml
+!/LICENSE.md
+!/NOTICE.md
+!/README.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/CODE_OF_CONDUCT.md
+!/crates/
+!/crates/**
+!/docs/
+!/docs/**
+!/examples/
+!/examples/**
+!/tools/
+!/tools/**
+!/tests/
+!/tests/**
+
+# Build output anywhere in the tree.
+target/
+**/target/
+.DS_Store
