@@ -364,33 +364,21 @@ const emit = defineEmits<{ picked: [] }>()
         .unwrap_or_else(|| panic!("{}", report.render(Color::Never, false)));
     let tokens = tokens();
     let adapters = adapters();
-    let siblings = vec!["Greeting".to_owned()];
+    let greeting = sibling();
+    let siblings = std::slice::from_ref(&greeting);
     assert!(
-        pass::run(&mut component, &adapters, &tokens, &siblings, &mut report),
+        pass::run(&mut component, &adapters, &tokens, siblings, &mut report),
         "{}",
         report.render(Color::Never, false)
     );
 
     let config = config::Config::default();
-    let greeting = ir::Component {
-        name: "Greeting".to_owned(),
-        language: ir::Language::known(ir::Language::VUE),
-        source: "weft/components/Greeting.ui.vue".into(),
-        doc: None,
-        imports: Vec::new(),
-        props: Vec::new(),
-        events: Vec::new(),
-        state: Vec::new(),
-        computed: Vec::new(),
-        body: component.body.clone(),
-        fixed_layout: false,
-    };
     let context = Context {
         component: &component,
         config: &config,
         tokens: &tokens,
         adapters: &adapters,
-        siblings: std::slice::from_ref(&greeting),
+        siblings,
         weft_version: "0.0.0",
     };
     let files = Vue.emit(&context).expect("the emitter reported a problem");
@@ -401,4 +389,22 @@ const emit = defineEmits<{ picked: [] }>()
     );
     // The event it declares is listened for by name.
     assert!(written.contains("@greet=\"emit('picked')\""), "{written}");
+}
+
+/// A component called `Greeting` taking one prop and reporting one event, for a use to be held to.
+fn sibling() -> ir::Component {
+    let mut report = Report::new();
+    let path = Path::new("weft/components/Greeting.ui.vue");
+    let source = r#"
+<script setup lang="ts">
+const props = defineProps<{ name: string }>()
+const emit = defineEmits<{ greet: [] }>()
+</script>
+
+<template>
+  <Text :type="type.body" :foreground="color.ink">{{ name }}</Text>
+</template>
+"#;
+    read_vue::read(path, source, &mut report)
+        .unwrap_or_else(|| panic!("{}", report.render(Color::Never, false)))
 }

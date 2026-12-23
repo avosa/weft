@@ -146,6 +146,22 @@ codes! {
     StateTypeUnsupported = 304, "local state has to hold a value Weft can type",
         "A `ref` holds a string, number, boolean or an enum of string literals, so the generated \
          code can write `@State`, `mutableStateOf` and `ref` with the same type.";
+    ComponentPropUnknown = 305, "this component takes no prop of that name",
+        "A component's props are its contract, and every target writes the call from them. The \
+         message names the props it does declare.\n\nCheck the spelling, or declare the prop on \
+         the component being used.";
+    ComponentPropMissing = 306, "this component needs a prop that was not given",
+        "A prop with no default and no optional type has to be given, because the generated Swift \
+         initialiser, Kotlin call and Vue tag all require it.\n\nGive it a value, or give the \
+         prop a default on the component being used.";
+    ComponentEventUnknown = 307, "this component reports no event of that name",
+        "A handler on a component listens for an event it declares. The message names the events \
+         it does declare.\n\nCheck the spelling, or declare the event with `defineEmits` on the \
+         component being used.";
+    ComponentCycle = 308, "these components use each other in a circle",
+        "A component that uses itself, directly or through others, would draw forever. The \
+         message names the circle.\n\nBreak it by passing what differs in as a prop, or by \
+         moving the shared part into a third component.";
 
     // Tokens and adapters.
     UnknownToken = 400, "no token has this name",
