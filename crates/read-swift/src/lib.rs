@@ -1,0 +1,366 @@
+//! The `SwiftUI` reader: a strict subset of `SwiftUI` views, into the Weft IR.
+//!
+//! A `*.ui.swift` component is a `struct` conforming to `WeftComponent`: its stored properties
+//! are the props, its closures are the events, its `@State` is the local state, and its `body`
+//! is the view tree. Anything outside the subset is a diagnostic that names the alternative.
+//!
+//! The reader needs syntax, not type information, which is what makes a grammar enough and keeps
+//! it independent of any Swift toolchain.
+
+mod expr;
+mod ty;
+mod view;
+
+use std::path::Path;
+
+use diag::{Code, Diagnostic, Report, SourceFile, Span};
+use ir::{Binding, Component, Computed, Event, Expr, Language, Param, Prop, State, Type};
+use read_tree::{Cursor, Node, Scope};
+use tree_sitter::Parser;
+
+/// Parse Swift, or report that its own grammar rejected it.
+pub fn parse(source: &str) -> Option<Cursor> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_swift::LANGUAGE.into())
+        .ok()?;
+    let tree = parser.parse(source, None)?;
+    Some(Cursor::new(tree, source))
+}
+
+/// Read one component. Returns `None` when something stopped the read; the report says what.
+pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
+    report.add_source(SourceFile::new(path, text));
+
+    let Some(cursor) = parse(text) else {
+        report.push(read_tree::syntax_error(path, Span::ZERO, "Swift file"));
+        return None;
+    };
+    if cursor.has_error() {
+        let span = cursor
+            .root()
+            .find("ERROR")
+            .map_or(Span::ZERO, |node| node.span());
+        report.push(read_tree::syntax_error(path, span, "Swift file"));
+        return None;
+    }
+
+    let root = cursor.root();
+    let Some(declaration) = component_struct(root) else {
+        report.push(
+            Diagnostic::error(Code::MissingTemplate)
+                .message("this file declares no Weft component")
+                .at(path, root.span(), "here")
+                .help("a component is a `struct` conforming to `WeftComponent`"),
+        );
+        return None;
+    };
+
+    let name = declaration
+        .child_of("type_identifier")
+        .map(|identifier| identifier.text().to_owned())
+        .unwrap_or_default();
+    let expected = component_name(path);
+    if !expected.is_empty() && name != expected {
+        report.push(
+            Diagnostic::error(Code::ComponentNameMismatch)
+                .message(format!(
+                    "`{name}` is declared in a file called `{expected}`"
+                ))
+                .at(path, declaration.span(), "declared here")
+                .help(format!(
+                    "rename the struct to `{expected}`, or rename the file"
+                )),
+        );
+        return None;
+    }
+
+    let mut signature = Signature::default();
+    let body = read_members(path, declaration, &mut signature, report)?;
+
+    let reader = view::View {
+        path,
+        scope: &signature.scope,
+    };
+    let tree = match reader.block(body) {
+        Ok(tree) => tree,
+        Err(problem) => {
+            report.push(problem);
+            return None;
+        }
+    };
+
+    Some(Component {
+        name,
+        language: Language::known(Language::SWIFT),
+        source: path.to_path_buf(),
+        doc: None,
+        imports: Vec::new(),
+        props: signature.props,
+        events: signature.events,
+        state: signature.state,
+        computed: signature.computed,
+        body: tree,
+        fixed_layout: signature.fixed_layout,
+    })
+}
+
+/// A component's name is its file name without the extension.
+pub fn component_name(path: &Path) -> String {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| name.trim_end_matches(".ui.swift").to_owned())
+        .unwrap_or_default()
+}
+
+/// The struct a file declares as a Weft component.
+fn component_struct(root: Node<'_>) -> Option<Node<'_>> {
+    root.find_all("class_declaration")
+        .into_iter()
+        .find(|declaration| {
+            declaration
+                .child_of("inheritance_specifier")
+                .is_some_and(|specifier| specifier.text().contains("WeftComponent"))
+        })
+}
+
+/// Everything a component's members declare.
+#[derive(Default)]
+struct Signature {
+    props: Vec<Prop>,
+    events: Vec<Event>,
+    state: Vec<State>,
+    computed: Vec<Computed>,
+    scope: Scope,
+    fixed_layout: bool,
+}
+
+/// Read every member, and hand back the body's block.
+fn read_members<'a>(
+    path: &Path,
+    declaration: Node<'a>,
+    signature: &mut Signature,
+    report: &mut Report,
+) -> Option<Node<'a>> {
+    let body = declaration.child_of("class_body")?;
+    let mut found: Option<Node<'a>> = None;
+
+    for property in body.children_of("property_declaration") {
+        let name = property
+            .child_of("pattern")
+            .map(|pattern| pattern.text().to_owned())
+            .unwrap_or_default();
+        if name == "body" {
+            found = property.child_of("computed_property");
+            continue;
+        }
+        if name == "weftFixedLayout" {
+            signature.fixed_layout = property.text().contains("true");
+            continue;
+        }
+        read_property(path, property, &name, signature, report);
+    }
+
+    if found.is_none() {
+        report.push(
+            Diagnostic::error(Code::MissingTemplate)
+                .message("this component has no `body`")
+                .at(path, declaration.span(), "declared here")
+                .help("add `var body: some View { … }`"),
+        );
+    }
+    found
+}
+
+/// One `@State` member, which holds its type in its starting value.
+fn read_state(
+    path: &Path,
+    property: Node<'_>,
+    name: &str,
+    signature: &mut Signature,
+    report: &mut Report,
+) {
+    let span = property.span();
+    let initial = property
+        .children()
+        .into_iter()
+        .find_map(|child| literal(child, span));
+    let Some(initial) = initial else {
+        report.push(
+            Diagnostic::error(Code::StateTypeUnsupported)
+                .message(format!("`{name}` has no starting value"))
+                .at(path, span, "here")
+                .help("write `@State private var expanded = false`"),
+        );
+        return;
+    };
+    let ty = match &initial {
+        Expr::Int { .. } => Type::Int,
+        Expr::Number { .. } => Type::Number,
+        Expr::Text { .. } => Type::Text,
+        _ => Type::Bool,
+    };
+    signature.scope.bind(name, Binding::State);
+    signature.state.push(State {
+        name: name.to_owned(),
+        ty,
+        initial,
+        span,
+    });
+}
+
+/// One computed member, which holds one expression.
+fn read_computed(
+    path: &Path,
+    computed: Node<'_>,
+    name: &str,
+    signature: &mut Signature,
+    report: &mut Report,
+) {
+    let span = computed.span();
+    let expr = computed
+        .child_of("statements")
+        .and_then(|statements| statements.children().first().copied())
+        .map(|node| expr::read(node, &signature.scope, path));
+    match expr {
+        Some(Ok(expr)) => {
+            signature.scope.bind(name, Binding::Computed);
+            signature.computed.push(Computed {
+                name: name.to_owned(),
+                ty: None,
+                expr,
+                span,
+            });
+        }
+        Some(Err(problem)) => report.push(problem),
+        None => report.push(
+            Diagnostic::error(Code::UnsupportedStatement)
+                .message(format!("`{name}` is not a single expression"))
+                .at(path, span, "here")
+                .help("a computed property in a Weft component holds one expression"),
+        ),
+    }
+}
+
+/// One member, as the prop, event, state or computed value it stands for.
+fn read_property(
+    path: &Path,
+    property: Node<'_>,
+    name: &str,
+    signature: &mut Signature,
+    report: &mut Report,
+) {
+    let span = property.span();
+    if name.is_empty() {
+        return;
+    }
+    if signature.scope.has(name) {
+        report.push(
+            Diagnostic::error(Code::DuplicateDeclaration)
+                .message(format!("`{name}` is declared twice"))
+                .at(path, span, "and again here")
+                .help("props, events, state and computed values share one namespace"),
+        );
+        return;
+    }
+
+    let modifiers = property
+        .child_of("modifiers")
+        .map(|node| node.text())
+        .unwrap_or_default();
+    let annotation = property.child_of("type_annotation");
+
+    // `@State` is local state, whatever its type says.
+    if modifiers.contains("@State") {
+        read_state(path, property, name, signature, report);
+        return;
+    }
+
+    // A computed property with no annotation is a derived value.
+    if let Some(computed) = property.child_of("computed_property") {
+        read_computed(path, computed, name, signature, report);
+        return;
+    }
+
+    let Some(annotation) = annotation else {
+        report.push(
+            Diagnostic::error(Code::PropTypeUnsupported)
+                .message(format!("`{name}` has no type"))
+                .at(path, span, "here")
+                .help("every property is typed, so the generated Kotlin and Vue agree"),
+        );
+        return;
+    };
+
+    match ty::read(annotation) {
+        // A closure is an event: `var onLike: () -> Void` declares `like`.
+        Ok(Type::Callback { params }) => {
+            let event = event_of(name);
+            signature.scope.bind(name, Binding::Prop);
+            signature.events.push(Event {
+                name: event,
+                params: params
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, ty)| Param {
+                        name: format!("value{i}"),
+                        ty,
+                    })
+                    .collect(),
+                span,
+            });
+        }
+        Ok(ty) => {
+            signature.scope.bind(name, Binding::Prop);
+            signature.props.push(Prop {
+                name: name.to_owned(),
+                ty,
+                default: None,
+                doc: None,
+                span,
+            });
+        }
+        Err(message) => report.push(
+            Diagnostic::error(Code::PropTypeUnsupported)
+                .message(format!("`{name}` is {message}"))
+                .at(path, span, "here")
+                .help(
+                    "a prop is text, a number, a boolean, an imported model, a list of those, or \
+                     a closure for a callback",
+                ),
+        ),
+    }
+}
+
+/// The event a closure name declares: `onLike` declares `like`.
+fn event_of(name: &str) -> String {
+    let stripped = name.strip_prefix("on").unwrap_or(name);
+    let mut chars = stripped.chars();
+    match chars.next() {
+        Some(first) => first.to_lowercase().chain(chars).collect(),
+        None => name.to_owned(),
+    }
+}
+
+/// A literal starting value for a piece of state.
+fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
+    Some(match node.kind() {
+        "boolean_literal" => Expr::Bool {
+            value: node.text() == "true",
+            span,
+        },
+        "integer_literal" => Expr::Int {
+            value: node.text().parse().ok()?,
+            span,
+        },
+        "real_literal" => Expr::Number {
+            value: node.text().parse().ok()?,
+            span,
+        },
+        "line_string_literal" => Expr::Text {
+            value: expr::string_text(node),
+            span,
+        },
+        _ => return None,
+    })
+}

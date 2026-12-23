@@ -328,9 +328,23 @@ mod tests {
             crate::init::run(&dir, Color::Never, false),
             ExitCode::SUCCESS
         );
+        // This build reads all three, so a language it does not read is an invented one.
+        assert_eq!(
+            transfer(&dir, "Greeting", "svelte", Color::Never),
+            ExitCode::FAILURE
+        );
+    }
+
+    #[test]
+    fn transferring_to_a_language_this_build_reads_reports_the_one_step_left() {
+        let dir = temp();
+        assert_eq!(
+            crate::init::run(&dir, Color::Never, false),
+            ExitCode::SUCCESS
+        );
         assert_eq!(
             transfer(&dir, "Greeting", "swift", Color::Never),
-            ExitCode::FAILURE
+            ExitCode::SUCCESS
         );
     }
 

@@ -1,6 +1,6 @@
 # Extending Weft
 
-Weft ships three targets and one reader. Nothing in the compiler assumes that is all there will
+Weft ships three targets and three readers. Nothing in the compiler assumes that is all there will
 ever be: the intermediate representation is the contract, and a target or a language is an open
 identifier with a registered implementation behind it.
 
@@ -84,7 +84,14 @@ impl Reader for Jsx {
 
 The conformance suite is what keeps a new reader honest: the same component, written in every
 language, has to produce byte-identical IR. A reader that passes it is interchangeable with the
-others by construction.
+others by construction. Add a directory under `conformance/` holding the same component in every
+language, including yours, and `cargo test -p conformance` compares them; a difference is printed
+as the first line that differs with the lines around it.
+
+For a reader built on tree-sitter, start from `read-tree`: it wraps a node with the lookups a
+reader actually needs, keeps the scope that says where each name came from, and raises the two
+diagnostics a grammar can produce. `cargo run --example kotlin-tree -p read-compose -- file.kt` prints a
+file's real tree, which is faster than guessing what a grammar calls a node.
 
 ## Writing an emitter outside Rust
 

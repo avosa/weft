@@ -359,8 +359,13 @@ fn is_zero(span: &Span) -> bool {
 impl Expr {
     /// A reference to a bare name.
     pub fn name(name: impl Into<String>, span: Span) -> Self {
+        Self::bound(name, Binding::Unresolved, span)
+    }
+
+    /// A reference to one name whose origin is already known.
+    pub fn bound(name: impl Into<String>, binding: Binding, span: Span) -> Self {
         Self::Ref {
-            binding: Binding::Unresolved,
+            binding,
             name: name.into(),
             path: Vec::new(),
             span,

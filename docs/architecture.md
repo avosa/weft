@@ -33,6 +33,9 @@ Crates are named for what they do, with no prefix: the repository is already cal
 | `ir` | The view tree, the type system, the expression grammar, width classes and themes |
 | `tokens` | DTCG 2025.10 tokens, resolved per width class and per appearance |
 | `read-vue` | The Vue subset reader |
+| `read-tree` | What the tree-sitter readers share: nodes, scopes and grammar diagnostics |
+| `read-swift` | The `SwiftUI` subset reader |
+| `read-compose` | The Compose subset reader |
 | `pass` | Check, resolve, and the adapters they read |
 | `plugin` | The reader and emitter traits, and the registry a build consults |
 | `emit` | What every emitter shares: the writer, the header, the token names |
@@ -41,9 +44,9 @@ Crates are named for what they do, with no prefix: the repository is already cal
 | `emit-vue` | Vue single-file components, with nothing framework-specific in them |
 | `cli` | The `weft` binary, and the registry this build carries |
 | `wasm` | The same core as `WebAssembly`, behind four functions, for the playground |
+| `conformance` | The proof that all three readers produce identical IR for one component |
 
-More crates land with the readers, the passes and the emitters. Each one does a single job, and a
-reader never knows about an emitter: they meet at the IR.
+Each crate does a single job, and a reader never knows about an emitter: they meet at the IR.
 
 ## Width classes
 

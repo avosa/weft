@@ -1,0 +1,22 @@
+[package]
+name = "read-swift"
+description = "The SwiftUI reader: a strict subset of SwiftUI views, into the Weft IR."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+diag = { workspace = true }
+ir = { workspace = true }
+read-tree = { workspace = true }
+tree-sitter = { workspace = true }
+tree-sitter-swift = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

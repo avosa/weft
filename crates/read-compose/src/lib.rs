@@ -1,0 +1,353 @@
+//! The Compose reader: a strict subset of composable functions, into the Weft IR.
+//!
+//! A `*.ui.kt` component is a `@Composable fun`: its parameters are the props, its lambda
+//! parameters are the events, its `remember { mutableStateOf(…) }` is the local state, and its
+//! body is the view tree. Anything outside the subset is a diagnostic that names the
+//! alternative.
+//!
+//! The reader needs syntax, not type information, which is what makes a grammar enough and keeps
+//! it independent of any Kotlin toolchain.
+
+mod expr;
+mod ty;
+mod view;
+
+use std::path::Path;
+
+use diag::{Code, Diagnostic, Report, SourceFile, Span};
+use ir::{Binding, Component, Event, Expr, Language, Param, Prop, State, Type};
+use read_tree::{Cursor, Node, Scope};
+use tree_sitter::Parser;
+
+/// Parse Kotlin, or report that its own grammar rejected it.
+pub fn parse(source: &str) -> Option<Cursor> {
+    let mut parser = Parser::new();
+    parser
+        .set_language(&tree_sitter_kotlin_ng::LANGUAGE.into())
+        .ok()?;
+    let tree = parser.parse(source, None)?;
+    Some(Cursor::new(tree, source))
+}
+
+/// Read one component. Returns `None` when something stopped the read; the report says what.
+pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
+    report.add_source(SourceFile::new(path, text));
+
+    let Some(cursor) = parse(text) else {
+        report.push(read_tree::syntax_error(path, Span::ZERO, "Kotlin file"));
+        return None;
+    };
+    if cursor.has_error() {
+        let span = cursor
+            .root()
+            .find("ERROR")
+            .map_or(Span::ZERO, |node| node.span());
+        report.push(read_tree::syntax_error(path, span, "Kotlin file"));
+        return None;
+    }
+
+    let root = cursor.root();
+    let Some(declaration) = composable(root) else {
+        report.push(
+            Diagnostic::error(Code::MissingTemplate)
+                .message("this file declares no Weft component")
+                .at(path, root.span(), "here")
+                .help("a component is a `@Composable fun` whose name matches its file"),
+        );
+        return None;
+    };
+
+    let name = declaration
+        .child_of("identifier")
+        .map(|identifier| identifier.text().to_owned())
+        .unwrap_or_default();
+    let expected = component_name(path);
+    if !expected.is_empty() && name != expected {
+        report.push(
+            Diagnostic::error(Code::ComponentNameMismatch)
+                .message(format!(
+                    "`{name}` is declared in a file called `{expected}`"
+                ))
+                .at(path, declaration.span(), "declared here")
+                .help(format!(
+                    "rename the function to `{expected}`, or rename the file"
+                )),
+        );
+        return None;
+    }
+
+    let mut signature = Signature::default();
+    read_parameters(path, declaration, &mut signature, report);
+
+    let Some(body) = declaration
+        .child_of("function_body")
+        .and_then(|body| body.child_of("block"))
+    else {
+        report.push(
+            Diagnostic::error(Code::MissingTemplate)
+                .message("this composable has no body")
+                .at(path, declaration.span(), "declared here")
+                .help("a component's body holds at least one view"),
+        );
+        return None;
+    };
+
+    read_state(path, body, &mut signature, report);
+
+    let reader = view::View {
+        path,
+        scope: &signature.scope,
+    };
+    let tree = match reader.block(body) {
+        Ok(tree) => tree,
+        Err(problem) => {
+            report.push(problem);
+            return None;
+        }
+    };
+
+    Some(Component {
+        name,
+        language: Language::known(Language::COMPOSE),
+        source: path.to_path_buf(),
+        doc: None,
+        imports: Vec::new(),
+        props: signature.props,
+        events: signature.events,
+        state: signature.state,
+        computed: signature.computed,
+        body: tree,
+        fixed_layout: signature.fixed_layout,
+    })
+}
+
+/// A component's name is its file name without the extension.
+pub fn component_name(path: &Path) -> String {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| name.trim_end_matches(".ui.kt").to_owned())
+        .unwrap_or_default()
+}
+
+/// The function a file declares as a Weft component.
+fn composable(root: Node<'_>) -> Option<Node<'_>> {
+    root.find_all("function_declaration")
+        .into_iter()
+        .find(|declaration| {
+            declaration
+            .child_of("modifiers")
+            .is_some_and(|modifiers| modifiers.text().contains("@Composable"))
+            // A preview is a composable too, and it is not the component.
+            && !declaration
+                .child_of("modifiers")
+                .is_some_and(|modifiers| modifiers.text().contains("@Preview"))
+        })
+}
+
+/// Everything a component declares.
+#[derive(Default)]
+struct Signature {
+    props: Vec<Prop>,
+    events: Vec<Event>,
+    state: Vec<State>,
+    computed: Vec<ir::Computed>,
+    scope: Scope,
+    fixed_layout: bool,
+}
+
+/// Read every parameter, as the prop or event it stands for.
+fn read_parameters(
+    path: &Path,
+    declaration: Node<'_>,
+    signature: &mut Signature,
+    report: &mut Report,
+) {
+    let Some(parameters) = declaration.child_of("function_value_parameters") else {
+        return;
+    };
+    for parameter in parameters.children_of("parameter") {
+        let name = parameter
+            .child_of("identifier")
+            .map(|identifier| identifier.text().to_owned())
+            .unwrap_or_default();
+        if name.is_empty() {
+            continue;
+        }
+        let span = parameter.span();
+        if signature.scope.has(&name) {
+            report.push(
+                Diagnostic::error(Code::DuplicateDeclaration)
+                    .message(format!("`{name}` is declared twice"))
+                    .at(path, span, "and again here")
+                    .help("props, events, state and computed values share one namespace"),
+            );
+            continue;
+        }
+        let Some(annotation) = parameter
+            .children()
+            .into_iter()
+            .find(|child| child.kind() != "identifier")
+        else {
+            report.push(
+                Diagnostic::error(Code::PropTypeUnsupported)
+                    .message(format!("`{name}` has no type"))
+                    .at(path, span, "here")
+                    .help("every parameter is typed, so the generated Swift and Vue agree"),
+            );
+            continue;
+        };
+
+        match ty::read(annotation) {
+            Ok(Type::Callback { params }) => {
+                signature.scope.bind(&name, Binding::Prop);
+                signature.events.push(Event {
+                    name: event_of(&name),
+                    params: params
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, ty)| Param {
+                            name: format!("value{i}"),
+                            ty,
+                        })
+                        .collect(),
+                    span,
+                });
+            }
+            Ok(ty) => {
+                signature.scope.bind(&name, Binding::Prop);
+                signature.props.push(Prop {
+                    name,
+                    ty,
+                    default: None,
+                    doc: None,
+                    span,
+                });
+            }
+            Err(message) => report.push(
+                Diagnostic::error(Code::PropTypeUnsupported)
+                    .message(format!("`{name}` is {message}"))
+                    .at(path, span, "here")
+                    .help(
+                        "a prop is text, a number, a boolean, an imported model, a list of those, \
+                         or a lambda for a callback",
+                    ),
+            ),
+        }
+    }
+}
+
+/// Read every `remember { mutableStateOf(…) }` in the body as local state.
+fn read_state(path: &Path, body: Node<'_>, signature: &mut Signature, report: &mut Report) {
+    for property in body.children_of("property_declaration") {
+        let name = property
+            .child_of("variable_declaration")
+            .map(|declaration| declaration.text().to_owned())
+            .unwrap_or_default();
+        if name.is_empty() {
+            continue;
+        }
+        let span = property.span();
+        if name == "weftFixedLayout" {
+            signature.fixed_layout = property.text().contains("true");
+            continue;
+        }
+        if signature.scope.has(&name) {
+            report.push(
+                Diagnostic::error(Code::DuplicateDeclaration)
+                    .message(format!("`{name}` is declared twice"))
+                    .at(path, span, "and again here")
+                    .help("props, events, state and computed values share one namespace"),
+            );
+            continue;
+        }
+
+        let text = property.text();
+        if text.contains("mutableStateOf") {
+            let initial = property
+                .find_all("value_argument")
+                .into_iter()
+                .find_map(|argument| literal(argument, span));
+            let Some(initial) = initial else {
+                report.push(
+                    Diagnostic::error(Code::StateTypeUnsupported)
+                        .message(format!("`{name}` has no starting value"))
+                        .at(path, span, "here")
+                        .help("write `var expanded by remember { mutableStateOf(false) }`"),
+                );
+                continue;
+            };
+            let ty = match &initial {
+                Expr::Int { .. } => Type::Int,
+                Expr::Number { .. } => Type::Number,
+                Expr::Text { .. } => Type::Text,
+                _ => Type::Bool,
+            };
+            signature.scope.bind(&name, Binding::State);
+            signature.state.push(State {
+                name,
+                ty,
+                initial,
+                span,
+            });
+            continue;
+        }
+
+        // A plain `val` is a derived value.
+        let expr = property
+            .children()
+            .into_iter()
+            .next_back()
+            .map(|node| expr::read(node, &signature.scope, path));
+        match expr {
+            Some(Ok(expr)) => {
+                signature.scope.bind(&name, Binding::Computed);
+                signature.computed.push(ir::Computed {
+                    name,
+                    ty: None,
+                    expr,
+                    span,
+                });
+            }
+            Some(Err(problem)) => report.push(problem),
+            None => report.push(
+                Diagnostic::error(Code::UnsupportedStatement)
+                    .message(format!("`{name}` is not a single expression"))
+                    .at(path, span, "here")
+                    .help("a value in a Weft component holds one expression"),
+            ),
+        }
+    }
+}
+
+/// The event a lambda parameter declares: `onLike` declares `like`.
+fn event_of(name: &str) -> String {
+    let stripped = name.strip_prefix("on").unwrap_or(name);
+    let mut chars = stripped.chars();
+    match chars.next() {
+        Some(first) => first.to_lowercase().chain(chars).collect(),
+        None => name.to_owned(),
+    }
+}
+
+/// A literal starting value for a piece of state.
+fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
+    let text = node.text().trim();
+    Some(match text {
+        "true" => Expr::Bool { value: true, span },
+        "false" => Expr::Bool { value: false, span },
+        other if other.starts_with('"') => Expr::Text {
+            value: other.trim_matches('"').to_owned(),
+            span,
+        },
+        other => {
+            if let Ok(value) = other.parse::<i64>() {
+                Expr::Int { value, span }
+            } else {
+                Expr::Number {
+                    value: other.trim_end_matches('f').parse().ok()?,
+                    span,
+                }
+            }
+        }
+    })
+}

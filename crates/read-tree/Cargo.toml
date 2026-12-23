@@ -1,0 +1,17 @@
+[package]
+name = "read-tree"
+description = "What the SwiftUI and Compose readers share: walking a tree-sitter tree into the IR."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+diag = { workspace = true }
+ir = { workspace = true }
+tree-sitter = { workspace = true }
+
+[lints]
+workspace = true

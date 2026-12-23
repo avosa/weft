@@ -3,8 +3,8 @@
 
 use diag::{Code, Diagnostic, Span};
 use ir::{
-    Accessibility, Attribute, Branch, Element, ElementKind, Expr, Handler, Node, Primitive,
-    Responsive, TextPart, Value, Width, WidthClass,
+    Accessibility, Attribute, Binding, Branch, Element, ElementKind, Expr, Handler, Node,
+    Primitive, Responsive, TextPart, Value, Width, WidthClass,
 };
 
 use crate::expr::{self, Scope};
@@ -346,8 +346,34 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// Turn a tag and its children into a node, applying the directives on it.
+    /// Turn a tag and its children into a node, with a `v-for`'s names in scope throughout.
+    ///
+    /// The names a loop declares are readable by everything the element carries, so they have to
+    /// be in scope before its children and its other attributes are read, not only its list.
     fn build(
+        &mut self,
+        tag: &Tag,
+        cursor: &mut usize,
+        pending: &mut Vec<(Expr, Node)>,
+        nodes: &mut Vec<Node>,
+    ) -> Option<Node> {
+        let names = tag
+            .attributes
+            .iter()
+            .find(|attribute| attribute.kind == AttrKind::Directive && attribute.name == "for")
+            .and_then(|attribute| Self::for_names(attribute.value.as_deref().unwrap_or_default()));
+        let Some((item, index)) = names else {
+            return self.build_in_scope(tag, cursor, pending, nodes);
+        };
+        let outer = self.scope.clone();
+        self.scope.bind_loop(&item, index.as_deref());
+        let node = self.build_in_scope(tag, cursor, pending, nodes);
+        self.scope = outer;
+        node
+    }
+
+    /// Turn a tag and its children into a node, applying the directives on it.
+    fn build_in_scope(
         &mut self,
         tag: &Tag,
         cursor: &mut usize,
@@ -382,16 +408,12 @@ impl<'a> Parser<'a> {
         for attribute in &tag.attributes {
             match attribute.kind {
                 AttrKind::Directive => {
-                    self.apply_directive(
-                        attribute,
-                        &mut element,
-                        &mut condition,
-                        &mut each,
-                        &mut key,
-                    );
+                    self.apply_directive(attribute, &mut element, &mut condition, &mut each);
                 }
                 AttrKind::Event => self.apply_event(attribute, &mut element),
-                AttrKind::Static | AttrKind::Bound => self.apply_value(attribute, &mut element),
+                AttrKind::Static | AttrKind::Bound => {
+                    self.apply_value(attribute, &mut element, &mut key);
+                }
                 AttrKind::Slot => {
                     if self.adaptive == 0 {
                         self.diagnostics.push(
@@ -418,7 +440,7 @@ impl<'a> Parser<'a> {
         let mut node = Node::element(element);
 
         if let Some((item, index, list, span)) = each {
-            let key = key.unwrap_or_else(|| Expr::name(item.clone(), span));
+            let key = key.unwrap_or_else(|| Expr::bound(item.clone(), Binding::LoopItem, span));
             node = Node::Each {
                 item,
                 index,
@@ -579,7 +601,6 @@ impl<'a> Parser<'a> {
         element: &mut Element,
         condition: &mut Option<(String, Option<Expr>, Span)>,
         each: &mut Option<(String, Option<String>, Expr, Span)>,
-        key: &mut Option<Expr>,
     ) {
         match attribute.name.as_str() {
             "if" | "else-if" | "show" => {
@@ -627,15 +648,11 @@ impl<'a> Parser<'a> {
                 self.diagnostics.push(diagnostic);
             }
         }
-        if attribute.name == "for" {
-            *key = None;
-        }
     }
 
-    /// Read `item in list` or `(item, index) in list`.
-    fn parse_for(&mut self, attribute: &Attr) -> Option<(String, Option<String>, Expr)> {
-        let source = attribute.value.as_deref().unwrap_or_default();
-        let (binding, list) = source
+    /// The names `item in list` or `(item, index) in list` declares.
+    fn for_names(source: &str) -> Option<(String, Option<String>)> {
+        let (binding, _) = source
             .split_once(" in ")
             .or_else(|| source.split_once(" of "))?;
         let binding = binding.trim();
@@ -647,6 +664,16 @@ impl<'a> Parser<'a> {
             } else {
                 (binding.to_owned(), None)
             };
+        Some((item, index))
+    }
+
+    /// Read `item in list` or `(item, index) in list`.
+    fn parse_for(&mut self, attribute: &Attr) -> Option<(String, Option<String>, Expr)> {
+        let source = attribute.value.as_deref().unwrap_or_default();
+        let (_, list) = source
+            .split_once(" in ")
+            .or_else(|| source.split_once(" of "))?;
+        let (item, index) = Self::for_names(source)?;
         if item.is_empty() {
             self.diagnostics.push(
                 Diagnostic::error(Code::UnsupportedExpression)
@@ -656,9 +683,7 @@ impl<'a> Parser<'a> {
             );
             return None;
         }
-        let mut scope = self.scope.clone();
-        scope.bind_loop(&item, index.as_deref());
-        let list = match expr::lower(list.trim(), attribute.value_span, &scope, self.path) {
+        let list = match expr::lower(list.trim(), attribute.value_span, &self.scope, self.path) {
             Ok(expr) => expr,
             Err(error) => {
                 self.diagnostics.push(error);
@@ -682,7 +707,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Apply a plain or bound attribute, including the accessibility and width spellings.
-    fn apply_value(&mut self, attribute: &Attr, element: &mut Element) {
+    fn apply_value(&mut self, attribute: &Attr, element: &mut Element, key: &mut Option<Expr>) {
         let name = attribute.name.as_str();
         if let Some(rest) = name.strip_prefix("a11y-") {
             self.apply_accessibility(rest, attribute, &mut element.a11y);
@@ -699,13 +724,9 @@ impl<'a> Parser<'a> {
             return;
         }
         if name == "key" {
-            // The key rides as an ordinary attribute; the loop reads it in the check pass.
+            // The key belongs to the loop around the element, not to the element itself.
             if let Some(expr) = self.value_expr(attribute) {
-                element.attributes.push(Attribute::uniform(
-                    "key",
-                    Value::Expr { expr },
-                    attribute.span,
-                ));
+                *key = Some(expr);
             }
             return;
         }
