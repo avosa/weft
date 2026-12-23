@@ -23,6 +23,8 @@
 !/CHANGELOG.md
 !/CONTRIBUTING.md
 !/CODE_OF_CONDUCT.md
+!/conformance/
+!/conformance/**
 !/crates/
 !/crates/**
 !/docs/

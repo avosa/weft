@@ -1,0 +1,19 @@
+[package]
+name = "read-compose"
+description = "The Compose reader: a strict subset of composable functions, into the Weft IR."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+diag = { workspace = true }
+ir = { workspace = true }
+read-tree = { workspace = true }
+tree-sitter = { workspace = true }
+tree-sitter-kotlin-ng = { workspace = true }
+
+[lints]
+workspace = true

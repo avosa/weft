@@ -20,6 +20,9 @@ emit-vue = { path = "crates/emit-vue" }
 ir = { path = "crates/ir" }
 pass = { path = "crates/pass" }
 plugin = { path = "crates/plugin" }
+read-compose = { path = "crates/read-compose" }
+read-tree = { path = "crates/read-tree" }
+read-swift = { path = "crates/read-swift" }
 read-vue = { path = "crates/read-vue" }
 tokens = { path = "crates/tokens" }
 
@@ -34,6 +37,12 @@ oxc_allocator = "0.164"
 oxc_ast = "0.164"
 oxc_parser = "0.164"
 oxc_span = "0.164"
+
+# The grammars the SwiftUI and Compose readers use. A reader needs syntax, not type information,
+# which is what makes a grammar enough.
+tree-sitter = "0.27"
+tree-sitter-swift = "0.7"
+tree-sitter-kotlin-ng = "1.1"
 
 [workspace.lints.rust]
 missing_docs = "warn"

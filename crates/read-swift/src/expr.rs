@@ -1,0 +1,403 @@
+//! Reading a Swift expression into the Weft expression grammar.
+
+use diag::{Diagnostic, Span};
+use ir::{BinaryOp, Binding, Builtin, Expr, TokenKind, TokenRef, UnaryOp};
+use read_tree::{Node, Scope};
+
+/// Lower one expression, reporting anything outside the subset.
+pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    let span = node.span();
+    match node.kind() {
+        "line_string_literal" => Ok(Expr::Text {
+            value: string_text(node),
+            span,
+        }),
+        "integer_literal" => node
+            .text()
+            .parse()
+            .map(|value| Expr::Int { value, span })
+            .map_err(|_| outside(node, path, "a whole number Weft can write")),
+        "real_literal" => node
+            .text()
+            .parse()
+            .map(|value| Expr::Number { value, span })
+            .map_err(|_| outside(node, path, "a number Weft can write")),
+        "boolean_literal" => Ok(Expr::Bool {
+            value: node.text() == "true",
+            span,
+        }),
+        "nil_literal" | "nil" => Ok(Expr::Nothing { span }),
+        "simple_identifier" => Ok(reference(node.text(), Vec::new(), scope, span)),
+        "navigation_expression" => navigation(node, scope, path),
+        "call_expression" => call(node, scope, path),
+        "prefix_expression" => prefix(node, scope, path),
+        "additive_expression"
+        | "multiplicative_expression"
+        | "comparison_expression"
+        | "equality_expression"
+        | "conjunction_expression"
+        | "disjunction_expression"
+        | "nil_coalescing_expression" => binary(node, scope, path),
+        "ternary_expression" => ternary(node, scope, path),
+        "value_argument" => node
+            .children()
+            .into_iter()
+            .find(|child| child.kind() != "value_argument_label")
+            .ok_or_else(|| outside(node, path, "an argument with a value"))
+            .and_then(|inner| read(inner, scope, path)),
+        // Brackets carry no meaning of their own; what is inside them does.
+        "tuple_expression" | "parenthesized_expression" => node
+            .children()
+            .first()
+            .copied()
+            .ok_or_else(|| outside(node, path, "an expression inside the brackets"))
+            .and_then(|inner| read(inner, scope, path)),
+        _ => Err(outside(
+            node,
+            path,
+            "the subset is literals, names, properties, the ten calls, arithmetic, comparison, \
+             logic and the conditional operator",
+        )),
+    }
+}
+
+/// A name, with the binding the scope gives it.
+fn reference(name: &str, path: Vec<String>, scope: &Scope, span: Span) -> Expr {
+    Expr::Ref {
+        binding: scope.binding(name).unwrap_or(Binding::Unresolved),
+        name: name.to_owned(),
+        path,
+        span,
+    }
+}
+
+/// A property read, which may instead be a token such as `Space.md`.
+fn navigation(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    let mut parts: Vec<String> = Vec::new();
+    let mut current = node;
+    while let Some(suffix) = current.child_of("navigation_suffix") {
+        parts.push(
+            suffix
+                .find("simple_identifier")
+                .map(|identifier| identifier.text().to_owned())
+                .unwrap_or_default(),
+        );
+        let Some(inner) = current.children().into_iter().next() else {
+            break;
+        };
+        if inner.kind() == "navigation_expression" {
+            current = inner;
+            continue;
+        }
+        parts.reverse();
+        let root = inner.text();
+        // A token is a group and a name, such as `WeftSpace.md`, and the group is never declared.
+        if !scope.has(root)
+            && let Some(kind) = token_group(root)
+        {
+            return Ok(Expr::Token {
+                token: TokenRef::new(kind, parts.join(".")),
+                span: node.span(),
+            });
+        }
+        return Ok(property(root, parts, scope, node.span()));
+    }
+    Err(outside(node, path, "a property read from a name"))
+}
+
+/// A property read, or one of the calls written as a property.
+///
+/// `items.count` is the count call, not a property called `count`. Every reader applies the same
+/// rule, which is what lets the same component in three languages produce the same IR.
+fn property(root: &str, mut parts: Vec<String>, scope: &Scope, span: Span) -> Expr {
+    if let Some(last) = parts.last()
+        && let Some(builtin) = builtin_of(last).filter(|builtin| builtin.arity() == 0)
+    {
+        parts.pop();
+        return Expr::Call {
+            builtin,
+            receiver: Box::new(reference(root, parts, scope, span)),
+            args: Vec::new(),
+            span,
+        };
+    }
+    reference(root, parts, scope, span)
+}
+
+/// The token group a generated enum name stands for.
+fn token_group(name: &str) -> Option<TokenKind> {
+    let suffix = name.strip_prefix("Weft")?;
+    TokenKind::ALL
+        .into_iter()
+        .find(|kind| suffix.eq_ignore_ascii_case(kind.prefix()))
+}
+
+/// One of the ten calls, or a component, which the view reader handles instead.
+fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    // `Swift.min(x, 3)` and `x.coerceIn(...)` reach here as a navigation plus a suffix.
+    let Some(target) = node.children().into_iter().next() else {
+        return Err(outside(node, path, "a call Weft knows"));
+    };
+    let arguments: Vec<Node<'_>> = node
+        .child_of("call_suffix")
+        .and_then(|suffix| suffix.child_of("value_arguments"))
+        .map(|values| values.children_of("value_argument"))
+        .unwrap_or_default();
+
+    if target.kind() == "navigation_expression"
+        && let Some(suffix) = target.child_of("navigation_suffix")
+        && let Some(name) = suffix.find("simple_identifier")
+        && let Some(builtin) = builtin_of(name.text())
+    {
+        let receiver = target
+            .children()
+            .into_iter()
+            .next()
+            .ok_or_else(|| outside(node, path, "something to call it on"))?;
+        let mut args = Vec::new();
+        for argument in &arguments {
+            args.push(read(*argument, scope, path)?);
+        }
+        return Ok(Expr::Call {
+            builtin,
+            receiver: Box::new(read(receiver, scope, path)?),
+            args,
+            span: node.span(),
+        });
+    }
+
+    // `String(x)` is how Swift writes the text call.
+    if target.kind() == "simple_identifier" && target.text() == "String" {
+        let receiver = arguments
+            .first()
+            .ok_or_else(|| outside(node, path, "a value to turn into text"))?;
+        return Ok(Expr::Call {
+            builtin: Builtin::Text,
+            receiver: Box::new(read(*receiver, scope, path)?),
+            args: Vec::new(),
+            span: node.span(),
+        });
+    }
+
+    Err(outside(
+        node,
+        path,
+        "move the work to a view model and pass the result in as a property",
+    ))
+}
+
+/// The call a Swift spelling stands for.
+fn builtin_of(name: &str) -> Option<Builtin> {
+    Some(match name {
+        "count" => Builtin::Count,
+        "isEmpty" => Builtin::IsEmpty,
+        "trimmingCharacters" => Builtin::Trim,
+        "uppercased" => Builtin::Uppercase,
+        "lowercased" => Builtin::Lowercase,
+        "rounded" => Builtin::Round,
+        other => Builtin::from_name(other)?,
+    })
+}
+
+/// A unary operation.
+fn prefix(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    let text = node.text();
+    let op = if text.starts_with('!') {
+        UnaryOp::Not
+    } else if text.starts_with('-') {
+        UnaryOp::Negate
+    } else {
+        return Err(outside(node, path, "the unary operators are `!` and `-`"));
+    };
+    let operand = node
+        .children()
+        .into_iter()
+        .next_back()
+        .ok_or_else(|| outside(node, path, "something to apply it to"))?;
+    Ok(Expr::Unary {
+        op,
+        operand: Box::new(read(operand, scope, path)?),
+        span: node.span(),
+    })
+}
+
+/// A binary operation, whose operator the grammar leaves in the text.
+fn binary(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    let children = node.children();
+    let (Some(left), Some(right)) = (children.first(), children.last()) else {
+        return Err(outside(node, path, "two operands"));
+    };
+    let between = &node.text()[left.text().len()..node.text().len() - right.text().len()];
+    let op = operator(between.trim())
+        .ok_or_else(|| outside(node, path, "an operator Weft can write on every platform"))?;
+    Ok(Expr::Binary {
+        op,
+        left: Box::new(read(*left, scope, path)?),
+        right: Box::new(read(*right, scope, path)?),
+        span: node.span(),
+    })
+}
+
+/// The operator a symbol stands for.
+fn operator(symbol: &str) -> Option<BinaryOp> {
+    Some(match symbol {
+        "+" => BinaryOp::Add,
+        "-" => BinaryOp::Subtract,
+        "*" => BinaryOp::Multiply,
+        "/" => BinaryOp::Divide,
+        "%" => BinaryOp::Remainder,
+        "==" => BinaryOp::Equal,
+        "!=" => BinaryOp::NotEqual,
+        "<" => BinaryOp::Less,
+        "<=" => BinaryOp::LessOrEqual,
+        ">" => BinaryOp::Greater,
+        ">=" => BinaryOp::GreaterOrEqual,
+        "&&" => BinaryOp::And,
+        "||" => BinaryOp::Or,
+        "??" => BinaryOp::Coalesce,
+        _ => return None,
+    })
+}
+
+/// A choice between two values.
+fn ternary(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    let children = node.children();
+    if children.len() < 3 {
+        return Err(outside(
+            node,
+            path,
+            "a condition, a value and another value",
+        ));
+    }
+    Ok(Expr::Conditional {
+        condition: Box::new(read(children[0], scope, path)?),
+        then: Box::new(read(children[1], scope, path)?),
+        otherwise: Box::new(read(children[2], scope, path)?),
+        span: node.span(),
+    })
+}
+
+/// The text a string literal holds, with its quotes and interpolation removed.
+pub fn string_text(node: Node<'_>) -> String {
+    node.find_all("line_str_text")
+        .into_iter()
+        .map(|part| part.text())
+        .collect::<String>()
+}
+
+fn outside(node: Node<'_>, path: &std::path::Path, instead: &str) -> Diagnostic {
+    read_tree::outside_subset(path, node.span(), node.text().trim(), instead)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::parse;
+
+    /// Read the one expression a `Text(...)` call holds.
+    fn expression(source: &str, scope: &Scope) -> Result<Expr, Diagnostic> {
+        let whole = format!(
+            "struct S: WeftComponent {{\n  var body: some View {{\n    Text({source})\n  }}\n}}\n"
+        );
+        let cursor = parse(&whole).expect("the grammar rejected the snippet");
+        let call = cursor
+            .root()
+            .find_all("call_expression")
+            .into_iter()
+            .find(|node| node.text().starts_with("Text("))
+            .expect("no Text call");
+        let argument = call
+            .child_of("call_suffix")
+            .and_then(|suffix| suffix.child_of("value_arguments"))
+            .and_then(|values| values.children_of("value_argument").first().copied())
+            .expect("no argument");
+        read(argument, scope, Path::new("S.ui.swift"))
+    }
+
+    fn scope() -> Scope {
+        let mut scope = Scope::new();
+        scope.bind("post", Binding::Prop);
+        scope.bind("count", Binding::Prop);
+        scope.bind("expanded", Binding::State);
+        scope
+    }
+
+    #[test]
+    fn reads_literals() {
+        assert_eq!(expression("\"hi\"", &scope()).unwrap().to_string(), "'hi'");
+        assert_eq!(expression("3", &scope()).unwrap().to_string(), "3");
+        assert_eq!(expression("true", &scope()).unwrap().to_string(), "true");
+        assert_eq!(expression("nil", &scope()).unwrap().to_string(), "nothing");
+    }
+
+    #[test]
+    fn reads_a_property_and_binds_it() {
+        let expr = expression("post.title", &scope()).unwrap();
+        assert_eq!(expr.to_string(), "post.title");
+        assert!(!expr.has_unresolved());
+    }
+
+    #[test]
+    fn a_name_nothing_declares_is_left_for_the_check_pass() {
+        let expr = expression("mystery", &scope()).unwrap();
+        assert!(expr.has_unresolved());
+    }
+
+    #[test]
+    fn reads_a_token_as_a_token() {
+        let expr = expression("WeftSpace.md", &scope()).unwrap();
+        assert_eq!(expr.to_string(), "space.md");
+        assert_eq!(expr.tokens().len(), 1);
+    }
+
+    #[test]
+    fn reads_arithmetic_and_comparison() {
+        assert_eq!(
+            expression("count + 1", &scope()).unwrap().to_string(),
+            "count + 1"
+        );
+        assert_eq!(
+            expression("count == 0", &scope()).unwrap().to_string(),
+            "count == 0"
+        );
+        assert_eq!(
+            expression("!expanded", &scope()).unwrap().to_string(),
+            "!expanded"
+        );
+    }
+
+    #[test]
+    fn reads_the_conditional_operator() {
+        let expr = expression("expanded ? 1 : 3", &scope()).unwrap();
+        assert_eq!(expr.to_string(), "expanded ? 1 : 3");
+    }
+
+    #[test]
+    fn reads_the_calls_in_their_swift_spelling() {
+        assert_eq!(
+            expression("post.count", &scope()).unwrap().to_string(),
+            "post.count"
+        );
+        assert_eq!(
+            expression("post.title.uppercased()", &scope())
+                .unwrap()
+                .to_string(),
+            "post.title.uppercase"
+        );
+        assert_eq!(
+            expression("String(count)", &scope()).unwrap().to_string(),
+            "count.text"
+        );
+    }
+
+    #[test]
+    fn a_call_weft_does_not_know_names_the_alternative() {
+        let error = expression("post.title.split(separator: \",\")", &scope()).unwrap_err();
+        assert!(
+            error.help.as_deref().unwrap().contains("view model"),
+            "{error:?}"
+        );
+    }
+}

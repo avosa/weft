@@ -1,0 +1,654 @@
+//! Reading a Compose function body into the Weft view tree.
+//!
+//! A composable is a call with an optional trailing lambda, and its modifier is one argument
+//! carrying a chain. The reader reads the chain into attributes, so what the element is and what
+//! is on it arrive together.
+
+use diag::{Code, Diagnostic};
+use ir::{
+    Action, Attribute, Branch, Element, ElementKind, Expr, Node as IrNode, Primitive, TextPart,
+    Value, Width,
+};
+use read_tree::{Node, Scope};
+
+use crate::expr;
+
+/// What reading a view needs beyond the tree.
+pub struct View<'a> {
+    /// The file, for diagnostics.
+    pub path: &'a std::path::Path,
+    /// The names the body may read.
+    pub scope: &'a Scope,
+}
+
+impl View<'_> {
+    /// Read every statement in a block as one node.
+    pub fn block(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        let mut nodes = Vec::new();
+        let mut pending: Vec<(Expr, IrNode)> = Vec::new();
+
+        for statement in node.children() {
+            match statement.kind() {
+                // Declarations were read before the body, so they are skipped here, and a
+                // lambda with one statement carries its parameters beside that statement.
+                "property_declaration" | "lambda_parameters" | "comment" | "{" | "}" => continue,
+                "if_expression" => {
+                    self.conditional(statement, &mut pending, &mut nodes)?;
+                    continue;
+                }
+                _ => {}
+            }
+            if is_each(statement) {
+                Self::flush(&mut pending, &mut nodes);
+                nodes.push(self.each(statement)?);
+                continue;
+            }
+            Self::flush(&mut pending, &mut nodes);
+            nodes.push(self.view(statement)?);
+        }
+        Self::flush(&mut pending, &mut nodes);
+
+        match nodes.len() {
+            0 => Err(Diagnostic::error(Code::MissingTemplate)
+                .message("this composable draws nothing")
+                .at(self.path, node.span(), "here")
+                .help("a component's body holds at least one view")),
+            1 => Ok(nodes.remove(0)),
+            _ => {
+                let span = nodes
+                    .iter()
+                    .map(IrNode::span)
+                    .reduce(diag::Span::join)
+                    .unwrap_or_default();
+                Ok(IrNode::Fragment {
+                    children: nodes,
+                    span,
+                })
+            }
+        }
+    }
+
+    /// Turn a finished chain of branches into one conditional node.
+    fn flush(pending: &mut Vec<(Expr, IrNode)>, nodes: &mut Vec<IrNode>) {
+        if pending.is_empty() {
+            return;
+        }
+        let branches: Vec<Branch> = pending
+            .drain(..)
+            .map(|(condition, body)| Branch { condition, body })
+            .collect();
+        let span = branches
+            .iter()
+            .map(|branch| branch.body.span())
+            .reduce(diag::Span::join)
+            .unwrap_or_default();
+        nodes.push(IrNode::Conditional {
+            branches,
+            fallback: None,
+            span,
+        });
+    }
+
+    /// An `if`, with its `else if` branches and an optional `else`.
+    fn conditional(
+        &self,
+        node: Node<'_>,
+        pending: &mut Vec<(Expr, IrNode)>,
+        nodes: &mut Vec<IrNode>,
+    ) -> Result<(), Diagnostic> {
+        let children = node.children();
+        let condition = children
+            .first()
+            .copied()
+            .ok_or_else(|| self.needs(node, "a condition"))?;
+        let blocks: Vec<Node<'_>> = children
+            .iter()
+            .filter(|child| matches!(child.kind(), "control_structure_body" | "block"))
+            .copied()
+            .collect();
+        let body = blocks
+            .first()
+            .copied()
+            .ok_or_else(|| self.needs(node, "something to draw"))?;
+
+        pending.push((
+            expr::read(condition, self.scope, self.path)?,
+            self.inner(body)?,
+        ));
+
+        if let Some(nested) = children
+            .iter()
+            .find(|child| child.kind() == "if_expression")
+        {
+            return self.conditional(*nested, pending, nodes);
+        }
+        if let Some(fallback) = blocks.get(1) {
+            let branches: Vec<Branch> = pending
+                .drain(..)
+                .map(|(condition, body)| Branch { condition, body })
+                .collect();
+            nodes.push(IrNode::Conditional {
+                branches,
+                fallback: Some(Box::new(self.inner(*fallback)?)),
+                span: node.span(),
+            });
+        }
+        Ok(())
+    }
+
+    /// `items(list, key = { it.id }) { item -> … }`, or a `forEach` outside a lazy container.
+    fn each(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        let arguments: Vec<Node<'_>> = node
+            .find("value_arguments")
+            .map(|values| values.children_of("value_argument"))
+            .unwrap_or_default();
+        // The trailing lambda draws each item; a `key = { … }` lambda sits among the arguments.
+        let lambda = node
+            .child_of("annotated_lambda")
+            .and_then(|annotated| annotated.child_of("lambda_literal"))
+            .or_else(|| node.find_all("lambda_literal").into_iter().next_back())
+            .ok_or_else(|| self.needs(node, "something to draw for each item"))?;
+        let item = lambda.find("lambda_parameters").map_or_else(
+            || "it".to_owned(),
+            |parameters| parameters.text().trim().to_owned(),
+        );
+
+        // `items(posts, …)` walks the first argument; `posts.forEach { … }` walks the receiver.
+        let list = arguments
+            .first()
+            .copied()
+            .or_else(|| {
+                node.find("navigation_expression")
+                    .and_then(|nav| nav.children().first().copied())
+            })
+            .ok_or_else(|| self.needs(node, "a list to walk"))?;
+
+        let mut scope = self.scope.clone();
+        scope.bind(&item, ir::Binding::LoopItem);
+        let inner = View {
+            path: self.path,
+            scope: &scope,
+        };
+        let body = lambda
+            .child_of("block")
+            .or_else(|| lambda.child_of("statements"))
+            .unwrap_or(lambda);
+
+        Ok(IrNode::Each {
+            item: item.clone(),
+            index: None,
+            list: expr::read(list, self.scope, self.path)?,
+            key: Expr::bound(item, ir::Binding::LoopItem, node.span()),
+            body: Box::new(inner.block(body)?),
+            span: node.span(),
+        })
+    }
+
+    /// Every statement in a nested block, as one node.
+    fn inner(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        let block = node.child_of("block").unwrap_or(node);
+        self.block(block)
+    }
+
+    /// One view: its element, its children and its modifier chain.
+    pub fn view(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        Ok(IrNode::element(self.element(node)?))
+    }
+
+    /// The element a call names.
+    fn element(&self, node: Node<'_>) -> Result<Element, Diagnostic> {
+        // A call with arguments and a trailing lambda nests the call inside another call
+        // expression; one with only a lambda carries both itself.
+        let lambda = node
+            .child_of("annotated_lambda")
+            .and_then(|annotated| annotated.child_of("lambda_literal"));
+        let call = node
+            .children()
+            .into_iter()
+            .next()
+            .filter(|child| child.kind() == "call_expression")
+            .unwrap_or(node);
+
+        let name = call
+            .children()
+            .into_iter()
+            .next()
+            .map(|child| child.text().to_owned())
+            .ok_or_else(|| self.needs(node, "a view's name"))?;
+
+        let kind = match primitive_of(&name) {
+            Some(primitive) => ElementKind::Primitive { primitive },
+            None => ElementKind::Component { name: name.clone() },
+        };
+        let mut element = Element::new(kind, node.span());
+
+        let arguments: Vec<Node<'_>> = call
+            .child_of("value_arguments")
+            .map(|values| values.children_of("value_argument"))
+            .unwrap_or_default();
+        for argument in &arguments {
+            self.argument(&mut element, *argument, &name)?;
+        }
+
+        if let Some(lambda) = lambda {
+            let block = lambda.child_of("block").unwrap_or(lambda);
+            let inner = self.block(block)?;
+            element.children.extend(match inner {
+                IrNode::Fragment { children, .. } => children,
+                other => vec![other],
+            });
+        }
+
+        Ok(element)
+    }
+
+    /// One argument, as the attribute, handler, modifier chain or text it stands for.
+    fn argument(
+        &self,
+        element: &mut Element,
+        node: Node<'_>,
+        name: &str,
+    ) -> Result<(), Diagnostic> {
+        let children = node.children();
+        let labelled = children.len() > 1;
+        let label = if labelled {
+            children.first().map(|child| child.text().to_owned())
+        } else {
+            None
+        };
+        let value = children
+            .last()
+            .copied()
+            .ok_or_else(|| self.needs(node, "a value"))?;
+
+        match label.as_deref() {
+            Some("modifier") => self.modifier(element, value)?,
+            Some("onClick") => {
+                element.handlers.push(ir::Handler {
+                    event: "tap".to_owned(),
+                    action: self.action(value)?,
+                    span: node.span(),
+                });
+            }
+            Some("verticalArrangement" | "horizontalArrangement") => {
+                if let Some(spacing) = value.find("value_argument") {
+                    element.attributes.push(Attribute::uniform(
+                        "spacing",
+                        self.value(spacing)?,
+                        node.span(),
+                    ));
+                }
+            }
+            Some("horizontalAlignment" | "verticalAlignment" | "contentAlignment") => {
+                let keyword = value.text().rsplit('.').next().unwrap_or_default();
+                element.attributes.push(Attribute::uniform(
+                    "align",
+                    Value::Keyword {
+                        keyword: lower(keyword),
+                    },
+                    node.span(),
+                ));
+            }
+            Some("style") => {
+                element.attributes.push(Attribute::uniform(
+                    "type",
+                    self.value(value)?,
+                    node.span(),
+                ));
+            }
+            Some("color") => {
+                element.attributes.push(Attribute::uniform(
+                    "foreground",
+                    self.value(value)?,
+                    node.span(),
+                ));
+            }
+            Some("maxLines") => {
+                element.attributes.push(Attribute::uniform(
+                    "line-limit",
+                    self.value(value)?,
+                    node.span(),
+                ));
+            }
+            Some("contentDescription") => {
+                if value.text().trim() != "null" {
+                    element.a11y.label = Some(self.value(value)?);
+                }
+            }
+            // `overflow` follows `maxLines` on every Text Weft writes, and says nothing new.
+            Some("overflow") => {}
+            None if name == "Text" => {
+                element.children.push(IrNode::Text {
+                    parts: vec![text_part(value, self.scope, self.path)?],
+                    span: node.span(),
+                });
+            }
+            Some(other) => {
+                element
+                    .attributes
+                    .push(Attribute::uniform(other, self.value(value)?, node.span()));
+            }
+            None => {
+                element.attributes.push(Attribute::uniform(
+                    "value",
+                    self.value(value)?,
+                    node.span(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The modifier chain, read innermost first, as attributes.
+    fn modifier(&self, element: &mut Element, node: Node<'_>) -> Result<(), Diagnostic> {
+        for link in chain(node) {
+            match link.name.as_str() {
+                "padding" | "background" | "alpha" | "clip" => self.valued(element, &link)?,
+                "fillMaxWidth" | "widthIn" | "width" => Self::sized(element, &link),
+                "semantics" => self.semantics(element, &link)?,
+                "clearAndSetSemantics" => element.a11y.hidden = true,
+                // The platform minimum, which every emitter writes itself.
+                "sizeIn" | "weight" => {}
+                other => {
+                    return Err(Diagnostic::error(Code::UnknownDirective)
+                        .message(format!("`.{other}` is not a modifier Weft reads"))
+                        .at(self.path, link.span, "here")
+                        .help(
+                            "the modifiers are padding, background, clip, alpha, fillMaxWidth, \
+                             widthIn, width and the semantics ones",
+                        ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A modifier whose argument is the value of one attribute.
+    fn valued(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
+        let name = match link.name.as_str() {
+            "alpha" => "opacity",
+            "clip" => "radius",
+            other => other,
+        };
+        // A shape's radius rides one argument deeper than the shape itself.
+        let argument = if link.name == "clip" {
+            link.arguments
+                .first()
+                .and_then(|node| node.find("value_argument"))
+        } else {
+            link.arguments.first().copied()
+        };
+        if let Some(argument) = argument {
+            element
+                .attributes
+                .push(Attribute::uniform(name, self.value(argument)?, link.span));
+        }
+        Ok(())
+    }
+
+    /// A modifier that sets how wide the element draws.
+    fn sized(element: &mut Element, link: &Link) {
+        let first = link.arguments.first().and_then(|n| number(*n));
+        let width = match link.name.as_str() {
+            "fillMaxWidth" => Width::Fill,
+            "widthIn" => Width::Max {
+                limit: first.unwrap_or(0.0),
+            },
+            _ => Width::Fixed {
+                value: first.unwrap_or(0.0),
+            },
+        };
+        element.attributes.push(Attribute::uniform(
+            "width",
+            Value::Width { width },
+            link.span,
+        ));
+    }
+
+    /// The accessibility properties a `semantics` block sets.
+    fn semantics(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
+        if link
+            .arguments
+            .iter()
+            .any(|node| node.text().contains("mergeDescendants"))
+        {
+            element.a11y.merge_children = true;
+        }
+        // The properties ride in the trailing lambda, not in the arguments.
+        if let Some(assignment) = link.lambda.and_then(|lambda| lambda.find("assignment"))
+            && let Some(value) = assignment.children().into_iter().next_back()
+        {
+            element.a11y.label = Some(self.value(value)?);
+        }
+        Ok(())
+    }
+
+    /// The action a handler lambda stands for.
+    fn action(&self, node: Node<'_>) -> Result<Action, Diagnostic> {
+        let text = node
+            .text()
+            .trim()
+            .trim_start_matches('{')
+            .trim_end_matches('}')
+            .trim();
+        // `expanded = !expanded` is how Weft writes a toggle.
+        if let Some((name, value)) = text.split_once('=')
+            && value.trim() == format!("!{}", name.trim())
+        {
+            return Ok(Action::ToggleState {
+                name: name.trim().to_owned(),
+            });
+        }
+        let block = node.child_of("block").unwrap_or(node);
+        if let Some(assignment) = block.find("assignment") {
+            let children = assignment.children();
+            let name = children
+                .first()
+                .map(|node| node.text().to_owned())
+                .unwrap_or_default();
+            let value = children
+                .last()
+                .copied()
+                .ok_or_else(|| self.needs(node, "a value to assign"))?;
+            return Ok(Action::SetState {
+                name,
+                value: expr::read(value, self.scope, self.path)?,
+            });
+        }
+        if let Some(call) = block.find("call_expression") {
+            let name = call
+                .children()
+                .into_iter()
+                .next()
+                .map(|child| child.text().to_owned())
+                .unwrap_or_default();
+            let arguments: Vec<Node<'_>> = call
+                .child_of("value_arguments")
+                .map(|values| values.children_of("value_argument"))
+                .unwrap_or_default();
+            let mut args = Vec::new();
+            for argument in arguments {
+                args.push(expr::read(argument, self.scope, self.path)?);
+            }
+            return Ok(Action::Emit {
+                event: event_of(&name),
+                args,
+            });
+        }
+        Err(self.needs(node, "a handler that reports an event or changes state"))
+    }
+
+    /// One value, read as a token where it is one.
+    fn value(&self, node: Node<'_>) -> Result<Value, Diagnostic> {
+        let inner = if node.kind() == "value_argument" {
+            node.children()
+                .into_iter()
+                .next_back()
+                .ok_or_else(|| self.needs(node, "a value"))?
+        } else {
+            node
+        };
+        // A `.dp` suffix is a length written in place rather than a token.
+        let text = inner.text().trim();
+        if let Some(number) = text.strip_suffix(".dp")
+            && let Ok(value) = number.parse::<f64>()
+        {
+            return Ok(Value::Expr {
+                expr: Expr::Number {
+                    value,
+                    span: inner.span(),
+                },
+            });
+        }
+        let expr = expr::read(inner, self.scope, self.path)?;
+        Ok(match expr {
+            Expr::Token { token, .. } => Value::Token { token },
+            Expr::Text { value, .. } if is_keyword(&value) => Value::Keyword { keyword: value },
+            other => Value::Expr { expr: other },
+        })
+    }
+
+    fn needs(&self, node: Node<'_>, what: &str) -> Diagnostic {
+        read_tree::outside_subset(self.path, node.span(), node.text().trim(), what)
+    }
+}
+
+/// Whether a string is one of the names Weft treats as a keyword rather than as text.
+fn is_keyword(value: &str) -> bool {
+    matches!(
+        value,
+        "small"
+            | "medium"
+            | "large"
+            | "fill"
+            | "fit"
+            | "center"
+            | "start"
+            | "end"
+            | "top"
+            | "bottom"
+    )
+}
+
+/// The primitive a Compose component name stands for.
+fn primitive_of(name: &str) -> Option<Primitive> {
+    Some(match name {
+        "Column" => Primitive::VStack,
+        "Row" => Primitive::HStack,
+        "Box" => Primitive::ZStack,
+        "Text" => Primitive::Text,
+        "WeftImage" | "Image" => Primitive::Image,
+        "Button" => Primitive::Button,
+        "LazyColumn" | "LazyRow" => Primitive::List,
+        "Spacer" => Primitive::Spacer,
+        "HorizontalDivider" | "Divider" => Primitive::Divider,
+        _ => return None,
+    })
+}
+
+/// Whether a statement walks a list.
+fn is_each(node: Node<'_>) -> bool {
+    let text = node.text();
+    text.starts_with("items(") || text.starts_with("itemsIndexed(") || text.contains(".forEach")
+}
+
+/// One modifier in a chain.
+struct Link<'a> {
+    name: String,
+    arguments: Vec<Node<'a>>,
+    /// The trailing lambda, which `semantics` carries its properties in.
+    lambda: Option<Node<'a>>,
+    span: diag::Span,
+}
+
+/// A modifier chain, innermost first.
+fn chain(node: Node<'_>) -> Vec<Link<'_>> {
+    let mut out = Vec::new();
+    let mut current = node;
+    loop {
+        if current.kind() != "call_expression" {
+            break;
+        }
+        let children = current.children();
+        let Some(target) = children.first().copied() else {
+            break;
+        };
+        if target.kind() != "navigation_expression" {
+            break;
+        }
+        let inner = target.children();
+        let (Some(receiver), Some(name)) = (inner.first().copied(), inner.last().copied()) else {
+            break;
+        };
+        let arguments = current
+            .child_of("value_arguments")
+            .map(|values| values.children_of("value_argument"))
+            .unwrap_or_default();
+        out.push(Link {
+            name: name.text().to_owned(),
+            arguments,
+            lambda: current.child_of("annotated_lambda"),
+            span: current.span(),
+        });
+        current = receiver;
+    }
+    // A chain with no arguments, such as `.fillMaxWidth()`, still ends at a navigation.
+    if current.kind() == "navigation_expression" {
+        let inner = current.children();
+        if let Some(name) = inner.last() {
+            out.push(Link {
+                name: name.text().to_owned(),
+                arguments: Vec::new(),
+                lambda: None,
+                span: current.span(),
+            });
+        }
+    }
+    out.reverse();
+    out
+}
+
+/// The event a lambda name stands for: `onLike` is `like`.
+fn event_of(name: &str) -> String {
+    lower(name.strip_prefix("on").unwrap_or(name))
+}
+
+/// The same name with a lowercase first letter.
+fn lower(name: &str) -> String {
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(first) => first.to_lowercase().chain(chars).collect(),
+        None => name.to_owned(),
+    }
+}
+
+/// A number written with a unit suffix.
+fn number(node: Node<'_>) -> Option<f64> {
+    node.text()
+        .trim()
+        .trim_end_matches(".dp")
+        .trim_end_matches('f')
+        .parse()
+        .ok()
+}
+
+/// One piece of text, which may be an interpolation.
+fn text_part(
+    node: Node<'_>,
+    scope: &Scope,
+    path: &std::path::Path,
+) -> Result<TextPart, Diagnostic> {
+    if node.kind() == "string_literal" {
+        if let Some(inner) = expr::interpolation(node) {
+            return Ok(TextPart::Interpolation {
+                expr: expr::read(inner, scope, path)?,
+            });
+        }
+        return Ok(TextPart::Literal {
+            text: expr::string_text(node),
+        });
+    }
+    Ok(TextPart::Interpolation {
+        expr: expr::read(node, scope, path)?,
+    })
+}

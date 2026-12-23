@@ -467,21 +467,9 @@ impl Lowerer<'_> {
                     // everywhere else, so it is dropped here.
                     if root == "props" && !path.is_empty() {
                         let name = path.remove(0);
-                        let binding = self.scope.binding(&name).unwrap_or(Binding::Unresolved);
-                        return Ok(Expr::Ref {
-                            binding,
-                            name,
-                            path,
-                            span: self.at(member.span),
-                        });
+                        return Ok(property(&name, path, self.scope, self.at(member.span)));
                     }
-                    let binding = self.scope.binding(root).unwrap_or(Binding::Unresolved);
-                    return Ok(Expr::Ref {
-                        binding,
-                        name: root.to_owned(),
-                        path,
-                        span: self.at(member.span),
-                    });
+                    return Ok(property(root, path, self.scope, self.at(member.span)));
                 }
                 ast::Expression::ParenthesizedExpression(inner) => current = &inner.expression,
                 _ => {
@@ -577,6 +565,36 @@ impl Lowerer<'_> {
                 span,
             })
             .ok_or_else(|| self.unsupported("this text is empty"))
+    }
+}
+
+/// A property read, or one of the calls written as a property.
+///
+/// `items.count` is the count call, not a property called `count`. Every reader applies the same
+/// rule, which is what lets the same component in three languages produce the same IR.
+fn property(root: &str, mut path: Vec<String>, scope: &Scope, span: Span) -> Expr {
+    let binding = |name: &str| scope.binding(name).unwrap_or(Binding::Unresolved);
+    if let Some(last) = path.last()
+        && let Some(builtin) = Builtin::from_name(last).filter(|builtin| builtin.arity() == 0)
+    {
+        path.pop();
+        return Expr::Call {
+            builtin,
+            receiver: Box::new(Expr::Ref {
+                binding: binding(root),
+                name: root.to_owned(),
+                path,
+                span,
+            }),
+            args: Vec::new(),
+            span,
+        };
+    }
+    Expr::Ref {
+        binding: binding(root),
+        name: root.to_owned(),
+        path,
+        span,
     }
 }
 

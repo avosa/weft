@@ -15,9 +15,18 @@ weft="$(pwd)/target/debug/weft"
 
 if command -v swift > /dev/null 2>&1; then
     echo "verify-plugins: SwiftPM"
-    (cd tools/swiftpm-host && WEFT="$weft" swift build > /dev/null)
-    test -f tools/swiftpm-host/.build/*/Host.build/Hello.swift.o \
-        || ls tools/swiftpm-host/.build > /dev/null
+    log="$(mktemp)"
+    # Release, because `#Preview` needs the macro plugin a command-line SwiftPM has no server
+    # for; the previews themselves are compiled against the iOS SDK by verify-ios.sh.
+    if ! (cd tools/swiftpm-host && WEFT="$weft" swift build -c release > "$log" 2>&1); then
+        echo "verify-plugins: swift build failed" >&2
+        cat "$log" >&2
+        rm -f "$log"
+        exit 1
+    fi
+    rm -f "$log"
+    # The plugin wrote the component the package never had a source for.
+    test -n "$(find tools/swiftpm-host/.build/plugins -name 'Hello.swift' -print -quit)"
     echo "verify-plugins: the SwiftPM plugin ran and its output compiled"
 else
     echo "verify-plugins: no swift; the SwiftPM check was skipped" >&2

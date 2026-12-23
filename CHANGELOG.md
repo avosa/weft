@@ -100,11 +100,34 @@ cut, which happens when the first application adopts Weft.
 - `tools/build-playground.sh`, `tools/verify-wasm.sh` and `tools/unsafe-check.sh`, which proves
   no unsafe block exists anywhere and that the lint is allowed only where the ABI needs it.
 
+- `read-tree`, the reading side shared by the two tree-sitter languages: a node wrapper that
+  finds children by kind or field, a scope that records where every name came from, and the two
+  diagnostics a grammar can raise.
+- The `SwiftUI` reader. A `struct` conforming to `WeftComponent` declares props from its stored
+  properties, events from its closures, state from `@State`, and computed values from its
+  computed properties; its `body` is read as views, modifier chains, conditionals and `for` loops.
+- The Compose reader. A `@Composable` function that is not a `@Preview` declares props from its
+  parameters, events from its function parameters, and state from `remember { mutableStateOf }`;
+  its body is read as calls, modifier chains, `if` expressions and `items` loops.
+- The conformance suite. The same component written in Vue, `SwiftUI` and Compose has to read as
+  byte-identical IR, with the spans and the source cleared. `Greeting` covers text, tokens, state
+  and events; `Roster` covers a conditional, a loop, a key and an accessibility label. A reader
+  that drifts fails here before an application sees a difference.
+- `cargo run --example kotlin-tree -p read-compose`, which prints a Kotlin file's grammar shape, for
+  checking a reader against the real tree rather than against an assumption about it.
+
 ### Changed
 
 - Crates are named for what they do, with no prefix: `diag`, `config`, `ir`, `tokens`,
   `read-vue`, `pass`, `plugin`, `emit`, `emit-swiftui`, `emit-compose`, `emit-vue`, `cli`. The
   repository is already called Weft, and the binary still is.
+- A `v-for`'s names are in scope for everything the element carries, not only its list, so an
+  accessibility label or a handler can read the item. Its `:key` belongs to the loop rather than
+  riding along as an attribute, which is what the other two languages already did.
+- `tools/verify-plugins.sh` builds the `SwiftPM` consumer package in release and prints what
+  `swift build` said when it fails. A debug build compiles the generated previews, whose macro
+  needs a plugin server a command-line `SwiftPM` has none of; the previews are already compiled
+  against the iOS SDK by `tools/verify-ios.sh`.
 - `unsafe_code` is denied rather than forbidden across the workspace, so the one crate that
   crosses the `WebAssembly` ABI can allow it with a reason. `tools/unsafe-check.sh` keeps that
   exception to exactly one crate and to zero blocks.

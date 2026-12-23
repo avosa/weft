@@ -9,6 +9,8 @@ use plugin::{Reader, Registry};
 pub fn build() -> Registry {
     let mut registry = Registry::new();
     registry.add_reader(Box::new(VueReader));
+    registry.add_reader(Box::new(SwiftReader));
+    registry.add_reader(Box::new(ComposeReader));
     registry.add_emitter(Box::new(emit_swiftui::SwiftUi));
     registry.add_emitter(Box::new(emit_compose::Compose));
     registry.add_emitter(Box::new(emit_vue::Vue));
@@ -37,6 +39,50 @@ impl Reader for VueReader {
     }
 }
 
+/// The `SwiftUI` reader, behind the trait every reader implements.
+struct SwiftReader;
+
+impl Reader for SwiftReader {
+    fn language(&self) -> ir::Language {
+        ir::Language::known(ir::Language::SWIFT)
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["ui.swift"]
+    }
+
+    fn read(
+        &self,
+        path: &std::path::Path,
+        text: &str,
+        report: &mut diag::Report,
+    ) -> Option<ir::Component> {
+        read_swift::read(path, text, report)
+    }
+}
+
+/// The Compose reader, behind the same trait.
+struct ComposeReader;
+
+impl Reader for ComposeReader {
+    fn language(&self) -> ir::Language {
+        ir::Language::known(ir::Language::COMPOSE)
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["ui.kt"]
+    }
+
+    fn read(
+        &self,
+        path: &std::path::Path,
+        text: &str,
+        report: &mut diag::Report,
+    ) -> Option<ir::Component> {
+        read_compose::read(path, text, report)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -45,7 +91,12 @@ mod tests {
     fn this_build_reads_vue() {
         let registry = build();
         assert!(registry.reader_for("Card.ui.vue").is_some());
-        assert_eq!(registry.languages().len(), 1);
+        assert_eq!(
+            registry
+                .reader_for("Card.ui.vue")
+                .map(|reader| reader.language().to_string()),
+            Some("vue".to_owned())
+        );
     }
 
     #[test]
@@ -70,7 +121,25 @@ mod tests {
     }
 
     #[test]
+    fn this_build_reads_all_three_languages() {
+        let registry = build();
+        assert_eq!(registry.languages().len(), 3);
+        assert_eq!(
+            registry
+                .reader_for("Card.ui.swift")
+                .map(|r| r.language().to_string()),
+            Some("swift".to_owned())
+        );
+        assert_eq!(
+            registry
+                .reader_for("Card.ui.kt")
+                .map(|r| r.language().to_string()),
+            Some("compose".to_owned())
+        );
+    }
+
+    #[test]
     fn a_file_no_reader_claims_is_left_alone() {
-        assert!(build().reader_for("Card.swift").is_none());
+        assert!(build().reader_for("Card.txt").is_none());
     }
 }
