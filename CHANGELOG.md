@@ -65,3 +65,9 @@ cut, which happens when the first application adopts Weft.
   in both appearances.
 - `tools/verify-android.sh`, which compiles the generated Compose with `kotlinc` against
   stand-ins for the slice of Compose it touches, so the check needs no Android SDK.
+- The Vue emitter: plain single-file components with nothing framework-specific in them, real
+  elements with one class each, one stylesheet rather than per-component styling, tokens as
+  custom properties in both appearances, container queries so a component adapts to the space its
+  parent gives it, the larger of the two native touch minimums, and a reduced-motion rule.
+- `tools/verify-web.sh`, which compiles the generated Vue with Vue's own single-file component
+  compiler, so a parse Weft is happy with and Vue is not cannot slip through.

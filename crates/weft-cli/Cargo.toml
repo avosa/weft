@@ -17,6 +17,7 @@ weft-config = { workspace = true }
 weft-diag = { workspace = true }
 weft-emit-compose = { workspace = true }
 weft-emit-swiftui = { workspace = true }
+weft-emit-vue = { workspace = true }
 weft-ir = { workspace = true }
 weft-pass = { workspace = true }
 weft-plugin = { workspace = true }

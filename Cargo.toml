@@ -16,6 +16,7 @@ weft-diag = { path = "crates/weft-diag" }
 weft-emit = { path = "crates/weft-emit" }
 weft-emit-compose = { path = "crates/weft-emit-compose" }
 weft-emit-swiftui = { path = "crates/weft-emit-swiftui" }
+weft-emit-vue = { path = "crates/weft-emit-vue" }
 weft-ir = { path = "crates/weft-ir" }
 weft-pass = { path = "crates/weft-pass" }
 weft-plugin = { path = "crates/weft-plugin" }
