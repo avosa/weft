@@ -176,7 +176,7 @@ fn web_root(found: &Found) -> PathBuf {
 }
 
 /// Run the command.
-pub fn run(root: &Path, color: Color, force: bool) -> ExitCode {
+pub fn run(root: &Path, color: Color, force: bool, language: Option<&str>) -> ExitCode {
     let config_path = root.join(CONFIG_FILE);
     if config_path.exists() && !force {
         report::fail(
@@ -193,13 +193,30 @@ pub fn run(root: &Path, color: Color, force: bool) -> ExitCode {
         .and_then(|path| path.file_name().map(|n| n.to_string_lossy().to_string()))
         .unwrap_or_else(|| "app".to_owned());
     let config = configure(&found, &name);
+    let language = match language {
+        Some(name) => match name.parse::<ir::Language>() {
+            Ok(language) if author::extension(&language).is_ok() => language,
+            Ok(language) => {
+                report::fail(
+                    &format!("nothing writes a starter in {language}"),
+                    &format!("the languages are {}", author::LANGUAGES.join(", ")),
+                );
+                return ExitCode::FAILURE;
+            }
+            Err(error) => {
+                report::fail(&error.to_string(), "name a language, such as `vue`");
+                return ExitCode::FAILURE;
+            }
+        },
+        None => ir::Language::known(ir::Language::VUE),
+    };
 
     let mut written: Vec<PathBuf> = Vec::new();
     if let Err(error) = write(&config_path, &config.to_toml(), &mut written) {
         report::fail(&error, "check the directory is writable");
         return ExitCode::FAILURE;
     }
-    for (path, text) in sample(&config) {
+    for (path, text) in sample(&config, &language) {
         let full = root.join(&path);
         if full.exists() && !force {
             continue;
@@ -246,7 +263,7 @@ fn write(path: &Path, text: &str, written: &mut Vec<PathBuf>) -> Result<(), Stri
 }
 
 /// The sample a new project starts from: a token file, a dark layer, and one component.
-fn sample(config: &Config) -> Vec<(PathBuf, String)> {
+fn sample(config: &Config, language: &ir::Language) -> Vec<(PathBuf, String)> {
     let component = config
         .project
         .components
@@ -262,7 +279,13 @@ fn sample(config: &Config) -> Vec<(PathBuf, String)> {
             ),
             DARK.to_owned(),
         ),
-        (component.join("Greeting.ui.vue"), GREETING.to_owned()),
+        (
+            component.join(format!(
+                "Greeting.{}",
+                author::extension(language).unwrap_or("ui.vue")
+            )),
+            starter(language),
+        ),
         (
             config.project.adapters.join("README.md"),
             ADAPTERS.to_owned(),
@@ -308,6 +331,74 @@ const DARK: &str = r##"{
   }
 }
 "##;
+
+/// The starter component, in whichever language the project will author in.
+///
+/// It is the same component in all three, because that is the point: the file a team starts from
+/// says the same thing whichever language they picked.
+fn starter(language: &ir::Language) -> String {
+    match language.as_str() {
+        ir::Language::SWIFT => GREETING_SWIFT.to_owned(),
+        ir::Language::COMPOSE => GREETING_COMPOSE.to_owned(),
+        _ => GREETING.to_owned(),
+    }
+}
+
+const GREETING_SWIFT: &str = r#"import SwiftUI
+
+struct Greeting: WeftComponent {
+  let name: String
+  var onGreet: () -> Void = {}
+
+  var body: some View {
+    VStack(spacing: WeftSpace.md) {
+      Text("Hello, \(name)")
+        .weftType(WeftType.headline)
+        .foregroundStyle(WeftColor.ink)
+      Text("One source. Three apps. Edit this file and run `weft build`.")
+        .weftType(WeftType.body)
+        .foregroundStyle(WeftColor.inkMuted)
+      Button(action: onGreet, label: {
+        Text("Say hello")
+          .weftType(WeftType.headline)
+          .foregroundStyle(WeftColor.accent)
+      })
+        .accessibilityLabel("Say hello")
+    }
+      .padding(WeftSpace.lg)
+      .background(WeftColor.surface)
+      .frame(maxWidth: .infinity)
+  }
+}
+"#;
+
+const GREETING_COMPOSE: &str = r#"@Composable
+fun Greeting(
+    name: String,
+    onGreet: () -> Unit = {},
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(WeftSpace.lg)
+            .background(WeftColor.surface),
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+    ) {
+        Text("Hello, $name", style = WeftType.headline, color = WeftColor.ink)
+        Text(
+            "One source. Three apps. Edit this file and run `weft build`.",
+            style = WeftType.body,
+            color = WeftColor.inkMuted,
+        )
+        Button(
+            onClick = { onGreet() },
+            modifier = Modifier.semantics { contentDescription = "Say hello" },
+        ) {
+            Text("Say hello", style = WeftType.headline, color = WeftColor.accent)
+        }
+    }
+}
+"#;
 
 const GREETING: &str = r#"<script setup lang="ts">
 const props = defineProps<{ name: string }>()
@@ -430,7 +521,7 @@ mod tests {
     #[test]
     fn the_sample_is_a_component_a_token_file_and_a_dark_layer() {
         let config = configure(&Found::default(), "app");
-        let files: Vec<String> = sample(&config)
+        let files: Vec<String> = sample(&config, &ir::Language::known(ir::Language::VUE))
             .into_iter()
             .map(|(path, _)| path.display().to_string())
             .collect();
@@ -455,7 +546,7 @@ mod tests {
     #[test]
     fn the_sample_component_passes_every_rule() {
         let dir = temp();
-        assert_eq!(run(&dir, Color::Never, false), ExitCode::SUCCESS);
+        assert_eq!(run(&dir, Color::Never, false, None), ExitCode::SUCCESS);
         let mut report = diag::Report::new();
         let loaded = crate::check::load(&dir, &mut report);
         let loaded = loaded.unwrap_or_else(|| panic!("{}", report.render(Color::Never, false)));
@@ -471,8 +562,42 @@ mod tests {
     #[test]
     fn a_second_init_refuses_unless_forced() {
         let dir = temp();
-        assert_eq!(run(&dir, Color::Never, false), ExitCode::SUCCESS);
-        assert_eq!(run(&dir, Color::Never, false), ExitCode::FAILURE);
-        assert_eq!(run(&dir, Color::Never, true), ExitCode::SUCCESS);
+        assert_eq!(run(&dir, Color::Never, false, None), ExitCode::SUCCESS);
+        assert_eq!(run(&dir, Color::Never, false, None), ExitCode::FAILURE);
+        assert_eq!(run(&dir, Color::Never, true, None), ExitCode::SUCCESS);
+    }
+
+    #[test]
+    fn a_project_starts_in_the_language_it_asks_for() {
+        for (language, file, marker) in [
+            (
+                "swift",
+                "Greeting.ui.swift",
+                "struct Greeting: WeftComponent",
+            ),
+            ("compose", "Greeting.ui.kt", "@Composable"),
+            ("vue", "Greeting.ui.vue", "<script setup lang=\"ts\">"),
+        ] {
+            let dir = temp();
+            assert_eq!(
+                run(&dir, Color::Never, false, Some(language)),
+                ExitCode::SUCCESS
+            );
+            let written = std::fs::read_to_string(dir.join("weft/components").join(file))
+                .unwrap_or_else(|_| panic!("the {language} starter"));
+            assert!(written.contains(marker), "{written}");
+            // The starter has to pass every rule, whichever language it is in.
+            assert_eq!(crate::check::run(&dir, Color::Never), ExitCode::SUCCESS);
+        }
+    }
+
+    #[test]
+    fn a_language_nothing_writes_says_which_ones_it_does() {
+        let dir = temp();
+        assert_eq!(
+            run(&dir, Color::Never, false, Some("react")),
+            ExitCode::FAILURE
+        );
+        assert!(!dir.join("weft.config").exists());
     }
 }

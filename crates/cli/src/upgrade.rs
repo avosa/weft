@@ -110,7 +110,7 @@ mod tests {
     fn reporting_writes_no_lock() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(run(&dir, Color::Never, false), ExitCode::SUCCESS);
@@ -121,7 +121,7 @@ mod tests {
     fn writing_pins_the_release_the_ir_and_the_profile() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(run(&dir, Color::Never, true), ExitCode::SUCCESS);
@@ -137,7 +137,7 @@ mod tests {
     fn a_lock_written_twice_from_the_same_project_is_the_same_lock() {
         let dir = temp();
         assert_eq!(
-            crate::init::run(&dir, Color::Never, false),
+            crate::init::run(&dir, Color::Never, false, None),
             ExitCode::SUCCESS
         );
         assert_eq!(run(&dir, Color::Never, true), ExitCode::SUCCESS);

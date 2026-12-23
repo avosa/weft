@@ -731,7 +731,16 @@ impl<'a> Parser<'a> {
             return;
         }
 
+        // A picture's source is text, not a name from a fixed set: `name="star"` is the asset
+        // called star, and every language reads it as the text of its name.
+        let is_source = element.kind.primitive().is_some() && matches!(name, "url" | "name");
         let value = match attribute.kind {
+            AttrKind::Static if is_source => Responsive::uniform(Value::Expr {
+                expr: Expr::Text {
+                    value: attribute.value.clone().unwrap_or_default(),
+                    span: attribute.value_span,
+                },
+            }),
             AttrKind::Static => Responsive::uniform(Value::Keyword {
                 keyword: attribute.value.clone().unwrap_or_default(),
             }),

@@ -9,7 +9,7 @@ use pass::Adapters;
 use plugin::Registry;
 use tokens::{Layer, TokenSet};
 
-use crate::{registry, report};
+use crate::report;
 
 /// Everything a build needs, read once.
 pub struct Project {

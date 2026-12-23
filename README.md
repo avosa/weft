@@ -73,6 +73,7 @@ $ weft explain E0200
 
 ```sh
 weft init     # look at the project, write one config file and a component to start from
+              # `--language swift` or `--language compose` starts from a native component
 weft check    # read every component and run every rule
 weft build    # write the generated source
 weft dev      # watch and regenerate

@@ -9,7 +9,6 @@ mod import;
 mod init;
 mod lsp;
 mod manage;
-mod registry;
 mod report;
 mod targets;
 mod upgrade;
@@ -82,6 +81,10 @@ enum Command {
         /// Write over what is already there.
         #[arg(long)]
         force: bool,
+
+        /// The language to write the starting component in. Vue by default.
+        #[arg(long = "language")]
+        language: Option<String>,
     },
     /// Read every component and run every rule, writing nothing.
     Check,
@@ -190,7 +193,7 @@ fn main() -> ExitCode {
                 explain(code.as_deref().unwrap_or_default(), color)
             }
         }
-        Command::Init { force } => init::run(&root, color, force),
+        Command::Init { force, language } => init::run(&root, color, force, language.as_deref()),
         Command::Check => check::run(&root, color),
         Command::Audit {
             directory,

@@ -37,6 +37,11 @@ fun Gallery(
                     modifier = Modifier.alpha(0.8),
                 )
             }
+            WeftImage(
+                name = "star",
+                fit = WeftFit.Fit,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
             Spacer()
             Button(
                 onClick = { onPick() },

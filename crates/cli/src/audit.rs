@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use diag::{Code, Color, Report};
 use ir::Language;
 
-use crate::{registry, report};
+use crate::report;
 
 /// What an audit found.
 #[derive(Debug, Default)]

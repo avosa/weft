@@ -182,6 +182,7 @@ dependencies = [
  "read-compose",
  "read-swift",
  "read-vue",
+ "registry",
  "serde_json",
  "tokens",
  "toml",
@@ -909,6 +910,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "registry"
+version = "0.0.0"
+dependencies = [
+ "diag",
+ "emit-compose",
+ "emit-swiftui",
+ "emit-vue",
+ "ir",
+ "plugin",
+ "read-compose",
+ "read-swift",
+ "read-vue",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1251,14 +1267,10 @@ version = "0.0.0"
 dependencies = [
  "config",
  "diag",
- "emit",
- "emit-compose",
- "emit-swiftui",
- "emit-vue",
  "ir",
  "pass",
  "plugin",
- "read-vue",
+ "registry",
  "serde",
  "serde_json",
  "tokens",
