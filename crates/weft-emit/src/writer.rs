@@ -31,17 +31,26 @@ impl Writer {
     }
 
     /// Write one line at the current depth.
+    ///
+    /// Text holding newlines is written as several lines, each indented, so a caller that has
+    /// already broken a long argument across lines does not have to know the current depth.
     pub fn line(&mut self, text: impl AsRef<str>) {
         let text = text.as_ref();
         if text.is_empty() {
             self.text.push('\n');
             return;
         }
-        for _ in 0..self.depth {
-            self.text.push_str(self.unit);
+        for part in text.split('\n') {
+            if part.is_empty() {
+                self.text.push('\n');
+                continue;
+            }
+            for _ in 0..self.depth {
+                self.text.push_str(self.unit);
+            }
+            self.text.push_str(part);
+            self.text.push('\n');
         }
-        self.text.push_str(text);
-        self.text.push('\n');
     }
 
     /// Write a blank line, unless the last one already was.
@@ -77,6 +86,26 @@ impl Writer {
         for line in weft_diag::wrap(text, 96 - prefix.len() - self.depth * self.unit.len()) {
             self.line(format!("{prefix}{line}"));
         }
+    }
+
+    /// Write a block comment: one line where it fits, and an opener, continuation lines and a
+    /// closer where it does not.
+    ///
+    /// A line comment can be repeated per line; a block comment cannot, which is what made the
+    /// first Kotlin output nest its openers.
+    pub fn block_comment(&mut self, open: &str, cont: &str, close: &str, text: &str) {
+        let room = 96 - self.depth * self.unit.len();
+        let text = text.trim();
+        let single = format!("{} {text} {}", open.trim(), close.trim());
+        if single.chars().count() <= room && !text.contains('\n') {
+            self.line(single);
+            return;
+        }
+        self.line(open);
+        for line in weft_diag::wrap(text, room - cont.len()) {
+            self.line(format!("{cont}{line}"));
+        }
+        self.line(close);
     }
 
     /// How deep the writer currently is.
@@ -205,6 +234,27 @@ mod tests {
         w.indented(|w| w.line("y"));
         w.line("}");
         assert_eq!(w.finish(), "if x {\n    y\n}\n");
+    }
+
+    #[test]
+    fn text_that_already_holds_newlines_is_indented_line_by_line() {
+        let mut w = Writer::spaces();
+        w.indented(|w| w.line("one\n  two\nthree"));
+        assert_eq!(w.finish(), "    one\n      two\n    three\n");
+    }
+
+    #[test]
+    fn a_block_comment_opens_once_however_long_it_is() {
+        let mut w = Writer::spaces();
+        w.block_comment("/**", " * ", " */", "short");
+        let long = "a sentence long enough that it has to wrap across more than one line in the \
+                    generated file, which is where a repeated opener would go wrong";
+        w.block_comment("/**", " * ", " */", long);
+        let text = w.finish();
+        assert_eq!(text.matches("/**").count(), 2, "{text}");
+        assert_eq!(text.matches("*/").count(), 2, "{text}");
+        assert!(text.starts_with("/** short */\n"), "{text}");
+        assert!(text.contains("\n * a sentence"), "{text}");
     }
 
     #[test]

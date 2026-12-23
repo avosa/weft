@@ -14,6 +14,7 @@ authors = ["Weft authors"]
 weft-config = { path = "crates/weft-config" }
 weft-diag = { path = "crates/weft-diag" }
 weft-emit = { path = "crates/weft-emit" }
+weft-emit-compose = { path = "crates/weft-emit-compose" }
 weft-emit-swiftui = { path = "crates/weft-emit-swiftui" }
 weft-ir = { path = "crates/weft-ir" }
 weft-pass = { path = "crates/weft-pass" }

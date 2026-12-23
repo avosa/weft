@@ -45,5 +45,6 @@ run "diagnostics table" sh tools/diagnostics.sh --check
 # reads rather than as a surprise in somebody's app.
 run "generated example" cargo run --quiet --bin weft -- --root examples/chat build --check
 run "generated iOS compiles" sh tools/verify-ios.sh
+run "generated Android compiles" sh tools/verify-android.sh
 
 printf '\033[1;32m==>\033[0m gate passed\n'
