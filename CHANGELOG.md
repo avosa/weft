@@ -154,6 +154,9 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- A prop of a fixed set of names is expressible in all three languages: a union of string literals
+  in Vue, a nested `enum Size: String` in Swift, an `enum class Size` in Kotlin. The cases are read
+  from any of them and written back into any of them, so an enum prop now survives a transfer.
 - `weft import` takes a directory as well as a file, so a team moves a codebase across in one
   command: everything that reads cleanly is imported, and what stopped the rest is counted by
   diagnostic.
@@ -168,6 +171,8 @@ cut, which happens when the first application adopts Weft.
 - A component's documentation is read in every language and written into every target: the `///`
   above a struct, the `/** … */` above a composable, and the comment a Vue script opens with. It
   was declared in the IR and filled by nobody, so a documented component arrived undocumented.
+- `tools/vite-watch.ts` drives the Vite dev server's watcher: a source is changed and the generated
+  file has to change with it. That was the one path no check reached.
 - `tools/verify-plugins.sh` now runs the Gradle task and a real Vite build against a project and
   reads the generated source back, rather than only compiling the plugins. A second Gradle run has
   to report nothing to do, which is what the declared inputs and output are for.
@@ -200,6 +205,9 @@ cut, which happens when the first application adopts Weft.
 - A Vue component with an optional prop was written back out as `note?: string | undefined`, which
   reads as a union of types. The question mark says it once. The reader also now accepts
   `string | undefined`, which is the other way a person writes it.
+- Text that mixes words with a value was read as the value alone, so `Text("Hello \(name), welcome")`
+  lost both halves of the sentence. Both native readers now read every part of a string in the
+  order it was written, which is the ordinary way a person writes one.
 - `weft audit` recognised nothing in a real codebase. A reader claims `.ui.swift`, and an
   application's own file is called `Card.swift`, so every file was counted as unreadable. The
   plain extension now decides when no reader claims the name outright.

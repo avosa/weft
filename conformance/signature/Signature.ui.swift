@@ -1,12 +1,18 @@
 import SwiftUI
 
 struct Signature: WeftComponent {
+  enum Size: String {
+    case small
+    case large
+  }
+
   let title: String
   let count: Double
   let ratio: Double
   let live: Bool
   let names: [String]
   let note: String?
+  let size: Size
   var onPick: (String, Double) -> Void = { _, _ in }
   var onClose: () -> Void = {}
   @State private var expanded = false

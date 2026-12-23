@@ -34,8 +34,21 @@ pub fn write(component: &Component) -> String {
 
 /// The props, the events and the state, in the order a reader reads them.
 fn members(out: &mut Writer, component: &Component) {
+    // A prop of a fixed set of names is an enum, declared where the reader looks for it.
+    for (name, cases) in enums(component) {
+        out.block(format!("enum {name}: String {{"), "}", |out| {
+            for case in cases {
+                out.line(format!("case {case}"));
+            }
+        });
+        out.blank();
+    }
     for prop in &component.props {
-        out.line(format!("let {}: {}", prop.name, swift_type(&prop.ty)));
+        let ty = match innermost(&prop.ty) {
+            Type::Enum { .. } => named_type(&prop.ty, &emit::upper_camel(&prop.name)),
+            _ => swift_type(&prop.ty),
+        };
+        out.line(format!("let {}: {ty}", prop.name));
     }
     for event in &component.events {
         let params: Vec<String> = event.params.iter().map(|p| swift_type(&p.ty)).collect();
@@ -338,6 +351,38 @@ fn text(parts: &[TextPart]) -> String {
                 .collect();
             format!("\"{inner}\"")
         }
+    }
+}
+
+/// A type whose innermost part is the named enum, keeping any list or optional around it.
+fn named_type(ty: &Type, name: &str) -> String {
+    match ty {
+        Type::List { of } => format!("[{}]", named_type(of, name)),
+        Type::Optional { of } => format!("{}?", named_type(of, name)),
+        _ => name.to_owned(),
+    }
+}
+
+/// The enums a component's props name, each with its cases.
+fn enums(component: &Component) -> Vec<(String, Vec<String>)> {
+    let mut found: Vec<(String, Vec<String>)> = Vec::new();
+    for prop in &component.props {
+        let Type::Enum { cases } = innermost(&prop.ty) else {
+            continue;
+        };
+        let name = emit::upper_camel(&prop.name);
+        if !found.iter().any(|(known, _)| *known == name) {
+            found.push((name, cases.clone()));
+        }
+    }
+    found
+}
+
+/// The type inside a list or an optional, which is where an enum hides.
+fn innermost(ty: &Type) -> &Type {
+    match ty {
+        Type::List { of } | Type::Optional { of } => innermost(of),
+        other => other,
     }
 }
 

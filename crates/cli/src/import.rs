@@ -406,20 +406,29 @@ struct Card: WeftComponent {
     #[test]
     fn an_import_that_would_lose_something_is_refused() {
         let dir = project();
-        let file = dir.join("Card.vue");
-        // Swift reads a literal with a value in it as the value alone, so this cannot move.
+        let file = dir.join("Card.swift");
+        // TypeScript has one number type, so a whole number cannot cross to Vue and back.
         std::fs::write(
             &file,
-            "<script setup lang=\"ts\">\nconst props = defineProps<{ title: string }>()\n             </script>\n\n<template>\n  <Text>Hello {{ title }}</Text>\n</template>\n",
+            "
+struct Card: WeftComponent {
+  let count: Int
+
+  var body: some View {
+    Text(count)
+      .weftType(WeftType.body)
+  }
+}
+",
         )
         .unwrap();
 
         let options = Options {
-            as_language: Some("swift".to_owned()),
+            as_language: Some("vue".to_owned()),
             ..Options::default()
         };
         assert_eq!(run(&dir, &file, Color::Never, &options), ExitCode::FAILURE);
-        assert!(!dir.join("weft/components/Card.ui.swift").exists());
+        assert!(!dir.join("weft/components/Card.ui.vue").exists());
         // In its own language it imports cleanly.
         assert_eq!(
             run(&dir, &file, Color::Never, &Options::default()),

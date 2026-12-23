@@ -1,3 +1,5 @@
+enum class Size { Small, Large }
+
 @Composable
 fun Signature(
     title: String,
@@ -6,6 +8,7 @@ fun Signature(
     live: Boolean,
     names: List<String>,
     note: String?,
+    size: Size,
     onPick: (String, Double) -> Unit = {},
     onClose: () -> Unit = {},
 ) {

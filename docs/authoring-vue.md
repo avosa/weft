@@ -192,20 +192,16 @@ value, and a loop key that is not the item itself.
 
 ## What each language can express
 
-All three languages read and write the same component, with two exceptions that come from the
-languages themselves rather than from Weft:
+All three languages read and write the same component. A prop of a fixed set of names is a union
+of string literals in Vue, a nested `enum Size: String` in Swift and an `enum class Size` in
+Kotlin, and Weft reads the cases from any of the three.
 
-| | Vue | `SwiftUI` | Compose |
-| --- | --- | --- | --- |
-| A union of names, `'small' \| 'large'` | yes | as text | as text |
-| A whole number apart from a fractional one | as a number | `Int` | `Int` |
+One difference is the languages' own and cannot be closed: `TypeScript` has a single number type,
+so a whole number is `number` in Vue and `Int` in Swift and Kotlin. A component authored in Vue
+arrives on the natives with `Double`; author in Swift or Kotlin where a prop has to be whole.
 
-`TypeScript` has one number type, so a component authored in Vue arrives on the natives with
-`Double`; author in Swift or Kotlin when a prop has to be a whole number. Neither native has a
-union of names, so an enum prop crosses as the text of its case and the cases stay with Weft.
-
-Both show up where it matters: `weft transfer` and `weft import` read back what they write and
-refuse a move that would lose either of them, rather than quietly dropping it.
+It shows up where it matters rather than silently: `weft transfer` and `weft import` read back
+what they write and refuse a move that would lose it.
 
 ## Using another component
 

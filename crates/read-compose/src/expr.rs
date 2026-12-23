@@ -300,6 +300,14 @@ pub fn interpolation(node: Node<'_>) -> Option<Node<'_>> {
     node.find("interpolated_expression")
         .and_then(|inner| inner.children().first().copied())
         .or_else(|| node.find("interpolated_identifier"))
+        .or_else(|| {
+            // `${name}` holds the expression between its braces, which the grammar keeps as
+            // ordinary children rather than wrapping.
+            node.find("interpolation")?
+                .children()
+                .into_iter()
+                .find(|child| !matches!(child.kind(), "${" | "}" | "{"))
+        })
 }
 
 fn outside(node: Node<'_>, path: &std::path::Path, instead: &str) -> Diagnostic {

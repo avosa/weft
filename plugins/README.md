@@ -28,4 +28,5 @@ network at all. [docs/install.md](../docs/install.md) has the whole picture.
 consumer package whose only source Weft writes, the Gradle task against a project it generates
 Kotlin into, and a real Vite build that leaves the generated Vue behind. A second Gradle run has
 to report nothing to do, because the task declares its inputs and its output and Gradle caches on
-them. The Vite dev server's watcher is the one path a script does not drive.
+them. The Vite dev server's watcher is driven too, by `tools/vite-watch.ts`: a source is changed
+and the generated file has to change with it.
