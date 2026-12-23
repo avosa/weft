@@ -463,4 +463,40 @@ const emit = defineEmits<{ picked: [] }>()
             rendered(&report)
         );
     }
+
+    #[test]
+    fn a_value_of_a_fixed_set_can_only_equal_one_of_its_names() {
+        let source = r#"
+<script setup lang="ts">
+const props = defineProps<{ size: 'small' | 'large' }>()
+</script>
+
+<template>
+  <Text :type="type.body" :foreground="color.surface">{{ size == 'larg' ? 'a' : 'b' }}</Text>
+</template>
+"#;
+        let (component, report) = run_all(source);
+        assert!(
+            component.is_some(),
+            "it reads; the comparison is what is wrong"
+        );
+        let said = rendered(&report);
+        assert!(said.contains("`size` is never `larg`"), "{said}");
+        assert!(said.contains("did you mean `large`?"), "{said}");
+    }
+
+    #[test]
+    fn a_name_it_does_hold_passes() {
+        let source = r#"
+<script setup lang="ts">
+const props = defineProps<{ size: 'small' | 'large' }>()
+</script>
+
+<template>
+  <Text :type="type.body" :foreground="color.surface">{{ size == 'large' ? 'a' : 'b' }}</Text>
+</template>
+"#;
+        let (_, report) = run_all(source);
+        assert!(!report.has_errors(), "{}", rendered(&report));
+    }
 }

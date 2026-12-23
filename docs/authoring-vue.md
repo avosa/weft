@@ -196,6 +196,10 @@ All three languages read and write the same component. A prop of a fixed set of 
 of string literals in Vue, a nested `enum Size: String` in Swift and an `enum class Size` in
 Kotlin, and Weft reads the cases from any of the three.
 
+A prop of a fixed set of names crosses the boundary as the text of its case, which is how all three
+platforms carry it, and Weft checks the cases: comparing one with a name it cannot hold is an error
+rather than a comparison that is quietly always false.
+
 One difference is the languages' own and cannot be closed: `TypeScript` has a single number type,
 so a whole number is `number` in Vue and `Int` in Swift and Kotlin. A component authored in Vue
 arrives on the natives with `Double`; author in Swift or Kotlin where a prop has to be whole.

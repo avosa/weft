@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.chat.models.Conversation
 
-/// A list of conversations, built from the row component beside it.
+/** A list of conversations, built from the row component beside it. */
 @Composable
 fun ChatList(
     rows: List<Conversation>,
