@@ -154,6 +154,9 @@ cut, which happens when the first application adopts Weft.
   the app's and every platform names its own module for it, so the project says all three once and
   each emitter writes the import its target needs. The Compose emitter wrote no model import at
   all before this, which only compiled when the model happened to share the generated package.
+- `tools/verify-plugins.sh` now runs the Gradle task and a real Vite build against a project and
+  reads the generated source back, rather than only compiling the plugins. A second Gradle run has
+  to report nothing to do, which is what the declared inputs and output are for.
 - `weft init --language swift` and `--language compose`, so a team adopting Weft from an iOS or
   Android codebase starts from a component in the language they already write. The starter is the
   same component in all three, and it passes every rule whichever one is picked.
@@ -183,6 +186,9 @@ cut, which happens when the first application adopts Weft.
 - A Vue component with an optional prop was written back out as `note?: string | undefined`, which
   reads as a union of types. The question mark says it once. The reader also now accepts
   `string | undefined`, which is the other way a person writes it.
+- The Gradle plugin declared a guessed output directory, `ui/src/main/kotlin/weft/generated`,
+  whatever the project's `[output] android` said. Gradle decides whether the task is up to date
+  from that, so a project that places its Kotlin anywhere else had a task that never settled.
 - A picture's source read as a name from a fixed set, so `<Image name="star">` generated
   `WeftImage(name: .star)`, which is not Swift. A source is text, in every language.
 - A `Column` that scrolls reads back as Weft's scrolling container rather than as a stack.

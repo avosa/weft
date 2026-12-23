@@ -25,6 +25,14 @@ abstract class WeftExtension {
 
     /** Where releases live, for a mirror. The published releases by default. */
     abstract val releaseBase: Property<String>
+
+    /**
+     * Where the generated Kotlin lands. Read from weft.config when it is not set.
+     *
+     * Gradle decides whether the task is up to date from this, so it has to be the directory Weft
+     * actually writes, not a guess about where a project keeps its Kotlin.
+     */
+    abstract val output: DirectoryProperty
 }
 
 /**
@@ -78,7 +86,15 @@ class WeftPlugin : Plugin<Project> {
                     include("weft/**/*.json", "weft/**/*.toml", "weft.config")
                 }
             )
-            output.set(project.layout.projectDirectory.dir("ui/src/main/kotlin/weft/generated"))
+            this.output.set(
+                extension.output.orElse(
+                    project.provider {
+                        project.layout.projectDirectory.dir(
+                            File(findRoot(project), outputDirectory(findRoot(project))).path
+                        )
+                    }
+                )
+            )
         }
 
         project.tasks.register("weftInstall", WeftInstall::class.java) {
@@ -104,6 +120,29 @@ class WeftPlugin : Plugin<Project> {
             "Weft: no weft.config in ${project.projectDir} or any parent directory. " +
                 "Run `weft init` at the root of your repository."
         )
+    }
+
+    /**
+     * Where weft.config says this target's generated source goes.
+     *
+     * Weft's own fallback is `generated/<target>`, and this matches it, so a project that places
+     * nothing still has one answer rather than two.
+     */
+    private fun outputDirectory(root: File): String {
+        val config = File(root, "weft.config")
+        if (!config.isFile) return "generated/android"
+        var inOutput = false
+        for (line in config.readLines()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("[")) {
+                inOutput = trimmed == "[output]"
+                continue
+            }
+            if (!inOutput) continue
+            val match = Regex("""^android\s*=\s*"([^"]+)"""").find(trimmed) ?: continue
+            return match.groupValues[1]
+        }
+        return "generated/android"
     }
 
     /** The binary to run: the WEFT variable, the project-local toolchain, then PATH. */
