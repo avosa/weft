@@ -1,0 +1,615 @@
+//! Reading `<script setup lang="ts">`: imports, `defineProps`, `defineEmits`, `ref` and
+//! `computed`. Everything else stays in a native view model.
+
+use std::path::Path;
+
+use oxc_allocator::Allocator;
+use oxc_ast::ast;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+use weft_diag::{Code, Diagnostic, Report, Span};
+use weft_ir::{Binding, Computed, Event, Expr, Import, Param, Prop, State, Type};
+
+use crate::expr::{self, Scope};
+use crate::sfc::Block;
+
+/// One script block: where it came from, its text, and where that text sits in the file.
+#[derive(Clone, Copy)]
+struct Text<'a> {
+    path: &'a Path,
+    source: &'a str,
+    offset: u32,
+}
+
+/// Everything the script declares.
+#[derive(Debug, Default)]
+pub struct Script {
+    /// What the component is for, from a leading comment.
+    pub doc: Option<String>,
+    /// Model types the props refer to.
+    pub imports: Vec<Import>,
+    /// Declared props.
+    pub props: Vec<Prop>,
+    /// Declared events.
+    pub events: Vec<Event>,
+    /// Declared local state.
+    pub state: Vec<State>,
+    /// Declared derived values.
+    pub computed: Vec<Computed>,
+    /// Whether the author confirmed the component draws the same at every width.
+    pub fixed_layout: bool,
+    /// The names the template may read.
+    pub scope: Scope,
+}
+
+/// Read the script block of `text`.
+pub fn read(path: &Path, text: &str, block: &Block, report: &mut Report) -> Option<Script> {
+    let source = &text[block.span.range()];
+    let offset = block.span.start;
+
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, source, SourceType::ts()).parse();
+    if !parsed.diagnostics.is_empty() {
+        for diagnostic in &parsed.diagnostics {
+            let message = diagnostic.to_string();
+            report.push(
+                Diagnostic::error(Code::SyntaxError)
+                    .message(message.lines().next().unwrap_or(&message).to_owned())
+                    .at(path, Span::new(offset, offset), "in this script"),
+            );
+        }
+        return None;
+    }
+
+    let mut script = Script::default();
+    let block = Text {
+        path,
+        source,
+        offset,
+    };
+    let at = |span: oxc_span::Span| Span::new(offset + span.start, offset + span.end);
+
+    for statement in &parsed.program.body {
+        match statement {
+            ast::Statement::ImportDeclaration(declaration) => {
+                let module = declaration.source.value.display().to_string();
+                // A value import brings in nothing Weft can write; only types cross the boundary.
+                let Some(specifiers) = &declaration.specifiers else {
+                    continue;
+                };
+                for specifier in specifiers {
+                    let name = specifier.name();
+                    if !name.is_empty() {
+                        script.imports.push(Import {
+                            name: name.to_string(),
+                            module: module.clone(),
+                        });
+                    }
+                }
+            }
+            ast::Statement::VariableDeclaration(declaration) => {
+                for declarator in &declaration.declarations {
+                    read_declarator(declarator, &at, block, &mut script, report);
+                }
+            }
+            ast::Statement::ExpressionStatement(statement) => {
+                read_bare_call(path, &statement.expression, &at, &mut script, report);
+            }
+            other => report.push(
+                Diagnostic::error(Code::UnsupportedStatement)
+                    .message("a Weft script holds declarations only")
+                    .at(path, at(statement_span(other)), "here")
+                    .help(
+                        "keep props, events, `ref` and `computed` here, and move anything else \
+                         to a native view model",
+                    ),
+            ),
+        }
+    }
+
+    Some(script)
+}
+
+/// Read one `const x = ...` declaration.
+fn read_declarator(
+    declarator: &ast::VariableDeclarator,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    block: Text<'_>,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let path = block.path;
+    let name = declarator
+        .id
+        .get_identifier_name()
+        .map(|n| n.as_str().to_owned());
+    let Some(init) = &declarator.init else {
+        report.push(
+            Diagnostic::error(Code::UnsupportedStatement)
+                .message("a declaration in a Weft script always has a value")
+                .at(path, at(declarator.span), "here"),
+        );
+        return;
+    };
+    let ast::Expression::CallExpression(call) = init else {
+        report.push(
+            Diagnostic::error(Code::UnsupportedStatement)
+                .message("a Weft script declares props, events, `ref` and `computed`")
+                .at(path, at(declarator.span), "here")
+                .help("move a plain value to a prop, or to a native view model"),
+        );
+        return;
+    };
+    let ast::Expression::Identifier(callee) = &call.callee else {
+        report.push(
+            Diagnostic::error(Code::UnsupportedStatement)
+                .message("a Weft script declares props, events, `ref` and `computed`")
+                .at(path, at(declarator.span), "here"),
+        );
+        return;
+    };
+
+    match callee.name.as_str() {
+        "defineProps" => read_props(path, call, at, script, report),
+        "defineEmits" => read_events(path, call, at, script, report),
+        "ref" => {
+            if let Some(name) = name {
+                read_state(path, &name, call, at, script, report);
+            }
+        }
+        "computed" => {
+            if let Some(name) = name {
+                read_computed(&name, call, at, block, script, report);
+            }
+        }
+        other => {
+            let allowed = ["defineProps", "defineEmits", "ref", "computed"];
+            let mut diagnostic = Diagnostic::error(Code::UnsupportedStatement)
+                .message(format!("`{other}` is not something a Weft script calls"))
+                .at(path, at(call.span), "here");
+            diagnostic = match weft_diag::closest(other, allowed) {
+                Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                None => diagnostic
+                    .help("a script calls `defineProps`, `defineEmits`, `ref` and `computed`"),
+            };
+            report.push(diagnostic);
+        }
+    }
+}
+
+/// `defineOptions({ fixedLayout: true })` is the one bare call a script may make.
+fn read_bare_call(
+    path: &Path,
+    expression: &ast::Expression,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let ast::Expression::CallExpression(call) = expression else {
+        report.push(
+            Diagnostic::error(Code::UnsupportedStatement)
+                .message("a Weft script holds declarations only")
+                .at(path, at(expression_span(expression)), "here"),
+        );
+        return;
+    };
+    let name = match &call.callee {
+        ast::Expression::Identifier(callee) => callee.name.as_str(),
+        _ => "",
+    };
+    match name {
+        "defineProps" => read_props(path, call, at, script, report),
+        "defineEmits" => read_events(path, call, at, script, report),
+        "defineOptions" => {
+            let fixed = call
+                .arguments
+                .first()
+                .and_then(|a| a.as_expression())
+                .and_then(|e| match e {
+                    ast::Expression::ObjectExpression(object) => Some(object),
+                    _ => None,
+                })
+                .is_some_and(|object| {
+                    object.properties.iter().any(|property| {
+                        let ast::ObjectPropertyKind::ObjectProperty(property) = property else {
+                            return false;
+                        };
+                        let key = property
+                            .key
+                            .static_name()
+                            .and_then(|k| k.as_str().map(ToOwned::to_owned))
+                            .unwrap_or_default();
+                        matches!(key.as_str(), "fixedLayout" | "fixed-layout")
+                            && matches!(
+                                &property.value,
+                                ast::Expression::BooleanLiteral(value) if value.value
+                            )
+                    })
+                });
+            script.fixed_layout = fixed;
+        }
+        other => report.push(
+            Diagnostic::error(Code::UnsupportedStatement)
+                .message(format!("`{other}` is not something a Weft script calls"))
+                .at(path, at(call.span), "here")
+                .help("a script calls `defineProps`, `defineEmits`, `defineOptions`, `ref` and `computed`"),
+        ),
+    }
+}
+
+/// `defineProps<{ post: Post; lines?: number }>()`.
+fn read_props(
+    path: &Path,
+    call: &ast::CallExpression,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let Some(members) = type_literal(call) else {
+        report.push(
+            Diagnostic::error(Code::PropTypeUnsupported)
+                .message("`defineProps` takes its props as a type")
+                .at(path, at(call.span), "here")
+                .help("write `defineProps<{ post: Post }>()`"),
+        );
+        return;
+    };
+
+    for member in members {
+        let ast::TSSignature::TSPropertySignature(property) = member else {
+            report.push(
+                Diagnostic::error(Code::PropTypeUnsupported)
+                    .message("a prop is a name and a type")
+                    .at(path, at(signature_span(member)), "here"),
+            );
+            continue;
+        };
+        let Some(name) = property
+            .key
+            .static_name()
+            .and_then(|n| n.as_str().map(ToOwned::to_owned))
+        else {
+            continue;
+        };
+        let Some(annotation) = &property.type_annotation else {
+            report.push(
+                Diagnostic::error(Code::PropTypeUnsupported)
+                    .message(format!("`{name}` has no type"))
+                    .at(path, at(property.span), "here")
+                    .help("every prop is typed, so the generated Swift and Kotlin agree"),
+            );
+            continue;
+        };
+        let span = at(property.span);
+        match lower_type(&annotation.type_annotation, &script.imports) {
+            Ok(mut ty) => {
+                if property.optional {
+                    ty = Type::optional(ty);
+                }
+                if declared(script, &name) {
+                    report.push(duplicate(path, &name, span));
+                    continue;
+                }
+                script.scope.bind(&name, Binding::Prop);
+                script.props.push(Prop {
+                    name,
+                    ty,
+                    default: None,
+                    doc: None,
+                    span,
+                });
+            }
+            Err(message) => report.push(
+                Diagnostic::error(Code::PropTypeUnsupported)
+                    .message(format!("`{name}` is {message}"))
+                    .at(path, span, "here")
+                    .help(
+                        "a prop is text, a number, a boolean, a union of string literals, an \
+                         imported model, a list of those, or a callback",
+                    ),
+            ),
+        }
+    }
+}
+
+/// `defineEmits<{ like: []; open: [id: string] }>()`.
+fn read_events(
+    path: &Path,
+    call: &ast::CallExpression,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let Some(members) = type_literal(call) else {
+        report.push(
+            Diagnostic::error(Code::PropTypeUnsupported)
+                .message("`defineEmits` takes its events as a type")
+                .at(path, at(call.span), "here")
+                .help("write `defineEmits<{ like: [] }>()`"),
+        );
+        return;
+    };
+
+    for member in members {
+        let ast::TSSignature::TSPropertySignature(property) = member else {
+            continue;
+        };
+        let Some(name) = property
+            .key
+            .static_name()
+            .and_then(|n| n.as_str().map(ToOwned::to_owned))
+        else {
+            continue;
+        };
+        let span = at(property.span);
+        let mut params = Vec::new();
+        if let Some(annotation) = &property.type_annotation
+            && let ast::TSType::TSTupleType(tuple) = &annotation.type_annotation
+        {
+            for (i, element) in tuple.element_types.iter().enumerate() {
+                let (label, ty) = match element {
+                    ast::TSTupleElement::TSNamedTupleMember(named) => (
+                        named.label.name.as_str().to_owned(),
+                        named.element_type.as_ts_type(),
+                    ),
+                    other => (format!("value{i}"), other.as_ts_type()),
+                };
+                let Some(ty) = ty else { continue };
+                match lower_type(ty, &script.imports) {
+                    Ok(ty) => params.push(Param { name: label, ty }),
+                    Err(message) => report.push(
+                        Diagnostic::error(Code::PropTypeUnsupported)
+                            .message(format!("the payload of `{name}` is {message}"))
+                            .at(path, span, "here"),
+                    ),
+                }
+            }
+        }
+        if declared(script, &name) {
+            report.push(duplicate(path, &name, span));
+            continue;
+        }
+        script.scope.bind(&name, Binding::Prop);
+        script.events.push(Event { name, params, span });
+    }
+}
+
+/// `const expanded = ref(false)`.
+fn read_state(
+    path: &Path,
+    name: &str,
+    call: &ast::CallExpression,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let span = at(call.span);
+    let Some(argument) = call.arguments.first().and_then(|a| a.as_expression()) else {
+        report.push(
+            Diagnostic::error(Code::StateTypeUnsupported)
+                .message(format!("`{name}` has no starting value"))
+                .at(path, span, "here")
+                .help("write `ref(false)`, so every platform can type the state"),
+        );
+        return;
+    };
+    let Some(initial) = literal(argument, span) else {
+        report.push(
+            Diagnostic::error(Code::StateTypeUnsupported)
+                .message(format!("`{name}` starts from something Weft cannot type"))
+                .at(path, span, "here")
+                .help("local state starts from text, a number, a boolean or a name"),
+        );
+        return;
+    };
+    let ty = match &initial {
+        Expr::Int { .. } => Type::Int,
+        Expr::Number { .. } => Type::Number,
+        Expr::Text { .. } => Type::Text,
+        // Only a literal reaches here, and a boolean is the one left.
+        _ => Type::Bool,
+    };
+    if declared(script, name) {
+        report.push(duplicate(path, name, span));
+        return;
+    }
+    script.scope.bind(name, Binding::State);
+    script.state.push(State {
+        name: name.to_owned(),
+        ty,
+        initial,
+        span,
+    });
+}
+
+/// `const label = computed(() => props.post.title)`.
+fn read_computed(
+    name: &str,
+    call: &ast::CallExpression,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    block: Text<'_>,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let (path, source, offset) = (block.path, block.source, block.offset);
+    let span = at(call.span);
+    let body = call
+        .arguments
+        .first()
+        .and_then(|a| a.as_expression())
+        .and_then(|e| match e {
+            ast::Expression::ArrowFunctionExpression(arrow) => Some(arrow),
+            _ => None,
+        })
+        .and_then(|arrow| arrow.get_expression());
+    let Some(body) = body else {
+        report.push(
+            Diagnostic::error(Code::UnsupportedStatement)
+                .message(format!("`{name}` is not a single expression"))
+                .at(path, span, "here")
+                .help("write `computed(() => props.post.title)`"),
+        );
+        return;
+    };
+
+    if declared(script, name) {
+        report.push(duplicate(path, name, span));
+        return;
+    }
+    // The body is lowered against the scope as it stands, so a computed value reads a prop or a
+    // piece of state declared above it, and never one declared below.
+    let expr =
+        match expr::lower_parsed(body, source, Span::new(offset, offset), &script.scope, path) {
+            Ok(expr) => expr,
+            Err(error) => {
+                report.push(error);
+                return;
+            }
+        };
+    script.scope.bind(name, Binding::Computed);
+    script.computed.push(Computed {
+        name: name.to_owned(),
+        ty: None,
+        expr,
+        span,
+    });
+}
+
+/// The type arguments of `defineProps<{...}>()`, when it has a single type literal.
+fn type_literal<'a>(call: &'a ast::CallExpression<'a>) -> Option<&'a [ast::TSSignature<'a>]> {
+    let arguments = call.type_arguments.as_ref()?;
+    let first = arguments.params.first()?;
+    match first {
+        ast::TSType::TSTypeLiteral(literal) => Some(&literal.members),
+        _ => None,
+    }
+}
+
+/// Lower a TypeScript type into the IR's type system.
+fn lower_type(ty: &ast::TSType, imports: &[Import]) -> Result<Type, String> {
+    Ok(match ty {
+        ast::TSType::TSStringKeyword(_) => Type::Text,
+        ast::TSType::TSNumberKeyword(_) => Type::Number,
+        ast::TSType::TSBooleanKeyword(_) => Type::Bool,
+        ast::TSType::TSArrayType(array) => Type::list(lower_type(&array.element_type, imports)?),
+        ast::TSType::TSTypeReference(reference) => {
+            let name = reference.type_name.to_string();
+            match name.as_str() {
+                // `Array<T>` and `ReadonlyArray<T>` are the same list to every platform.
+                "Array" | "ReadonlyArray" => {
+                    let inner = reference
+                        .type_arguments
+                        .as_ref()
+                        .and_then(|a| a.params.first())
+                        .ok_or_else(|| "a list with no element type".to_owned())?;
+                    Type::list(lower_type(inner, imports)?)
+                }
+                _ => {
+                    let module = imports
+                        .iter()
+                        .find(|import| import.name == name)
+                        .map_or_else(String::new, |import| import.module.clone());
+                    Type::Model { name, module }
+                }
+            }
+        }
+        ast::TSType::TSUnionType(union) => {
+            let mut cases = Vec::new();
+            let mut optional = false;
+            for member in &union.types {
+                match member {
+                    ast::TSType::TSLiteralType(literal) => match &literal.literal {
+                        ast::TSLiteral::StringLiteral(value) => {
+                            cases.push(value.value.as_str().unwrap_or_default().to_owned());
+                        }
+                        _ => return Err("a union of values Weft cannot name".to_owned()),
+                    },
+                    ast::TSType::TSUndefinedKeyword(_) | ast::TSType::TSNullKeyword(_) => {
+                        optional = true;
+                    }
+                    _ => return Err("a union of types rather than of names".to_owned()),
+                }
+            }
+            if cases.is_empty() {
+                return Err("a union with no names in it".to_owned());
+            }
+            let enumeration = Type::Enum { cases };
+            if optional {
+                Type::optional(enumeration)
+            } else {
+                enumeration
+            }
+        }
+        ast::TSType::TSFunctionType(function) => {
+            let mut params = Vec::new();
+            for parameter in &function.params.items {
+                let annotation = parameter
+                    .type_annotation
+                    .as_ref()
+                    .ok_or_else(|| "a callback with an untyped argument".to_owned())?;
+                params.push(lower_type(&annotation.type_annotation, imports)?);
+            }
+            Type::Callback { params }
+        }
+        ast::TSType::TSTypeOperatorType(_) | ast::TSType::TSConditionalType(_) => {
+            return Err("a type Weft cannot write in Swift and Kotlin".to_owned());
+        }
+        _ => return Err("a type Weft cannot write in Swift and Kotlin".to_owned()),
+    })
+}
+
+/// A literal starting value for a piece of state.
+fn literal(expression: &ast::Expression, span: Span) -> Option<Expr> {
+    Some(match expression {
+        ast::Expression::BooleanLiteral(value) => Expr::Bool {
+            value: value.value,
+            span,
+        },
+        ast::Expression::StringLiteral(value) => Expr::Text {
+            value: value.value.as_str().unwrap_or_default().to_owned(),
+            span,
+        },
+        ast::Expression::NumericLiteral(value) if value.value.fract() == 0.0 =>
+        {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "guarded: the value is whole"
+            )]
+            Expr::Int {
+                value: value.value as i64,
+                span,
+            }
+        }
+        ast::Expression::NumericLiteral(value) => Expr::Number {
+            value: value.value,
+            span,
+        },
+        _ => return None,
+    })
+}
+
+fn declared(script: &Script, name: &str) -> bool {
+    script.scope.binding(name).is_some()
+}
+
+fn duplicate(path: &Path, name: &str, span: Span) -> Diagnostic {
+    Diagnostic::error(Code::DuplicateDeclaration)
+        .message(format!("`{name}` is declared twice"))
+        .at(path, span, "and again here")
+        .help("props, events, state and computed values share one namespace")
+}
+
+fn statement_span(statement: &ast::Statement) -> oxc_span::Span {
+    use oxc_span::GetSpan as _;
+    statement.span()
+}
+
+fn expression_span(expression: &ast::Expression) -> oxc_span::Span {
+    use oxc_span::GetSpan as _;
+    expression.span()
+}
+
+fn signature_span(signature: &ast::TSSignature) -> oxc_span::Span {
+    use oxc_span::GetSpan as _;
+    signature.span()
+}

@@ -138,8 +138,29 @@ impl TokenSet {
                 "no `{}` tokens are declared at all",
                 token.kind.prefix()
             ));
+        } else {
+            // Nothing is close, so name what the group actually holds rather than guessing.
+            diagnostic = diagnostic.help(format!(
+                "the `{}` tokens are {}",
+                token.kind.prefix(),
+                Self::list(&names, 8)
+            ));
         }
         Err(diagnostic)
+    }
+
+    /// The names in a group, as a help line, with the tail summarised past `limit`.
+    fn list(names: &[String], limit: usize) -> String {
+        let shown: Vec<String> = names
+            .iter()
+            .take(limit)
+            .map(|name| format!("`{name}`"))
+            .collect();
+        if names.len() > limit {
+            format!("{}, and {} more", shown.join(", "), names.len() - limit)
+        } else {
+            shown.join(", ")
+        }
     }
 
     /// Check that a token fits where it is used, so a colour never lands on a spacing property.
@@ -404,6 +425,24 @@ mod tests {
             error.help.as_deref().unwrap().contains("color.surface"),
             "{error:?}"
         );
+    }
+
+    #[test]
+    fn a_name_nothing_is_close_to_lists_the_group() {
+        let set = set();
+        let error = set
+            .resolve(&token("space.enormous"), Path::new("a.ui.vue"), Span::ZERO)
+            .unwrap_err();
+        let help = error.help.as_deref().unwrap();
+        assert!(help.contains("`lg`"), "{help}");
+        assert!(help.contains("`md`"), "{help}");
+    }
+
+    #[test]
+    fn a_long_group_is_summarised_rather_than_printed_whole() {
+        let names: Vec<String> = (0..12).map(|i| format!("step{i}")).collect();
+        let listed = TokenSet::list(&names, 8);
+        assert!(listed.ends_with("and 4 more"), "{listed}");
     }
 
     #[test]

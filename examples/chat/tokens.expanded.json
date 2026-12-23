@@ -1,0 +1,12 @@
+{
+  "$description": "Wider spacing and larger text from the expanded width class upward.",
+  "space": {
+    "$type": "dimension",
+    "lg": { "$value": "28px" },
+    "xl": { "$value": "44px" }
+  },
+  "type": {
+    "$type": "typography",
+    "largeTitle": { "$value": { "fontSize": "40px", "fontWeight": "bold", "lineHeight": 1.2 } }
+  }
+}

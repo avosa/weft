@@ -16,6 +16,8 @@ path = "src/main.rs"
 weft-config = { workspace = true }
 weft-diag = { workspace = true }
 weft-ir = { workspace = true }
+weft-pass = { workspace = true }
+weft-read-vue = { workspace = true }
 weft-tokens = { workspace = true }
 clap = { workspace = true }
 
