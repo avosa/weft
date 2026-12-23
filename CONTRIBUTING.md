@@ -1,5 +1,18 @@
 # Contributing
 
+## Getting the toolchain
+
+One command, on a machine with no Rust at all:
+
+```sh
+sh tools/toolchain-sync
+```
+
+It fetches the pinned Rust, checks it against the digest the release channel publishes before
+unpacking a byte, installs it under `.local/rust`, and points git at `.githooks`. With Nix
+instead, `sh nix/ensure.sh develop` gives you the same toolchain in a shell, and installs Nix
+first if the machine has none.
+
 ## Before you push
 
 ```sh

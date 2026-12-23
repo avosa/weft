@@ -41,4 +41,7 @@ trivially_copy_pass_by_ref = "allow"
 [profile.release]
 lto = "thin"
 codegen-units = 1
-strip = true
+# Cargo would strip debug info by default here, which asks rustc for an LLVM tool the pinned
+# toolchain does not ship. A panic in a compiler is worth a readable backtrace; distribution
+# strips at packaging time with the platform's own tool.
+strip = "none"

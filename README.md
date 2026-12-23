@@ -64,12 +64,26 @@ $ weft explain E0200
 
 ## Install
 
-Weft is pre-release and builds from source.
+**Using Weft needs nothing but Weft.** No Rust, no Node, no JVM: the compiler is one static
+binary, and the code it writes is ordinary Swift, Kotlin and TypeScript your own build compiles.
+
+**Working on Weft** needs the toolchain, and one command installs it. Either way, you never
+install Rust yourself.
 
 ```sh
-cargo build --release
-./target/release/weft explain --list
+sh tools/toolchain-sync     # the pinned Rust in .local/rust, plus the git hooks
+sh tools/gate.sh            # formatting, lints, tests, the release build
 ```
+
+Or, with Nix, one shell with everything in it:
+
+```sh
+sh nix/ensure.sh develop    # installs Nix itself if the machine has none
+```
+
+The version is pinned in `.rust-version` and nowhere else, and the installer covers macOS, Linux
+with glibc or musl, Windows, FreeBSD and NetBSD, on every architecture the Rust channel
+publishes. [docs/toolchain.md](docs/toolchain.md) has the table.
 
 ## Licence
 

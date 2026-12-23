@@ -2,7 +2,7 @@
 
 Weft
 
-Copyright 2026 the Weft authors
+Copyright 2026 Webster Avosa, the Weft authors
 
 Licensed under the Apache License, Version 2.0. You may obtain a copy of the licence at
 <http://www.apache.org/licenses/LICENSE-2.0>.

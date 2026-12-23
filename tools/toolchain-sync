@@ -1,0 +1,149 @@
+#!/bin/sh
+# Installs the pinned Rust toolchain to a project-local prefix and wires the repo hooks, so a
+# machine with no Rust and no Nix needs one command. The pin lives in .rust-version and nowhere
+# else; the gate fails closed on a mismatch rather than linting with whatever is on PATH.
+set -eu
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+ver="$(tr -d ' \t\r\n' < "$root/.rust-version")"
+[ -n "$ver" ] || { echo "toolchain-sync: .rust-version is empty" >&2; exit 1; }
+
+# Every host the Rust release channel publishes a toolchain for. The triple decides the archive;
+# the extension and the binary suffix decide how it is unpacked and checked afterwards.
+case "$(uname -m)" in
+  arm64|aarch64) arch=aarch64 ;;
+  x86_64|amd64) arch=x86_64 ;;
+  armv7l|armv7) arch=armv7 ;;
+  riscv64) arch=riscv64gc ;;
+  i686|i386) arch=i686 ;;
+  *) arch="" ;;
+esac
+
+exe=
+case "$(uname -s)" in
+  Darwin)
+    vendor=apple-darwin
+    ;;
+  Linux)
+    # Alpine and other musl distributions need the musl toolchain; glibc is the default.
+    if (ldd --version 2>&1 || true) | grep -qi musl; then
+      vendor=unknown-linux-musl
+    elif [ "$arch" = armv7 ]; then
+      vendor=unknown-linux-gnueabihf
+    else
+      vendor=unknown-linux-gnu
+    fi
+    ;;
+  MINGW*|MSYS*|CYGWIN*|Windows_NT)
+    # The shell git ships for Windows. Visual Studio's ABI is the normal one; the GNU ABI is the
+    # fallback for a host that has no Visual Studio runtime.
+    vendor=pc-windows-msvc
+    exe=.exe
+    ;;
+  FreeBSD)
+    vendor=unknown-freebsd
+    ;;
+  NetBSD)
+    vendor=unknown-netbsd
+    ;;
+  *)
+    echo "toolchain-sync: unsupported host $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+
+[ -n "$arch" ] || { echo "toolchain-sync: unsupported architecture $(uname -m)" >&2; exit 1; }
+triple="$arch-$vendor"
+
+# Confirms the channel publishes this host before anything is downloaded, so an unsupported
+# combination is named rather than failing halfway through an unpack.
+published() {
+  curl --proto '=https' --tlsv1.2 -fsSI \
+    "https://static.rust-lang.org/dist/rust-$ver-$1.tar.xz.sha256" > /dev/null 2>&1
+}
+
+if ! published "$triple"; then
+  if [ "$vendor" = pc-windows-msvc ] && published "$arch-pc-windows-gnu"; then
+    triple="$arch-pc-windows-gnu"
+  else
+    echo "toolchain-sync: the Rust channel publishes no $ver toolchain for $triple" >&2
+    echo "toolchain-sync: see https://static.rust-lang.org/dist/ for the hosts it covers" >&2
+    exit 1
+  fi
+fi
+
+dest="$root/.local/rust/$ver"
+current="$root/.local/rust/current"
+
+# Points "current" at the version just installed: a junction on windows, where a symlink needs a
+# privilege a plain checkout does not have.
+link_current() {
+  if [ -n "$exe" ]; then
+    if [ -d "$current" ] || [ -L "$current" ]; then
+      cmd //c rmdir "$(cygpath -w "$current")" >/dev/null 2>&1 || {
+        echo "toolchain-sync: $current is not a junction; remove it and retry" >&2
+        exit 1
+      }
+    fi
+    cmd //c mklink //J "$(cygpath -w "$current")" "$(cygpath -w "$dest")" >/dev/null
+  else
+    ln -sfn "$dest" "$current"
+  fi
+}
+
+git -C "$root" config core.hooksPath .githooks
+
+if [ -x "$dest/bin/rustc$exe" ] && [ "$("$dest/bin/rustc$exe" --version | cut -d' ' -f2)" = "$ver" ]; then
+  link_current
+  echo "toolchain-sync: rust $ver already installed at $dest"
+  exit 0
+fi
+
+name="rust-$ver-$triple"
+url="https://static.rust-lang.org/dist/$name.tar.xz"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+echo "toolchain-sync: fetching rust $ver for $triple"
+curl --proto '=https' --tlsv1.2 -fsSL "$url" -o "$tmp/rust.tar.xz"
+curl --proto '=https' --tlsv1.2 -fsSL "$url.sha256" -o "$tmp/rust.sha256"
+
+# The digest the channel publishes, checked before a single byte is unpacked.
+expected="$(cut -d' ' -f1 < "$tmp/rust.sha256")"
+if command -v shasum >/dev/null 2>&1; then
+  actual="$(shasum -a 256 "$tmp/rust.tar.xz" | cut -d' ' -f1)"
+else
+  actual="$(sha256sum "$tmp/rust.tar.xz" | cut -d' ' -f1)"
+fi
+if [ "$expected" != "$actual" ]; then
+  echo "toolchain-sync: digest mismatch for $name" >&2
+  echo "  expected $expected" >&2
+  echo "  got      $actual" >&2
+  exit 1
+fi
+
+# bsdtar on Windows and tar on BSD both read xz; where neither does, xz itself is piped in.
+if ! tar -xJf "$tmp/rust.tar.xz" -C "$tmp" 2> /dev/null; then
+  xz -dc "$tmp/rust.tar.xz" | tar -x -C "$tmp"
+fi
+src="$tmp/$name"
+[ -d "$src" ] || { echo "toolchain-sync: $name is not inside the archive" >&2; exit 1; }
+
+rm -rf "$dest"
+mkdir -p "$dest"
+for component in rustc cargo "rust-std-$triple" rustfmt-preview clippy-preview; do
+  [ -d "$src/$component" ] || { echo "toolchain-sync: $component is missing" >&2; exit 1; }
+  cp -R "$src/$component/." "$dest/"
+done
+rm -f "$dest/manifest.in"
+
+for binary in rustc cargo rustfmt clippy-driver; do
+  [ -x "$dest/bin/$binary$exe" ] || {
+    echo "toolchain-sync: $binary did not install" >&2
+    exit 1
+  }
+done
+
+link_current
+echo "toolchain-sync: rust $ver installed at $dest"
+echo "toolchain-sync: add $current/bin to PATH, or run tools/gate.sh which finds it itself"

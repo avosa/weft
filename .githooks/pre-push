@@ -1,0 +1,6 @@
+#!/bin/sh
+# The whole gate before anything leaves the machine, including the release build.
+set -e
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+exec sh tools/gate.sh

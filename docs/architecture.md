@@ -97,3 +97,13 @@ version cannot compile.
 Every rule Weft enforces is one row in `crates/weft-diag/src/code.rs`, carrying the long form
 `weft explain` prints. Adding a rule means adding a row, which keeps the table in
 [diagnostics.md](diagnostics.md) and the editor message in step automatically.
+
+## The toolchain
+
+The Rust version is pinned in `.rust-version` and nowhere else. `rust-toolchain.toml` points
+rustup at it, `nix/rust.nix` fetches that exact release by the digest the channel publishes, and
+`tools/toolchain-sync` installs the same bytes under `.local/rust` on a machine with no Nix. The
+gate compares `cargo --version` against the pin and refuses to run against anything else, so a
+lint never passes on one machine and fails on another.
+
+Teams using Weft install none of this: they get a prebuilt binary, pinned by `weft.lock`.
