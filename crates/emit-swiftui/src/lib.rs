@@ -46,7 +46,7 @@ impl Emitter for SwiftUi {
         );
         w.blank();
         w.line("import SwiftUI");
-        for module in imported_modules(component) {
+        for module in imported_modules(component, context) {
             w.line(format!("import {module}"));
         }
         w.blank();
@@ -223,10 +223,12 @@ impl SwiftUi {
 ///
 /// A path with a slash or a leading `@` is a JavaScript package name, which Swift has no import
 /// for; those types come from the app's own module, so nothing is imported for them.
-fn imported_modules(component: &Component) -> Vec<String> {
+fn imported_modules(component: &Component, context: &Context<'_>) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
+    // A project that names the module for this target has said it once for every component.
+    let named = context.config.models.module(&Target::known(Target::IOS));
     for import in &component.imports {
-        let module = import.module.trim();
+        let module = named.unwrap_or(import.module.as_str()).trim();
         let is_swift_module = !module.is_empty()
             && !module.starts_with(['@', '.', '/'])
             && module

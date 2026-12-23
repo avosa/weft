@@ -78,27 +78,30 @@ impl Vue {
         if !runtime.is_empty() {
             w.line(format!("import {{ {} }} from 'vue'", runtime.join(", ")));
         }
+        // A project that names the module for this target has said it once for every component.
+        let named = context.config.models.module(&Target::known(Target::WEB));
         for import in &component.imports {
-            w.line(format!(
-                "import type {{ {} }} from '{}'",
-                import.name, import.module
-            ));
+            let module = named.unwrap_or(import.module.as_str());
+            if module.is_empty() {
+                continue;
+            }
+            w.line(format!("import type {{ {} }} from '{module}'", import.name));
         }
         let window = component.reads_window_width();
         if responsive || window {
-            let mut names: Vec<&str> = Vec::new();
+            let mut helpers: Vec<&str> = Vec::new();
             if responsive {
-                names.push("useWeftWidth");
+                helpers.push("useWeftWidth");
             }
             if window {
-                names.push("useWeftWindowWidth");
+                helpers.push("useWeftWindowWidth");
             }
             if responsive {
-                names.push("weftPick");
+                helpers.push("weftPick");
             }
             w.line(format!(
                 "import {{ {} }} from './weft-width'",
-                names.join(", ")
+                helpers.join(", ")
             ));
         }
         if !component.imports.is_empty() || !runtime.is_empty() || responsive || window {

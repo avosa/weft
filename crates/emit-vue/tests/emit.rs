@@ -50,6 +50,11 @@ fn adapters() -> pass::Adapters {
 }
 
 fn emit(source: &str) -> String {
+    emit_with(source, &config::Config::default())
+}
+
+/// Read a component through the Vue reader, run every pass, and emit Vue with this configuration.
+fn emit_with(source: &str, config: &config::Config) -> String {
     let mut report = Report::new();
     let path = Path::new("weft/components/Card.ui.vue");
     let mut component = read_vue::read(path, source, &mut report)
@@ -62,10 +67,9 @@ fn emit(source: &str) -> String {
         report.render(Color::Never, false)
     );
 
-    let config = config::Config::default();
     let context = Context {
         component: &component,
-        config: &config,
+        config,
         tokens: &tokens,
         adapters: &adapters,
         weft_version: "0.0.0",
@@ -305,5 +309,36 @@ fn a_switch_on_the_window_reads_the_window() {
     assert!(
         vue.contains("const weftWindowWidth = useWeftWindowWidth()"),
         "{vue}"
+    );
+}
+
+#[test]
+fn a_model_comes_from_the_module_the_project_names() {
+    let source = r#"
+<script setup lang="ts">
+import type { Post } from './wherever'
+
+const props = defineProps<{ post: Post }>()
+</script>
+
+<template>
+  <Text :type="type.body" :foreground="color.ink">{{ post.title }}</Text>
+</template>
+"#;
+    // Without a configured module, the component's own import is what it says.
+    assert!(
+        emit(source).contains("import type { Post } from './wherever'"),
+        "{}",
+        emit(source)
+    );
+
+    let mut config = config::Config::default();
+    config
+        .models
+        .set(ir::Target::known(ir::Target::WEB), "@app/models");
+    let written = emit_with(source, &config);
+    assert!(
+        written.contains("import type { Post } from '@app/models'"),
+        "{written}"
     );
 }

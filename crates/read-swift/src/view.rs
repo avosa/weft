@@ -471,7 +471,7 @@ impl View<'_> {
                 if let Some(radius) = modifier
                     .arguments
                     .iter()
-                    .find_map(|node| node.find("value_argument"))
+                    .find_map(|node| node.inner("value_argument"))
                 {
                     element.attributes.push(Attribute {
                         name: "radius".to_owned(),

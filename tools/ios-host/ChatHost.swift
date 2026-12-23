@@ -1,18 +1,7 @@
-// The app's own types, which Weft never writes: the model, and the two brand components the
-// adapter file names.
+// The app's own types, which Weft never writes: the two brand components the adapter file names.
+// The model lives in its own module, under ChatModels.
+import ChatModels
 import SwiftUI
-
-struct Conversation {
-    let id: String
-    let name: String
-    let time: String
-    let preview: String
-    let avatarUrl: String
-
-    static let weftPreview = Conversation(
-        id: "1", name: "Ada", time: "09:14", preview: "See you then", avatarUrl: ""
-    )
-}
 
 struct ChatAvatar: View {
     enum Size { case small, medium, large }

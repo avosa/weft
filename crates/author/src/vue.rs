@@ -36,8 +36,12 @@ fn script(out: &mut Writer, component: &Component) {
             .props
             .iter()
             .map(|prop| {
-                let optional = if prop.ty.is_optional() { "?" } else { "" };
-                format!("{}{optional}: {}", prop.name, ts_type(&prop.ty))
+                // An optional prop is marked once, by the question mark; adding `| undefined`
+                // as well says the same thing twice and reads back as a union of types.
+                match &prop.ty {
+                    Type::Optional { of } => format!("{}?: {}", prop.name, ts_type(of)),
+                    ty => format!("{}: {}", prop.name, ts_type(ty)),
+                }
             })
             .collect();
         out.line(format!(

@@ -65,6 +65,14 @@ fn strip(value: &mut serde_json::Value) {
             map.remove("span");
             map.remove("source");
             map.remove("language");
+            // The order attributes and handlers are written in carries no meaning, and each
+            // language writes them in whatever order it reads them back.
+            if let Some(serde_json::Value::Array(items)) = map.get_mut("attributes") {
+                items.sort_by_key(|item| item["name"].as_str().unwrap_or_default().to_owned());
+            }
+            if let Some(serde_json::Value::Array(items)) = map.get_mut("handlers") {
+                items.sort_by_key(|item| item["event"].as_str().unwrap_or_default().to_owned());
+            }
             for (_, inner) in map.iter_mut() {
                 strip(inner);
             }
@@ -76,6 +84,25 @@ fn strip(value: &mut serde_json::Value) {
         }
         _ => {}
     }
+}
+
+/// The first line that differs, with the lines around it.
+fn difference(before: &str, after: &str) -> String {
+    let left: Vec<&str> = before.lines().collect();
+    let right: Vec<&str> = after.lines().collect();
+    for index in 0..left.len().max(right.len()) {
+        let one = left.get(index).copied().unwrap_or("(nothing)");
+        let other = right.get(index).copied().unwrap_or("(nothing)");
+        if one == other {
+            continue;
+        }
+        let from = index.saturating_sub(5);
+        let mut out: Vec<String> = left[from..index].iter().map(|l| format!("  {l}")).collect();
+        out.push(format!("  was     {one}"));
+        out.push(format!("  reread  {other}"));
+        return out.join("\n");
+    }
+    "  the two differ only in length".to_owned()
 }
 
 /// One language name, for narrowing a run while a writer is being built.
@@ -98,10 +125,12 @@ fn every_fixture_survives_being_written_back_out() {
             let written = author::write(&component, &Language::known(language)).expect("written");
             let again = read(&path, &written, language);
 
-            assert_eq!(
-                stripped(&component),
-                stripped(&again),
-                "{name} in {language} changed when it was written back out:\n{written}"
+            let before = stripped(&component);
+            let after = stripped(&again);
+            assert!(
+                before == after,
+                "{name} in {language} changed when it was written back out:\n{}\n{written}",
+                difference(&before, &after)
             );
         }
     }
@@ -122,10 +151,12 @@ fn a_component_written_in_another_language_says_the_same_thing() {
             let path = directory.join(format!("{name}.{extension}"));
             let again = read(&path, &written, language.as_str());
 
-            assert_eq!(
-                conformance::normalised(&component),
-                conformance::normalised(&again),
-                "{name} says something different in {language}:\n{written}"
+            let before = conformance::normalised(&component);
+            let after = conformance::normalised(&again);
+            assert!(
+                before == after,
+                "{name} says something different in {language}:\n{}\n{written}",
+                difference(&before, &after)
             );
         }
     }

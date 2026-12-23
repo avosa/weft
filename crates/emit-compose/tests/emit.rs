@@ -63,6 +63,11 @@ fn adapters() -> pass::Adapters {
 }
 
 fn emit(source: &str, wide: bool) -> String {
+    emit_with(source, wide, &config::Config::default())
+}
+
+/// The same, with a configuration the test chooses.
+fn emit_with(source: &str, wide: bool, config: &config::Config) -> String {
     let mut report = Report::new();
     let path = Path::new("weft/components/Card.ui.vue");
     let mut component = read_vue::read(path, source, &mut report)
@@ -75,10 +80,9 @@ fn emit(source: &str, wide: bool) -> String {
         report.render(Color::Never, false)
     );
 
-    let config = config::Config::default();
     let context = Context {
         component: &component,
-        config: &config,
+        config,
         tokens: &tokens,
         adapters: &adapters,
         weft_version: "0.0.0",
@@ -350,4 +354,33 @@ fn the_support_carries_a_reader_for_the_window() {
         "{}",
         width.text
     );
+}
+
+#[test]
+fn a_model_is_imported_by_type_from_the_package_the_project_names() {
+    let source = r#"
+<script setup lang="ts">
+import type { Post } from '@app/models'
+
+const props = defineProps<{ post: Post }>()
+</script>
+
+<template>
+  <Text :type="type.body" :foreground="color.ink">{{ post.title }}</Text>
+</template>
+"#;
+    // A JavaScript package name is no Kotlin package, so nothing is imported for it.
+    assert!(
+        !emit(source, false).contains("import @"),
+        "{}",
+        emit(source, false)
+    );
+
+    let mut config = config::Config::default();
+    config
+        .models
+        .set(ir::Target::known(ir::Target::ANDROID), "com.app.models");
+    let written = emit_with(source, false, &config);
+    // Kotlin imports the type, not the package it is in.
+    assert!(written.contains("import com.app.models.Post"), "{written}");
 }
