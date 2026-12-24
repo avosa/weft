@@ -41,8 +41,8 @@ fun EmptyChat(
         ) {
             Spacer(Modifier.weight(1f))
             WeftImage(contentDescription = null, modifier = Modifier.clearAndSetSemantics {})
-            Text("$title", style = WeftType.largeTitle(weftWidth), color = WeftColor.ink)
-            Text("$detail", style = WeftType.body, color = WeftColor.inkMuted)
+            Text(title, style = WeftType.largeTitle(weftWidth), color = WeftColor.ink)
+            Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
             Text(t("chat.nothing.here.yet"), style = WeftType.footnote, color = WeftColor.inkMuted)
             Button(
                 onClick = { onStart() },
@@ -50,7 +50,7 @@ fun EmptyChat(
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .semantics { contentDescription = action },
             ) {
-                Text("$action", style = WeftType.headline, color = WeftColor.onAccent)
+                Text(action, style = WeftType.headline, color = WeftColor.onAccent)
             }
             Spacer(Modifier.weight(1f))
         }

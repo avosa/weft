@@ -15,10 +15,10 @@ struct ChatShell: View {
                 switch weftWindowWidth {
                 case .compact, .medium:
                     VStack(spacing: WeftSpace.md) {
-                        Text("\(title)")
+                        Text(title)
                             .weftType(WeftType.headline)
                             .foregroundStyle(WeftColor.ink)
-                        Text("\(detail)")
+                        Text(detail)
                             .weftType(WeftType.body)
                             .foregroundStyle(WeftColor.inkMuted)
                         Button(action: { onCompose() }, label: {
@@ -36,7 +36,7 @@ struct ChatShell: View {
                 case .expanded, .large, .xlarge:
                     HStack(spacing: WeftSpace.lg(weftWidth)) {
                         VStack(spacing: WeftSpace.sm) {
-                            Text("\(title)")
+                            Text(title)
                                 .weftType(WeftType.largeTitle(weftWidth))
                                 .foregroundStyle(WeftColor.ink)
                             Button(action: { onCompose() }, label: {
@@ -49,7 +49,7 @@ struct ChatShell: View {
                                 .accessibilityLabel("Compose")
                         }
                             .frame(maxWidth: 320)
-                        Text("\(detail)")
+                        Text(detail)
                             .weftType(WeftType.body)
                             .foregroundStyle(WeftColor.inkMuted)
                     }

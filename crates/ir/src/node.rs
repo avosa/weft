@@ -380,6 +380,13 @@ pub fn draws_optional(expr: &Expr, optionals: &[String]) -> bool {
     matches!(expr, Expr::Ref { name, path, .. } if path.is_empty() && optionals.contains(name))
 }
 
+/// Whether the expression is already text, so drawing it needs no template around it. A bare
+/// reference is text when the name it reads holds text.
+pub fn draws_plain_text(expr: &Expr, texts: &[String]) -> bool {
+    expr.is_text()
+        || matches!(expr, Expr::Ref { name, path, .. } if path.is_empty() && texts.contains(name))
+}
+
 /// A piece of text, which may be interrupted by interpolation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "part", rename_all = "snake_case")]

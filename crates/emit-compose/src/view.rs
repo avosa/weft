@@ -33,6 +33,8 @@ pub struct View<'a> {
     pub tokens: &'a tokens::TokenSet,
     /// Every prop and derived value that may be absent, so text drawn from one falls back.
     pub optionals: &'a [String],
+    /// The names that already hold text, so drawing one needs no template around it.
+    pub texts: &'a [String],
 }
 
 impl View<'_> {
@@ -43,6 +45,7 @@ impl View<'_> {
             adapters: self.adapters,
             tokens: self.tokens,
             optionals: self.optionals,
+            texts: self.texts,
         }
     }
 
@@ -51,7 +54,10 @@ impl View<'_> {
         match node {
             Node::Element { element } => self.element(w, element),
             Node::Text { parts, .. } => {
-                w.line(format!("Text({})", text_literal(parts, self.optionals)));
+                w.line(format!(
+                    "Text({})",
+                    text_literal(parts, self.optionals, self.texts)
+                ));
             }
             Node::Conditional {
                 branches, fallback, ..
@@ -230,7 +236,9 @@ impl View<'_> {
                     .children
                     .iter()
                     .find_map(|child| match child {
-                        Node::Text { parts, .. } => Some(text_literal(parts, self.optionals)),
+                        Node::Text { parts, .. } => {
+                            Some(text_literal(parts, self.optionals, self.texts))
+                        }
                         _ => None,
                     })
                     .unwrap_or_else(|| quoted(""));
@@ -680,11 +688,15 @@ fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<Strin
 }
 
 /// A run of text, with interpolation, as one Kotlin string template.
-fn text_literal(parts: &[TextPart], optionals: &[String]) -> String {
+fn text_literal(parts: &[TextPart], optionals: &[String], texts: &[String]) -> String {
     // A phrase is already text, so wrapping it in a template would say the same thing twice.
     if let [TextPart::Interpolation { expr }] = parts
-        && expr.is_text()
+        && ir::draws_plain_text(expr, texts)
     {
+        // A value that may be absent draws as nothing rather than as "null".
+        if ir::draws_optional(expr, optionals) {
+            return format!(r#"{} ?: """#, expr::write(expr));
+        }
         return expr::write(expr);
     }
     let mut out = String::from("\"");

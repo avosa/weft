@@ -40,8 +40,8 @@ fun ChatShell(
                             .background(WeftColor.surface),
                         verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
                     ) {
-                        Text("$title", style = WeftType.headline, color = WeftColor.ink)
-                        Text("$detail", style = WeftType.body, color = WeftColor.inkMuted)
+                        Text(title, style = WeftType.headline, color = WeftColor.ink)
+                        Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
                         Button(
                             onClick = { onCompose() },
                             modifier = Modifier
@@ -65,7 +65,7 @@ fun ChatShell(
                             verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
                         ) {
                             Text(
-                                "$title",
+                                title,
                                 style = WeftType.largeTitle(weftWidth),
                                 color = WeftColor.ink,
                             )
@@ -78,7 +78,7 @@ fun ChatShell(
                                 Text("New", style = WeftType.headline, color = WeftColor.accent)
                             }
                         }
-                        Text("$detail", style = WeftType.body, color = WeftColor.inkMuted)
+                        Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
                     }
                 }
             }

@@ -245,6 +245,22 @@ impl Component {
             })
     }
 
+    /// Every prop and piece of state that already holds text, by name. A value that is text does
+    /// not need a template around it to be drawn as text.
+    pub fn text_names(&self) -> Vec<String> {
+        self.props
+            .iter()
+            .filter(|prop| prop.ty.holds_text())
+            .map(|prop| prop.name.clone())
+            .chain(
+                self.computed
+                    .iter()
+                    .filter(|one| one.ty.as_ref().is_some_and(crate::Type::holds_text))
+                    .map(|one| one.name.clone()),
+            )
+            .collect()
+    }
+
     /// Every prop and piece of state that may be absent, by name.
     pub fn optional_names(&self) -> Vec<String> {
         self.props

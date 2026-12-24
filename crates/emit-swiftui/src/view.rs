@@ -19,12 +19,14 @@ pub struct View<'a> {
     pub siblings: &'a [ir::Component],
     /// Every prop and derived value that may be absent, so text drawn from one falls back.
     pub optionals: &'a [String],
+    /// The names that already hold text, so drawing one needs no interpolation around it.
+    pub texts: &'a [String],
 }
 
 impl View<'_> {
     /// A run of text, with whatever may be absent in it falling back to nothing.
     fn text(&self, parts: &[TextPart]) -> String {
-        text_literal(parts, self.optionals)
+        text_literal(parts, self.optionals, self.texts)
     }
 
     /// Write one node and the modifiers on it.
@@ -546,11 +548,15 @@ fn value_text(value: &Value) -> String {
 }
 
 /// A run of text, with interpolation, as one Swift string literal.
-fn text_literal(parts: &[TextPart], optionals: &[String]) -> String {
+fn text_literal(parts: &[TextPart], optionals: &[String], texts: &[String]) -> String {
     // A phrase is already text, so wrapping it in an interpolation would say the same thing twice.
     if let [TextPart::Interpolation { expr }] = parts
-        && expr.is_text()
+        && ir::draws_plain_text(expr, texts)
     {
+        // A value that may be absent draws as nothing rather than as "Optional(...)".
+        if ir::draws_optional(expr, optionals) {
+            return format!(r#"{} ?? """#, expr::write(expr));
+        }
         return expr::write(expr);
     }
     let mut out = String::from("\"");

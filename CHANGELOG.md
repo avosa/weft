@@ -228,6 +228,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A value that is already text was drawn through a template.** A prop of type text came out as
+  `Text("\(title)")` and `Text("$title")` rather than `Text(title)`, allocating a string on every
+  draw to say what the value already said.
+
 - **A stack sat differently on each platform.** With nothing said about its alignment, a column
   centred its children on `SwiftUI`, started them on Compose and stretched them on the web. Every
   stack now states the cross-axis centre the reference platform draws.

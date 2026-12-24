@@ -148,6 +148,7 @@ impl Compose {
             adapters: context.adapters,
             tokens: context.tokens,
             optionals: &component.optional_names(),
+            texts: &component.text_names(),
         };
         // The space the parent gave, not the window, so a component adapts to its container. A
         // component that switches on the window asks for a second reader for that.

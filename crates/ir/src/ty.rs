@@ -174,6 +174,15 @@ impl Type {
         }
     }
 
+    /// Whether the type holds text, whether or not it may be absent.
+    pub fn holds_text(&self) -> bool {
+        match self {
+            Self::Text => true,
+            Self::Optional { of } => of.holds_text(),
+            _ => false,
+        }
+    }
+
     /// Whether a value of this type may be absent.
     pub fn is_optional(&self) -> bool {
         matches!(self, Self::Optional { .. })
