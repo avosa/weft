@@ -240,6 +240,14 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **The shell lint skipped itself on a machine without shellcheck** and still reported the gate as
+  passed, so the same scripts went green locally and red on a runner that has it. A missing linter
+  is now a failure with the line that installs it, and three findings it had been hiding are fixed:
+  a markdown backtick read as a substitution, `ls` used to count files, and a program embedded in a
+  quoted string, which is a file of its own now.
+- **Four checks passed when the tool they drive was broken.** A tool that is absent cannot run,
+  which is a skip; a tool that is present and fails is a failure.
+
 - **The Gradle plugin ignored the root it was given.** `weft { root = ... }` was read for the task
   but not for finding `weft.config`, the binary or the output directory, each of which walked up
   from the module instead, so a project whose shared source sits beside the app rather than inside

@@ -3,6 +3,9 @@
 # consumer package; the Vite plugin is type-checked against Vite's own types; the Gradle plugin is
 # compiled where a Gradle is available. Each check says so and skips where its tool is absent.
 set -eu
+
+# A tool that is absent cannot run, and that is a skip. A tool that is present and fails is a
+# failure: a check that passes when the thing it checks is broken is worse than no check.
 cd "$(dirname "$0")/.."
 
 if [ -x ".local/rust/current/bin/cargo" ]; then
@@ -70,7 +73,9 @@ CONFIG
             exit 1
         fi
     else
-        echo "verify-plugins: vite could not run; that check was skipped" >&2
+        echo "verify-plugins: vite is installed and the build failed" >&2
+        rm -rf "$work"
+        exit 1
     fi
 
     # The dev server's watcher is the half a person works against, so it is driven too: the
@@ -92,7 +97,8 @@ if command -v gradle > /dev/null 2>&1; then
     if (cd plugins/gradle && gradle --quiet build > /dev/null 2>&1); then
         echo "verify-plugins: the Gradle plugin compiled"
     else
-        echo "verify-plugins: gradle could not build; the check was skipped" >&2
+        echo "verify-plugins: gradle is installed and the plugin did not compile" >&2
+        exit 1
     fi
 
     # Compiling a plugin says nothing about whether its task generates, so the task is run
@@ -136,7 +142,9 @@ SETTINGS
             ;;
         esac
     else
-        echo "verify-plugins: gradle could not run the task; that check was skipped" >&2
+        echo "verify-plugins: gradle is installed and weftGenerate failed" >&2
+        rm -rf "$work"
+        exit 1
     fi
     rm -rf "$work"
 else

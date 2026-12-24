@@ -39,7 +39,8 @@ xcrun --sdk iphonesimulator swiftc -emit-module \
     -module-name ChatModels -emit-module-path "$work/modules/ChatModels.swiftmodule" \
     tools/ios-host/ChatModels/*.swift
 
-echo "verify-ios: typechecking $(ls "$work"/*.swift | wc -l | tr -d ' ') files for $target"
+count="$(find "$work" -maxdepth 1 -name '*.swift' | wc -l | tr -d ' ')"
+echo "verify-ios: typechecking $count files for $target"
 xcrun --sdk iphonesimulator swiftc -typecheck \
     -sdk "$sdk" -target "$target" -swift-version 6 -D DEBUG \
     -I "$work/modules" \

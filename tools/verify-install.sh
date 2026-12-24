@@ -126,7 +126,8 @@ BUILD
         installed || { echo "verify-install: weftInstall installed nothing runnable" >&2; exit 1; }
         echo "verify-install: it installs what the lock pins"
     else
-        echo "verify-install: gradle could not run the task; the check was skipped" >&2
+        echo "verify-install: gradle is installed and the task failed" >&2
+        exit 1
     fi
 else
     echo "verify-install: no gradle; the Gradle task was not run" >&2

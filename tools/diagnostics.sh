@@ -15,8 +15,11 @@ out=$(mktemp)
     echo
     echo "| Code | What it means |"
     echo "| --- | --- |"
+    # A markdown code span is backticks around the code, and a backtick inside a format string
+    # reads as a substitution, so the character is a value rather than part of the format.
+    tick='`'
     ./target/debug/weft explain --list | while read -r code title; do
-        printf '| `%s` | %s |\n' "$code" "$title"
+        printf '| %s%s%s | %s |\n' "$tick" "$code" "$tick" "$title"
     done
 } > "$out"
 
