@@ -443,18 +443,12 @@ impl View<'_> {
             .map(|attribute| {
                 // Weft counts in one number type, and Kotlin reads `20` as an `Int`. Everything a
                 // component is given is that number type, except the few things that are counts.
-                let value = self.value(attribute);
                 let counted = matches!(attribute.name.as_str(), "line-limit" | "lineLimit");
-                let value = if !counted
-                    && matches!(
-                        attribute.value.base(),
-                        Some(Value::Expr {
-                            expr: Expr::Int { .. }
-                        })
-                    ) {
-                    format!("{value}.0")
-                } else {
-                    value
+                let value = match (counted, attribute.value.base()) {
+                    (false, Some(Value::Expr { expr })) => {
+                        as_number(expr).unwrap_or_else(|| self.value(attribute))
+                    }
+                    _ => self.value(attribute),
                 };
                 format!("{} = {}", camel_from_kebab(&attribute.name), value)
             })
@@ -856,6 +850,34 @@ fn keyword_of(attribute: &Attribute) -> String {
     match attribute.value.base() {
         Some(Value::Keyword { keyword }) => keyword.clone(),
         _ => "center".to_owned(),
+    }
+}
+
+/// An expression in a number's position, where a whole number has to say it is one: Kotlin reads
+/// `20` as an `Int`, and an `Int` is not a `Double`. Only the arms of a conditional are in that
+/// position; its condition is a condition. `None` where nothing in it is a bare whole number.
+fn as_number(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Int { value, .. } => Some(format!("{value}.0")),
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => {
+            let then_text = as_number(then);
+            let otherwise_text = as_number(otherwise);
+            if then_text.is_none() && otherwise_text.is_none() {
+                return None;
+            }
+            Some(format!(
+                "if ({}) {} else {}",
+                expr::write(condition),
+                then_text.unwrap_or_else(|| expr::write(then)),
+                otherwise_text.unwrap_or_else(|| expr::write(otherwise)),
+            ))
+        }
+        _ => None,
     }
 }
 

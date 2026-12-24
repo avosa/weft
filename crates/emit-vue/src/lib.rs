@@ -227,9 +227,10 @@ impl Vue {
         let writer = template::Template {
             adapters: context.adapters,
             optionals: &context.component.optional_names(),
+            name: &context.component.name,
         };
         w.line("<template>");
-        w.indented(|w| writer.node(w, &context.component.body));
+        w.indented(|w| writer.root(w, &context.component.body));
         w.line("</template>");
     }
 }

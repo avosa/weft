@@ -19,6 +19,9 @@ pub struct Template<'a> {
     pub adapters: &'a Adapters,
     /// Every prop and derived value that may be absent, so text drawn from one falls back.
     pub optionals: &'a [String],
+    /// What this component is called, which its own root element carries as a class so a
+    /// stylesheet or a test can address one shared component rather than a stack in general.
+    pub name: &'a str,
 }
 
 /// One attribute as it is written on an element.
@@ -59,6 +62,42 @@ impl Written {
 
 impl Template<'_> {
     /// Write one node.
+    /// The component's own body, whose outermost element carries the component's name as a class
+    /// so a stylesheet or a test can address this one component rather than a stack in general.
+    pub fn root(&self, w: &mut Writer, node: &Node) {
+        let own = Written::plain("class", format!("weft-{}", kebab(self.name)));
+        match node {
+            Node::Element { element } => self.element(w, element, &[own]),
+            Node::Conditional {
+                branches, fallback, ..
+            } => {
+                for (i, branch) in branches.iter().enumerate() {
+                    let directive = if i == 0 { "v-if" } else { "v-else-if" };
+                    let attribute = Written::plain(directive, expr::write(&branch.condition));
+                    self.branch(
+                        w,
+                        &branch.body,
+                        &[
+                            attribute,
+                            Written::plain("class", format!("weft-{}", kebab(self.name))),
+                        ],
+                    );
+                }
+                if let Some(fallback) = fallback {
+                    self.branch(
+                        w,
+                        fallback,
+                        &[
+                            Written::bare("v-else"),
+                            Written::plain("class", format!("weft-{}", kebab(self.name))),
+                        ],
+                    );
+                }
+            }
+            other => self.node(w, other),
+        }
+    }
+
     pub fn node(&self, w: &mut Writer, node: &Node) {
         match node {
             Node::Element { element } => self.element(w, element, &[]),
@@ -140,9 +179,32 @@ impl Template<'_> {
     /// Write one element, its attributes and its children.
     fn element(&self, w: &mut Writer, element: &Element, extra: &[Written]) {
         let (tag, own) = self.open(element);
-        // A directive reads first, as Vue's own style guide has it.
-        let mut attributes: Vec<String> = extra.iter().map(Written::text).collect();
-        attributes.extend(own);
+        // A directive reads first, as Vue's own style guide has it. An element can be handed a
+        // class from outside and carry one of its own; HTML has one class attribute, so the two
+        // are written as one list of words.
+        let outer_class = extra
+            .iter()
+            .find(|a| a.name == "class")
+            .and_then(|a| a.value.clone());
+        let mut attributes: Vec<String> = extra
+            .iter()
+            .filter(|a| a.name != "class")
+            .map(Written::text)
+            .collect();
+        for written in own {
+            match (&outer_class, written.strip_prefix("class=\"")) {
+                (Some(outer), Some(rest)) => {
+                    let inner = rest.trim_end_matches('"');
+                    attributes.push(format!("class=\"{outer} {inner}\""));
+                }
+                _ => attributes.push(written),
+            }
+        }
+        if let Some(outer) = &outer_class
+            && !attributes.iter().any(|a| a.starts_with("class=\""))
+        {
+            attributes.push(format!("class=\"{outer}\""));
+        }
 
         let inline = element.kind.primitive() == Some(Primitive::Text);
         let children: Vec<&Node> = element
@@ -537,6 +599,22 @@ fn tag_of(primitive: Primitive) -> &'static str {
         | Primitive::Scroll
         | Primitive::Spacer => "div",
     }
+}
+
+/// A component's name as one CSS word: `HighlightRow` reads `highlight-row`.
+fn kebab(name: &str) -> String {
+    let mut out = String::with_capacity(name.len() + 4);
+    for (i, c) in name.chars().enumerate() {
+        if c.is_uppercase() {
+            if i > 0 {
+                out.push('-');
+            }
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// The class a primitive carries, which the generated stylesheet styles once.
