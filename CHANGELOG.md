@@ -240,6 +240,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A picture on iOS bypassed the app's own loader.** The generated support file reached for
+  `AsyncImage` directly, so every picture a shared component drew was fetched and decoded again
+  outside the app's cache. It now calls `weftImageLoader`, as the Compose support already did.
+
 - **A token inside an expression called a helper that does not exist.** Written in a condition
   rather than as a plain value, a colour came out of the Vue emitter as `token('color.fg')`. It is
   the same custom property it is anywhere else, so the browser reads the variable.

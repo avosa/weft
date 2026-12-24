@@ -423,7 +423,6 @@ fn window_width_reader(w: &mut Writer) {
 
 /// The small views the primitives lean on, and the colour and type helpers.
 fn views(context: &SupportContext<'_>, target: &Target) -> String {
-    let ios_min = context.config.targets.ios_min.major();
     let mut w = Writer::spaces();
     w.line(head(context, target));
     w.line("import SwiftUI");
@@ -432,7 +431,7 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     text_style(&mut w);
     w.blank();
-    image_view(&mut w, ios_min);
+    image_view(&mut w);
     w.finish()
 }
 
@@ -508,10 +507,11 @@ fn text_style(w: &mut Writer) {
 }
 
 /// The one view behind the `Image` primitive, covering a URL and the asset catalogue.
-fn image_view(w: &mut Writer, ios_min: u32) {
+fn image_view(w: &mut Writer) {
     w.comment(
         "/// ",
-        "A picture from a URL or from the asset catalogue, so one primitive covers both.",
+        "A picture from a URL or from the asset catalogue, so one primitive covers both. A URL \
+         needs a loader the app chooses, which is what `weftImageLoader` is for.",
     );
     w.block("public struct WeftImage: View {", "}", |w| {
         w.line("public enum Fit: Sendable { case fill, fit }");
@@ -533,17 +533,9 @@ fn image_view(w: &mut Writer, ios_min: u32) {
         w.block("public var body: some View {", "}", |w| {
             w.line("if let url {");
             w.indented(|w| {
-                if ios_min >= 15 {
-                    w.block("AsyncImage(url: url) { image in", "}", |w| {
-                        w.line("image.resizable().aspectRatio(contentMode: mode)");
-                    });
-                    w.indented(|w| {
-                        w.line("placeholder: { Color.clear }");
-                    });
-                } else {
-                    // AsyncImage arrived in iOS 15; below it the host supplies the loader.
-                    w.line("Color.clear");
-                }
+                // How a picture is loaded is the app's: its cache, its decode size, its
+                // placeholder. `weftImageLoader` is where the app says so.
+                w.line("weftImageLoader(url, mode)");
             });
             w.line("} else if let name {");
             w.indented(|w| w.line("Image(name).resizable().aspectRatio(contentMode: mode)"));

@@ -17,3 +17,15 @@ struct ChatAvatar: View {
 struct UnreadDot: View {
     var body: some View { Circle().fill(WeftColor.unread).frame(width: 8, height: 8) }
 }
+
+/// How a picture is loaded is the app's: its cache, its decode size, its placeholder. The support
+/// file calls this and decides nothing itself.
+@MainActor
+@ViewBuilder
+func weftImageLoader(_ url: URL, _ mode: ContentMode) -> some View {
+    AsyncImage(url: url) { image in
+        image.resizable().aspectRatio(contentMode: mode)
+    } placeholder: {
+        Color.clear
+    }
+}

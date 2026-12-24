@@ -52,7 +52,8 @@ public extension View {
     }
 }
 
-/// A picture from a URL or from the asset catalogue, so one primitive covers both.
+/// A picture from a URL or from the asset catalogue, so one primitive covers both. A URL needs
+/// a loader the app chooses, which is what `weftImageLoader` is for.
 public struct WeftImage: View {
     public enum Fit: Sendable { case fill, fit }
 
@@ -68,10 +69,7 @@ public struct WeftImage: View {
 
     public var body: some View {
         if let url {
-            AsyncImage(url: url) { image in
-                image.resizable().aspectRatio(contentMode: mode)
-            }
-                placeholder: { Color.clear }
+            weftImageLoader(url, mode)
         } else if let name {
             Image(name).resizable().aspectRatio(contentMode: mode)
         } else {
