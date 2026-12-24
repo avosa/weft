@@ -17,7 +17,9 @@ root="$(pwd)"
 cargo build --quiet --bin weft
 weft="$root/target/debug/weft"
 
-if command -v swift > /dev/null 2>&1; then
+# Generated SwiftUI only compiles where SwiftUI exists, which is Apple's platforms. Linux ships a
+# Swift of its own and no SwiftUI, so a Linux runner has a `swift` that cannot build this at all.
+if [ "$(uname -s)" = Darwin ] && command -v swift > /dev/null 2>&1; then
     echo "verify-plugins: SwiftPM"
     log="$(mktemp)"
     # Release, because `#Preview` needs the macro plugin a command-line SwiftPM has no server
@@ -33,7 +35,7 @@ if command -v swift > /dev/null 2>&1; then
     test -n "$(find tools/swiftpm-host/.build/plugins -name 'Hello.swift' -print -quit)"
     echo "verify-plugins: the SwiftPM plugin ran and its output compiled"
 else
-    echo "verify-plugins: no swift; the SwiftPM check was skipped" >&2
+    echo "verify-plugins: no SwiftUI on $(uname -s); the SwiftPM check was skipped" >&2
 fi
 
 if command -v bun > /dev/null 2>&1; then

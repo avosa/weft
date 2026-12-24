@@ -1,7 +1,35 @@
 # Installing Weft
 
-Three ways in, for three different people. All of them pin: the version a project uses is written
-in `weft.lock`, and every path below reads it from there.
+## Today: from source
+
+**Weft has no release yet.** Nothing is published: there is no archive to download, no npm package
+and no version for `weft.lock` to pin, so every installer below reports that it has nothing to
+fetch. Until the first version is cut, build the compiler:
+
+```sh
+git clone https://github.com/avosa/weft && cd weft
+cargo build --release          # target/release/weft
+```
+
+Then point your project at it. Each build plugin takes the path, and all three read the `WEFT`
+variable first:
+
+```sh
+WEFT=/path/to/weft/target/release/weft
+```
+
+```kotlin
+// build.gradle.kts
+weft { binary.set("/path/to/weft/target/release/weft") }
+```
+
+```ts
+// vite.config.ts
+weft({ binary: '/path/to/weft/target/release/weft' })
+```
+
+The rest of this page is how installing works once there is a version to install, which is when
+the first application using Weft ships.
 
 ## A team that writes components
 

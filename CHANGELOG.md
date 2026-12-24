@@ -240,6 +240,14 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **The SwiftPM check ran on Linux, where there is no SwiftUI to compile against.** Linux ships a
+  Swift of its own, so the check was gated on the wrong thing: it is an Apple-platform check and
+  now says so.
+- **The install documentation described a Weft that has no release.** There is no archive, no npm
+  package and no version to pin, so every path in it failed. Both the README and `docs/install.md`
+  lead with building from source, and `tools/weft-sync` says the same rather than pointing at a
+  command that would pin a version nothing can resolve.
+
 - **The shell lint skipped itself on a machine without shellcheck** and still reported the gate as
   passed, so the same scripts went green locally and red on a runner that has it. A missing linter
   is now a failure with the line that installs it, and three findings it had been hiding are fixed:

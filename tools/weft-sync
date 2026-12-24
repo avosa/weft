@@ -22,8 +22,13 @@ if [ -z "$ver" ] && [ -f "$lock" ]; then
     ver="$(sed -n 's/^weft *= *"\([^"]*\)".*/\1/p' "$lock" | head -1)"
 fi
 if [ -z "$ver" ]; then
-    echo "weft-sync: no version given and no weft.lock to read one from" >&2
-    echo "weft-sync: run \`weft upgrade --write\`, or name a version: sh tools/weft-sync 0.1.0" >&2
+    # Weft is unreleased, so there is nothing to fetch yet and no version to pin. Say so, rather
+    # than pointing at a command that would write a pin nothing can resolve.
+    echo "weft-sync: Weft has no release yet, so there is nothing to install." >&2
+    echo "weft-sync: build it from source instead:" >&2
+    echo "weft-sync:   git clone https://github.com/avosa/weft && cd weft && cargo build --release" >&2
+    echo "weft-sync: then point your build at target/release/weft, or set WEFT to it." >&2
+    echo "weft-sync: once a version exists, weft.lock pins it and this installs that." >&2
     exit 1
 fi
 
