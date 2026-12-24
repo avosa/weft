@@ -319,6 +319,18 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // One word heavier than its line. Weft names weights as `SwiftUI` does, so the
+            // Kotlin member comes back to that name.
+            Some("fontWeight") => {
+                let member = value.text().trim().rsplit('.').next().unwrap_or("").to_owned();
+                element.attributes.push(Attribute {
+                    name: "weight".to_owned(),
+                    value: ir::Responsive::uniform(ir::Value::Keyword {
+                        keyword: weft_weight(&member).to_owned(),
+                    }),
+                    span: node.span(),
+                });
+            }
             Some("maxLines") => {
                 element.attributes.push(Attribute {
                     name: "line-limit".to_owned(),
@@ -933,4 +945,19 @@ fn text_parts(
         });
     }
     Ok(parts)
+}
+
+/// The weight name Weft uses for a Compose `FontWeight` member.
+fn weft_weight(member: &str) -> &'static str {
+    match member {
+        "Thin" => "thin",
+        "ExtraLight" => "ultraLight",
+        "Light" => "light",
+        "Medium" => "medium",
+        "SemiBold" => "semibold",
+        "Bold" => "bold",
+        "ExtraBold" => "heavy",
+        "Black" => "black",
+        _ => "regular",
+    }
 }

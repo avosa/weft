@@ -268,6 +268,12 @@ impl View<'_> {
                 {
                     arguments.push(format!("color = {}", self.value(color)));
                 }
+                if let Some(weight) = element.attribute("weight") {
+                    arguments.push(format!(
+                        "fontWeight = FontWeight.{}",
+                        compose_weight(&keyword_of(weight))
+                    ));
+                }
                 if let Some(limit) = element.attribute("line-limit") {
                     arguments.push(format!("maxLines = {}", self.value(limit)));
                     arguments.push("overflow = TextOverflow.Ellipsis".to_owned());
@@ -819,6 +825,21 @@ fn keyword_of(attribute: &Attribute) -> String {
     match attribute.value.base() {
         Some(Value::Keyword { keyword }) => keyword.clone(),
         _ => "center".to_owned(),
+    }
+}
+
+/// The `FontWeight` member a `SwiftUI` weight name stands for.
+fn compose_weight(name: &str) -> &'static str {
+    match name {
+        "thin" => "Thin",
+        "ultraLight" => "ExtraLight",
+        "light" => "Light",
+        "medium" => "Medium",
+        "semibold" => "SemiBold",
+        "bold" => "Bold",
+        "heavy" => "ExtraBold",
+        "black" => "Black",
+        _ => "Normal",
     }
 }
 

@@ -100,6 +100,13 @@ impl Compose {
                 .default
                 .as_ref()
                 .map_or_else(|| "null".to_owned(), expr::write);
+            // Kotlin reads `20` as an `Int`, and an `Int` is not a `Double`. A whole number
+            // standing for a length says so.
+            let value = if prop.ty == Type::Number && !value.contains('.') {
+                format!("{value}.0")
+            } else {
+                value
+            };
             out.push(format!(
                 "{}: {} = {value}",
                 prop.name,
@@ -265,6 +272,9 @@ fn attribute_imports(component: &Component) -> Vec<String> {
             }
             ir::Width::Fit => {}
         }
+    }
+    if mentions(component, "weight") {
+        add("androidx.compose.ui.text.font.FontWeight");
     }
     // A spacing written as a plain number is points, and Kotlin spells a point `.dp`.
     if literal_length(component) {

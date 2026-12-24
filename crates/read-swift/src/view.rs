@@ -471,6 +471,15 @@ impl View<'_> {
                     span: modifier.span,
                 });
             }
+            // One word heavier than the line it sits in: an artist's name against a title, a
+            // total against its parts. The type token sets the rest.
+            "fontWeight" => {
+                element.attributes.push(Attribute {
+                    name: "weight".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
+            }
             "lineLimit" => {
                 element.attributes.push(Attribute {
                     name: "line-limit".to_owned(),
@@ -528,7 +537,7 @@ impl View<'_> {
                     .at(self.path, modifier.span, "here")
                     .help(
                         "the modifiers are padding, background, foregroundStyle, weftType, \
-                         lineLimit, opacity, clipShape, weftBorder, frame, \
+                         fontWeight, lineLimit, opacity, clipShape, weftBorder, frame, \
                          multilineTextAlignment, aspectRatio and the accessibility ones",
                     ));
             }

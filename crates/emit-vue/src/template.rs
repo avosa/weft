@@ -286,6 +286,10 @@ impl Template<'_> {
                         Self::length(attribute)
                     ));
                 }
+                // One word heavier than its line, named as `SwiftUI` names weights.
+                (true, "weight") => {
+                    style.push(format!("'font-weight': {}", css_weight(attribute)));
+                }
                 (true, "type" | "text-style") => {
                     // A typography token is the font shorthand, so one property carries the
                     // whole style.
@@ -537,6 +541,25 @@ fn tag_of(primitive: Primitive) -> &'static str {
 /// The class a primitive carries, which the generated stylesheet styles once.
 fn class_of(primitive: Primitive) -> String {
     format!("weft-{}", primitive.name().to_lowercase())
+}
+
+/// The numeric weight a `SwiftUI` weight name stands for, which is what CSS reads.
+fn css_weight(attribute: &Attribute) -> u16 {
+    let name = match attribute.value.base() {
+        Some(Value::Keyword { keyword }) => keyword.as_str(),
+        _ => "regular",
+    };
+    match name {
+        "thin" => 100,
+        "ultraLight" => 200,
+        "light" => 300,
+        "medium" => 500,
+        "semibold" => 600,
+        "bold" => 700,
+        "heavy" => 800,
+        "black" => 900,
+        _ => 400,
+    }
 }
 
 /// Whether an attribute was written as a plain number, which in CSS is a length in nothing at

@@ -387,6 +387,9 @@ impl View<'_> {
                     ));
                 }
                 "opacity" => out.push(format!(".opacity({})", self.value(attribute))),
+                // One word heavier than its line. The weight names are `SwiftUI`'s own, which is
+                // the vocabulary a Weft source is written in.
+                "weight" => out.push(format!(".fontWeight(.{})", keyword_of(attribute))),
                 "visible" => {
                     // `v-show` keeps the element in the tree and hides it, as it does on the web.
                     out.push(format!(".opacity({} ? 1 : 0)", self.value(attribute)));
