@@ -7,6 +7,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A prop may default to a token**, not only to a literal: `var tint: Color = WeftColor.irisDeep`
+  is as much a value a caller may leave out as `var compact: Bool = false` is. Without it a
+  component that takes a colour forced every call site to name one.
+
 - **A component can draw the children a caller passes**, with a `Slot` where they go: a
   `@ViewBuilder` property on `SwiftUI`, a composable parameter on Compose, a `<slot />` on the web,
   and a block at every call site. A row with a switch at its end, a shell around whatever it wraps,

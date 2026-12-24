@@ -127,7 +127,7 @@ fn property(root: &str, mut parts: Vec<String>, scope: &Scope, span: Span) -> Ex
 }
 
 /// The token group a generated enum name stands for.
-fn token_group(name: &str) -> Option<TokenKind> {
+pub(crate) fn token_group(name: &str) -> Option<TokenKind> {
     let suffix = name.strip_prefix("Weft")?;
     TokenKind::ALL
         .into_iter()

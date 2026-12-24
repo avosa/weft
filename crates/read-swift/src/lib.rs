@@ -389,10 +389,12 @@ fn read_property(
         Ok(ty) => {
             // `var compact: Bool = false` is a prop a caller may leave out, and the value it is
             // left out for travels with it to every platform.
+            // A default is a literal or a token: `var tint: Color = WeftColor.irisDeep` is as
+            // much a value a caller may leave out as `var compact: Bool = false` is.
             let default = property
                 .children()
                 .into_iter()
-                .find_map(|child| literal(child, span));
+                .find_map(|child| literal(child, span).or_else(|| token(child, span)));
             signature.scope.bind(name, Binding::Prop);
             signature.props.push(Prop {
                 name: name.to_owned(),
@@ -425,6 +427,20 @@ pub(crate) fn event_of(name: &str) -> String {
 }
 
 /// A literal starting value for a piece of state.
+/// A design token written as its group and name, such as `WeftColor.irisDeep`.
+fn token(node: Node<'_>, span: Span) -> Option<Expr> {
+    if node.kind() != "navigation_expression" {
+        return None;
+    }
+    let text = node.text();
+    let (group, rest) = text.split_once('.')?;
+    let kind = expr::token_group(group)?;
+    Some(Expr::Token {
+        token: ir::TokenRef::new(kind, rest.to_owned()),
+        span,
+    })
+}
+
 fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
     Some(match node.kind() {
         "boolean_literal" => Expr::Bool {

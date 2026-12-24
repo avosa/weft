@@ -634,7 +634,13 @@ fn placeholder(ty: &Type) -> String {
         // A model has no stand-in Weft can invent, so the app provides one.
         Type::Model { name, .. } => format!("{name}.weftPreview"),
         Type::Optional { .. } => "null".to_owned(),
-        Type::Token { .. } => "0.dp".to_owned(),
+        // A token has a type of its own on this platform, so a length stands in for none of the
+        // others: a preview needs a colour where a colour is asked for.
+        Type::Token { kind } => match kind {
+            ir::TokenKind::Color => "WeftColor.fg".to_owned(),
+            ir::TokenKind::Typography => "WeftType.body".to_owned(),
+            _ => "0.dp".to_owned(),
+        },
         Type::Callback { .. } => "{}".to_owned(),
     }
 }
