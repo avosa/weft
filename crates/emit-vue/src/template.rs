@@ -270,6 +270,7 @@ impl Template<'_> {
             match (is_primitive, attribute.name.as_str()) {
                 // Nothing of their own: a slot is the arm's, and a width rides with its colour.
                 (_, "slot" | "key" | "border-width") => {}
+
                 (
                     true,
                     "spacing" | "padding" | "background" | "foreground" | "color" | "radius"
@@ -289,9 +290,11 @@ impl Template<'_> {
                 (true, "line-limit") => {
                     style.push(format!("'--weft-line-limit': {}", Self::value(attribute)));
                 }
-                (true, "width") => style.extend(Self::width_style(attribute)),
-                (true, "height") => style.extend(Self::height_style(attribute)),
-                (true, "aspect") => {
+                // How big anything draws is the layout around it, and for a component Vue hands
+                // the style straight to its own root element.
+                (_, "width") => style.extend(Self::width_style(attribute)),
+                (_, "height") => style.extend(Self::height_style(attribute)),
+                (_, "aspect") => {
                     style.push(format!("'aspect-ratio': {}", Self::value(attribute)));
                 }
                 (true, "visible") => {

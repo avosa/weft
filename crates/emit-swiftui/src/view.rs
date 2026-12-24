@@ -127,6 +127,12 @@ impl View<'_> {
             if let Some(height) = element.attribute("height") {
                 modifiers.extend(self.height(height));
             }
+            if let Some(aspect) = element.attribute("aspect") {
+                modifiers.push(format!(
+                    ".aspectRatio({}, contentMode: .fill)",
+                    self.value(aspect)
+                ));
+            }
             modifiers.extend(accessibility(&element.a11y, self.optionals));
             self.component(w, element, &modifiers);
         }
@@ -232,7 +238,12 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width" | "height"))
+            .filter(|attribute| {
+                !matches!(
+                    attribute.name.as_str(),
+                    "slot" | "width" | "height" | "aspect"
+                )
+            })
             .map(|attribute| {
                 format!(
                     "{}: {}",

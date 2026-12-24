@@ -240,6 +240,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **How big a component draws was passed to it as a prop.** A width, a height or an aspect ratio on
+  an adapter was written as an argument, so the component had to know a layout decision that was
+  never its own. Each platform now writes it as the modifier or style it is, which on the web Vue
+  hands straight to the component's own root element.
+
 - **A picture filled its box with a CSS value that does not exist.** `fit` came out of the Vue
   emitter as `object-fit: fill`, which a browser ignores: filling a box is `cover` there and
   fitting inside it is `contain`.

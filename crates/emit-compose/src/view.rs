@@ -398,7 +398,12 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width" | "height"))
+            .filter(|attribute| {
+                !matches!(
+                    attribute.name.as_str(),
+                    "slot" | "width" | "height" | "aspect"
+                )
+            })
             .map(|attribute| {
                 format!(
                     "{} = {}",
@@ -421,6 +426,9 @@ impl View<'_> {
         }
         if let Some(height) = element.attribute("height") {
             parts.extend(Self::height_parts(height));
+        }
+        if let Some(aspect) = element.attribute("aspect") {
+            parts.push(format!(".aspectRatio({}f)", self.value(aspect)));
         }
         parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
         if !parts.is_empty() || self.root {
