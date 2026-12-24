@@ -25,6 +25,9 @@ pub enum Primitive {
     Button,
     /// A lazily drawn, scrolling collection with explicit item keys.
     List,
+    /// A lazily drawn grid of a fixed number of columns, each column an equal share of the width.
+    /// Half of what a catalogue is: gifts, packs, layouts, looks.
+    Grid,
     /// Flexible empty space.
     Spacer,
     /// A scrolling container for content that is not a list.
@@ -38,7 +41,7 @@ pub enum Primitive {
 
 impl Primitive {
     /// Every primitive, in the order documentation lists them.
-    pub const ALL: [Primitive; 11] = [
+    pub const ALL: [Primitive; 12] = [
         Primitive::VStack,
         Primitive::HStack,
         Primitive::ZStack,
@@ -46,6 +49,7 @@ impl Primitive {
         Primitive::Image,
         Primitive::Button,
         Primitive::List,
+        Primitive::Grid,
         Primitive::Spacer,
         Primitive::Scroll,
         Primitive::Divider,
@@ -62,6 +66,7 @@ impl Primitive {
             Self::Image => "Image",
             Self::Button => "Button",
             Self::List => "List",
+            Self::Grid => "Grid",
             Self::Spacer => "Spacer",
             Self::Scroll => "Scroll",
             Self::Divider => "Divider",

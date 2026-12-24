@@ -426,6 +426,13 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         add("androidx.compose.foundation.lazy.items");
         add("androidx.compose.foundation.lazy.itemsIndexed");
     }
+    if holds(component, Primitive::Grid) {
+        add("androidx.compose.foundation.lazy.grid.GridCells");
+        add("androidx.compose.foundation.lazy.grid.LazyVerticalGrid");
+        add("androidx.compose.foundation.lazy.grid.items");
+        add("androidx.compose.foundation.lazy.grid.itemsIndexed");
+        add("androidx.compose.foundation.layout.Arrangement");
+    }
     if holds(component, Primitive::Scroll) {
         add("androidx.compose.foundation.rememberScrollState");
         add("androidx.compose.foundation.verticalScroll");

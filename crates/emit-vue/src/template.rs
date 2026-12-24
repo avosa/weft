@@ -393,6 +393,10 @@ impl Template<'_> {
                     // whole style.
                     style.push(format!("'font': {}", Self::value(attribute)));
                 }
+                // How many columns a grid has, read by the stylesheet's own rule.
+                (true, "columns") => {
+                    style.push(format!("'--weft-columns': {}", Self::value(attribute)));
+                }
                 (true, "line-limit") => {
                     style.push(format!("'--weft-line-limit': {}", Self::value(attribute)));
                 }
@@ -631,6 +635,7 @@ fn tag_of(primitive: Primitive) -> &'static str {
         | Primitive::HStack
         | Primitive::ZStack
         | Primitive::List
+        | Primitive::Grid
         | Primitive::Scroll
         | Primitive::Spacer => "div",
     }

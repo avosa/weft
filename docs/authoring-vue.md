@@ -48,8 +48,9 @@ type. Data loading, navigation and business logic stay in a native view model.
 
 ## The template
 
-Primitives: `VStack`, `HStack`, `ZStack`, `Text`, `Image`, `Button`, `List`, `Spacer`, `Scroll`,
-`Divider`. Anything else is a component you register as an adapter. A raw HTML tag is an error
+Primitives: `VStack`, `HStack`, `ZStack`, `Text`, `Image`, `Button`, `List`, `Grid`, `Spacer`,
+`Scroll`, `Divider`. A `Grid` takes a `columns` count and lays its children out in that many equal
+columns. Anything else is a component you register as an adapter. A raw HTML tag is an error
 that names the primitive to use instead.
 
 Directives: `v-if`, `v-else-if`, `v-else`, `v-for`, `v-show`, `v-bind` with its `:` shorthand,

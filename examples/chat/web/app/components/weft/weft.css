@@ -29,6 +29,14 @@
   align-items: center;
 }
 
+.weft-grid {
+  display: grid;
+  box-sizing: border-box;
+  min-width: 0;
+  container-type: inline-size;
+  grid-template-columns: repeat(var(--weft-columns, 2), minmax(0, 1fr));
+}
+
 .weft-zstack {
   display: grid;
   grid-template-areas: 'weft';

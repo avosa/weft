@@ -155,6 +155,7 @@ fn view(out: &mut Writer, element: &Element) {
     let name = match &element.kind {
         ElementKind::Primitive { primitive } => match primitive {
             ir::Primitive::Scroll => "ScrollView".to_owned(),
+            ir::Primitive::Grid => "LazyVGrid".to_owned(),
             other => other.name().to_owned(),
         },
         ElementKind::Component { name } | ElementKind::Extern { name } => name.clone(),
@@ -242,6 +243,7 @@ fn inline_text(element: &Element) -> Option<&[TextPart]> {
 fn argument_label(name: &str) -> Option<&'static str> {
     match name {
         "spacing" => Some("spacing"),
+        "columns" => Some("columns"),
         "align" => Some("alignment"),
         "url" => Some("url"),
         "name" => Some("name"),

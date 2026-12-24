@@ -215,6 +215,21 @@ impl View<'_> {
                 );
             }
             Primitive::List => self.container(w, element, "List {", "}", modifiers),
+            // A grid of equal columns. `SwiftUI` spells the columns as a list of items, so the
+            // one number a catalogue cares about is repeated into that list.
+            Primitive::Grid => {
+                let columns = element
+                    .attribute("columns")
+                    .map_or_else(|| "2".to_owned(), |value| self.value(value));
+                let spacing = element
+                    .attribute("spacing")
+                    .map_or_else(|| "0".to_owned(), |value| self.value(value));
+                let head = format!(
+                    "LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: \
+                     {spacing}), count: {columns}), spacing: {spacing}) {{"
+                );
+                self.container(w, element, &head, "}", modifiers);
+            }
             Primitive::Scroll => {
                 let axis = element
                     .attribute("axis")

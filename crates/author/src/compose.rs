@@ -180,6 +180,7 @@ fn view(out: &mut Writer, element: &Element) {
             Primitive::HStack => "Row",
             Primitive::ZStack => "Box",
             Primitive::List => "LazyColumn",
+            Primitive::Grid => "LazyVerticalGrid",
             Primitive::Divider => "HorizontalDivider",
             Primitive::Image => "WeftImage",
             other => other.name(),

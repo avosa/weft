@@ -55,6 +55,18 @@ fn containers(w: &mut Writer) {
     w.line("}");
     w.blank();
 
+    // A grid of equal columns, the count said by the element's own style.
+    w.line(".weft-grid {");
+    w.indented(|w| {
+        w.line("display: grid;");
+        w.line("box-sizing: border-box;");
+        w.line("min-width: 0;");
+        w.line("container-type: inline-size;");
+        w.line("grid-template-columns: repeat(var(--weft-columns, 2), minmax(0, 1fr));");
+    });
+    w.line("}");
+    w.blank();
+
     w.line(".weft-zstack {");
     w.indented(|w| {
         w.line("display: grid;");

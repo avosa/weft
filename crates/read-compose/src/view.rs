@@ -285,8 +285,11 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // A grid states the same gap on both axes, so the second one says nothing new.
             Some("verticalArrangement" | "horizontalArrangement") => {
-                if let Some(spacing) = value.find("value_argument") {
+                if let Some(spacing) = value.find("value_argument")
+                    && element.attribute("spacing").is_none()
+                {
                     element.attributes.push(Attribute {
                         name: "spacing".to_owned(),
                         value: self.responsive(spacing)?,
@@ -322,6 +325,8 @@ impl View<'_> {
             // One word heavier than its line. Weft names weights as `SwiftUI` does, so the
             // Kotlin member comes back to that name.
             Some("fontWeight") => Self::weight(element, node, value),
+            // A grid names its columns by their count: `GridCells.Fixed(4)`.
+            Some("columns") => self.columns(element, node, value)?,
             Some("maxLines") => {
                 element.attributes.push(Attribute {
                     name: "line-limit".to_owned(),
@@ -430,6 +435,33 @@ impl View<'_> {
     }
 
     /// A modifier whose argument is the value of one attribute.
+    /// The column count inside a `GridCells.Fixed(4)`.
+    fn columns(
+        &self,
+        element: &mut Element,
+        node: Node<'_>,
+        value: Node<'_>,
+    ) -> Result<(), Diagnostic> {
+        let text = value.text();
+        // Written either as the platform's own cell count or as that count on its own.
+        let count = text
+            .rsplit_once('(')
+            .and_then(|(_, rest)| rest.trim_end_matches(')').trim().parse::<i64>().ok())
+            .or_else(|| text.trim().parse::<i64>().ok())
+            .ok_or_else(|| self.needs(value, "a column count, such as `GridCells.Fixed(4)`"))?;
+        element.attributes.push(Attribute::uniform(
+            "columns",
+            ir::Value::Expr {
+                expr: ir::Expr::Int {
+                    value: count,
+                    span: node.span(),
+                },
+            },
+            node.span(),
+        ));
+        Ok(())
+    }
+
     /// A padding that names its sides, as one attribute per side.
     fn padding_sides(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
         for argument in &link.arguments {
@@ -814,6 +846,7 @@ fn primitive_of(name: &str) -> Option<Primitive> {
         // Where a caller's children are drawn. Compose spells it as calling the parameter, and
         // Weft writes `content()`, so both read back as the slot they are.
         "Slot" | "content" => Primitive::Slot,
+        "LazyVerticalGrid" => Primitive::Grid,
         _ => return None,
     })
 }

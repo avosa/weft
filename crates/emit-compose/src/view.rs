@@ -190,6 +190,28 @@ impl View<'_> {
             | Primitive::Slot => {
                 self.leaf(w, element, primitive, &modifier);
             }
+            // A grid of equal columns, which Compose names by its cell count.
+            Primitive::Grid => {
+                let columns = element
+                    .attribute("columns")
+                    .map_or_else(|| "2".to_owned(), |value| self.value(value));
+                let spacing = element
+                    .attribute("spacing")
+                    .map_or_else(|| "0.dp".to_owned(), |value| self.length(value));
+                let mut arguments = vec![
+                    format!("columns = GridCells.Fixed({columns})"),
+                    format!("horizontalArrangement = Arrangement.spacedBy({spacing})"),
+                    format!("verticalArrangement = Arrangement.spacedBy({spacing})"),
+                ];
+                arguments.extend(modifier.clone());
+                Self::call_open(w, "LazyVerticalGrid", &arguments);
+                w.indented(|w| {
+                    for child in &element.children {
+                        self.inside().node(w, child, true);
+                    }
+                });
+                w.line("}");
+            }
             Primitive::List => {
                 let mut arguments = Vec::new();
                 if let Some(spacing) = element.attribute("spacing") {

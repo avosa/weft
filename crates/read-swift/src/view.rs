@@ -314,6 +314,9 @@ impl View<'_> {
                 "ScrollView" => ElementKind::Primitive {
                     primitive: Primitive::Scroll,
                 },
+                "LazyVGrid" => ElementKind::Primitive {
+                    primitive: Primitive::Grid,
+                },
                 _ => ElementKind::Component { name: name.clone() },
             },
         };
@@ -380,6 +383,30 @@ impl View<'_> {
                     action: self.action(value)?,
                     span: node.span(),
                 });
+            }
+            // A grid's columns are written as a list of items repeated, and the one number in
+            // that list is the column count.
+            Some("columns") => {
+                let text = value.text();
+                // Written either as the platform's own list of items, whose `count:` is the one
+                // number that matters, or as that count on its own.
+                let count = text
+                    .rsplit_once("count:")
+                    .and_then(|(_, rest)| {
+                        rest.trim().trim_end_matches(')').trim().parse::<i64>().ok()
+                    })
+                    .or_else(|| text.trim().parse::<i64>().ok())
+                    .ok_or_else(|| self.needs(value, "a column count, such as `count: 4`"))?;
+                element.attributes.push(Attribute::uniform(
+                    "columns",
+                    ir::Value::Expr {
+                        expr: ir::Expr::Int {
+                            value: count,
+                            span: node.span(),
+                        },
+                    },
+                    node.span(),
+                ));
             }
             Some("spacing" | "alignment" | "url" | "name" | "fit") => {
                 let attribute = match label.as_deref() {
