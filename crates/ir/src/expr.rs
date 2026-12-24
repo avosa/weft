@@ -387,6 +387,31 @@ impl Expr {
         }
     }
 
+    /// Whether the expression certainly holds text, whatever it was built from.
+    ///
+    /// Text drawn on its own needs no interpolation around it, and an emitter can only leave the
+    /// interpolation off when it is sure: a number interpolated is formatted, a number written
+    /// bare is a type error.
+    pub fn is_text(&self) -> bool {
+        match self {
+            Self::Text { .. } | Self::Translation { .. } => true,
+            Self::Call { builtin, .. } => matches!(
+                builtin,
+                Builtin::Trim | Builtin::Uppercase | Builtin::Lowercase | Builtin::Text
+            ),
+            Self::Conditional {
+                then, otherwise, ..
+            } => then.is_text() && otherwise.is_text(),
+            Self::Binary {
+                op: BinaryOp::Coalesce,
+                left,
+                right,
+                ..
+            } => left.is_text() && right.is_text(),
+            _ => false,
+        }
+    }
+
     /// Where the expression was written.
     pub fn span(&self) -> Span {
         match self {

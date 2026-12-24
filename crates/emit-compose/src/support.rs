@@ -85,8 +85,10 @@ fn member(
             return;
         };
         match annotation {
+            // A property has no body to annotate, so the annotation belongs to its getter:
+            // Kotlin refuses `@Composable val x` and accepts `@get:Composable val x`.
             Some(annotation) => {
-                w.line(annotation);
+                w.line(format!("@get:{}", annotation.trim_start_matches('@')));
                 w.line(format!("val {name}: {kotlin_type}"));
                 w.indented(|w| w.line(format!("get() = {value}")));
             }

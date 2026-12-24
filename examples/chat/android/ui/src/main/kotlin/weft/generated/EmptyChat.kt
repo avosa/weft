@@ -28,10 +28,11 @@ fun EmptyChat(
     detail: String,
     action: String,
     onStart: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     WeftWidthReader { weftWidth ->
         Column(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .padding(WeftSpace.xl(weftWidth))
                 .background(WeftColor.surface),

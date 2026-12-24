@@ -211,10 +211,17 @@ impl Template<'_> {
             tag_of(primitive).to_owned()
         } else {
             let name = element.kind.name();
-            self.adapters
+            let symbol = self
+                .adapters
                 .get(name)
                 .and_then(|adapter| adapter.symbol(&Target::known(Target::WEB)))
-                .unwrap_or(name)
+                .unwrap_or(name);
+            // A path names the file; the tag is the component at the end of it.
+            symbol
+                .rsplit('/')
+                .next()
+                .unwrap_or(symbol)
+                .trim_end_matches(".vue")
                 .to_owned()
         };
 

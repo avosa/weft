@@ -28,6 +28,12 @@ pub struct Config {
     pub design: Design,
     /// Where each emitter writes.
     pub output: Output,
+    /// Where each target finds the app's own components, for a target that imports by file.
+    ///
+    /// The web imports a component from a path; iOS and Android find one in the module or package
+    /// they are already in, so they name nothing here.
+    #[serde(default, skip_serializing_if = "Models::is_empty")]
+    pub adapters: Models,
     /// Where each target imports the app's translation helper from.
     ///
     /// Every client already has `t(key)`; this says which module to import it from, where the

@@ -43,6 +43,7 @@ struct ConversationRow: View {
                     .overlay(RoundedRectangle(cornerRadius: WeftRadius.md).stroke(WeftColor.separator, lineWidth: 1))
                     .frame(maxWidth: .infinity)
             })
+                .buttonStyle(.plain)
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(conversation.name)

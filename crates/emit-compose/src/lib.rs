@@ -90,9 +90,13 @@ impl Compose {
     /// The parameters a composable takes: its props, then a lambda per event.
     fn parameters(component: &Component) -> Vec<String> {
         let mut out = Vec::new();
-        for prop in &component.props {
-            let default = if prop.ty.is_optional() { " = null" } else { "" };
-            out.push(format!("{}: {}{default}", prop.name, kotlin_type(&prop.ty)));
+        // Kotlin reads a call positionally until the first default, so everything required comes
+        // first: a caller should not have to name an argument that has no alternative.
+        for prop in component.props.iter().filter(|prop| !prop.ty.is_optional()) {
+            out.push(format!("{}: {}", prop.name, kotlin_type(&prop.ty)));
+        }
+        for prop in component.props.iter().filter(|prop| prop.ty.is_optional()) {
+            out.push(format!("{}: {} = null", prop.name, kotlin_type(&prop.ty)));
         }
         for event in &component.events {
             let parameters: Vec<String> = event
@@ -106,6 +110,9 @@ impl Compose {
                 parameters.join(", ")
             ));
         }
+        // Every composable takes a modifier, because positioning one is the caller's to do and
+        // Compose has no other way to say it.
+        out.push("modifier: Modifier = Modifier".to_owned());
         out
     }
 
@@ -137,6 +144,7 @@ impl Compose {
         let responsive = component.reads_parent_width()
             || !emit::varying_tokens(context.tokens, component).is_empty();
         let view = view::View {
+            root: true,
             adapters: context.adapters,
             tokens: context.tokens,
             optionals: &component.optional_names(),
@@ -264,7 +272,42 @@ fn app_imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         out.push(module.to_owned());
     }
     out.extend(model_imports(component, context));
+    // An adapter is the app's own, and the generated package is rarely the one it lives in.
+    let package = context
+        .config
+        .adapters
+        .module(&Target::known(Target::ANDROID));
+    for symbol in used_adapters(component, context) {
+        // An adapter that names its own package says where it lives; a bare name lives where the
+        // project says the app keeps its components.
+        if symbol.contains('.') {
+            out.push(symbol);
+        } else if let Some(package) = package {
+            out.push(format!("{package}.{symbol}"));
+        }
+    }
     out
+}
+
+/// Every adapter this component uses, by the symbol this target calls it, in a stable order.
+fn used_adapters(component: &Component, context: &Context<'_>) -> Vec<String> {
+    let target = Target::known(Target::ANDROID);
+    let mut found: Vec<String> = Vec::new();
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && let ir::ElementKind::Component { name } = &element.kind
+            && !context.siblings.iter().any(|sibling| sibling.name == *name)
+            && let Some(symbol) = context
+                .adapters
+                .get(name)
+                .and_then(|adapter| adapter.symbol(&target))
+            && !found.iter().any(|known| known == symbol)
+        {
+            found.push(symbol.to_owned());
+        }
+    });
+    found.sort();
+    found
 }
 
 /// Every model type the component uses, imported from the package the project names.

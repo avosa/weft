@@ -359,8 +359,9 @@ impl View<'_> {
             .ok_or_else(|| self.needs(node, "a value"))?;
 
         match label.as_deref() {
-            // `Button(action:label:)` names its label, which holds the children.
-            Some("label") => {
+            // `Button(action:label:)` names its label, which holds the children. Any other
+            // component is free to have a prop called label, and it is a value like any other.
+            Some("label") if name == "Button" => {
                 let block = value
                     .child_of("lambda_literal")
                     .or_else(|| value.find("lambda_literal"))
@@ -373,7 +374,7 @@ impl View<'_> {
                 });
             }
             // `Button(action:)` is the one argument that is a handler.
-            Some("action") => {
+            Some("action") if name == "Button" => {
                 element.handlers.push(ir::Handler {
                     event: "tap".to_owned(),
                     action: self.action(value)?,

@@ -15,32 +15,32 @@ import androidx.compose.ui.unit.sp
 /** The palette, light and dark, from the reference platform's design. */
 object WeftColor {
     /** Links and primary actions */
-    @Composable
+    @get:Composable
     val accent: Color
         get() = if (weftIsDark()) Color(0xFF0A84FF) else Color(0xFF0A84FF)
     /** Body text */
-    @Composable
+    @get:Composable
     val ink: Color
         get() = if (weftIsDark()) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)
     /** Timestamps and captions */
-    @Composable
+    @get:Composable
     val inkMuted: Color
         get() = if (weftIsDark()) Color(0xFF98989F) else Color(0xFF6C6C70)
-    @Composable
+    @get:Composable
     val onAccent: Color
         get() = if (weftIsDark()) Color(0xFFFFFFFF) else Color(0xFFFFFFFF)
-    @Composable
+    @get:Composable
     val separator: Color
         get() = if (weftIsDark()) Color(0x99545458) else Color(0x403C3C43)
     /** Behind everything */
-    @Composable
+    @get:Composable
     val surface: Color
         get() = if (weftIsDark()) Color(0xFF000000) else Color(0xFFFFFFFF)
     /** Cards and rows */
-    @Composable
+    @get:Composable
     val surfaceRaised: Color
         get() = if (weftIsDark()) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
-    @Composable
+    @get:Composable
     val unread: Color
         get() = if (weftIsDark()) Color(0xFF0A84FF) else Color(0xFF0A84FF)
 }
