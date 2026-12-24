@@ -240,6 +240,15 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **The Gradle plugin ignored the root it was given.** `weft { root = ... }` was read for the task
+  but not for finding `weft.config`, the binary or the output directory, each of which walked up
+  from the module instead, so a project whose shared source sits beside the app rather than inside
+  it could not be built at all. Its inputs are now the directories `weft.config` names, so a change
+  to a component re-runs the task wherever the component is kept, and the generated output is no
+  longer tracked as an input of the task that writes it.
+- **The SwiftPM check compiled the support file with no image loader**, which the support file now
+  calls.
+
 - **The Vite plugin imported its installer without an extension**, which Vite warns about on every
   build that loads the plugin from source. The import names the file it means.
 
