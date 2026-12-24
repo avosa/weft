@@ -125,6 +125,7 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
         Builtin::Max => format!("maxOf({on}, {})", arg(0)),
         Builtin::Clamp => format!("{on}.coerceIn({}, {})", arg(0), arg(1)),
         Builtin::Text => format!("{on}.toString()"),
+        Builtin::Contains => format!("{on}.contains({})", arg(0)),
     }
 }
 

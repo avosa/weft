@@ -151,6 +151,7 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr], dialect: Dialect) -> S
             Builtin::Max => format!("maxOf({target}, {joined})"),
             Builtin::Clamp => format!("{target}.coerceIn({joined})"),
             Builtin::Text => format!("{target}.toString()"),
+            Builtin::Contains => format!("{target}.contains({joined})"),
         },
     }
 }

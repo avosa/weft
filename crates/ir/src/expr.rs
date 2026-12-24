@@ -176,11 +176,13 @@ pub enum Builtin {
     Clamp,
     /// A number as text.
     Text,
+    /// Whether a list holds a value.
+    Contains,
 }
 
 impl Builtin {
     /// Every call, in the order documentation lists them.
-    pub const ALL: [Builtin; 10] = [
+    pub const ALL: [Builtin; 11] = [
         Builtin::Count,
         Builtin::IsEmpty,
         Builtin::Trim,
@@ -191,6 +193,7 @@ impl Builtin {
         Builtin::Max,
         Builtin::Clamp,
         Builtin::Text,
+        Builtin::Contains,
     ];
 
     /// The name as it is written in a template.
@@ -206,6 +209,7 @@ impl Builtin {
             Self::Max => "max",
             Self::Clamp => "clamp",
             Self::Text => "text",
+            Self::Contains => "contains",
         }
     }
 
@@ -213,7 +217,7 @@ impl Builtin {
     pub const fn arity(self) -> usize {
         match self {
             Self::Clamp => 2,
-            Self::Min | Self::Max => 1,
+            Self::Min | Self::Max | Self::Contains => 1,
             _ => 0,
         }
     }

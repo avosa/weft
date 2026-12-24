@@ -730,7 +730,7 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
         },
         Expr::Call { builtin, .. } => match builtin {
             ir::Builtin::Count => Type::Int,
-            ir::Builtin::IsEmpty => Type::Bool,
+            ir::Builtin::IsEmpty | ir::Builtin::Contains => Type::Bool,
             ir::Builtin::Trim
             | ir::Builtin::Uppercase
             | ir::Builtin::Lowercase

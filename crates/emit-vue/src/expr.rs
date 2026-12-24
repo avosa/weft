@@ -137,6 +137,7 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
             format!("Math.min(Math.max({on}, {}), {})", arg(0), arg(1))
         }
         Builtin::Text => format!("String({on})"),
+        Builtin::Contains => format!("{on}.includes({})", arg(0)),
     }
 }
 

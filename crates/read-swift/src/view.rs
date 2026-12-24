@@ -170,14 +170,31 @@ impl View<'_> {
             scope: &scope,
         };
 
+        let mut drawn = inner.statements(body)?;
+        // What the item is called by, said on the element the loop draws, belongs to the loop.
+        let key = Self::key_of(&mut drawn)
+            .unwrap_or_else(|| Expr::bound(item.clone(), ir::Binding::LoopItem, node.span()));
         Ok(IrNode::Each {
-            item: item.clone(),
+            item,
             index: None,
             list: expr::read(list, self.scope, self.path)?,
-            key: Expr::bound(item, ir::Binding::LoopItem, node.span()),
-            body: Box::new(inner.statements(body)?),
+            key,
+            body: Box::new(drawn),
             span: node.span(),
         })
+    }
+
+    /// The key an item is drawn under, taken off the element that carried it.
+    fn key_of(node: &mut IrNode) -> Option<Expr> {
+        let IrNode::Element { element } = node else {
+            return None;
+        };
+        let at = element.attributes.iter().position(|a| a.name == "key")?;
+        let attribute = element.attributes.remove(at);
+        match attribute.value.base() {
+            Some(ir::Value::Expr { expr }) => Some(expr.clone()),
+            _ => None,
+        }
     }
 
     /// `switch weftWidth { case .compact: … }`, which draws a different tree at each width.
@@ -386,28 +403,7 @@ impl View<'_> {
             }
             // A grid's columns are written as a list of items repeated, and the one number in
             // that list is the column count.
-            Some("columns") => {
-                let text = value.text();
-                // Written either as the platform's own list of items, whose `count:` is the one
-                // number that matters, or as that count on its own.
-                let count = text
-                    .rsplit_once("count:")
-                    .and_then(|(_, rest)| {
-                        rest.trim().trim_end_matches(')').trim().parse::<i64>().ok()
-                    })
-                    .or_else(|| text.trim().parse::<i64>().ok())
-                    .ok_or_else(|| self.needs(value, "a column count, such as `count: 4`"))?;
-                element.attributes.push(Attribute::uniform(
-                    "columns",
-                    ir::Value::Expr {
-                        expr: ir::Expr::Int {
-                            value: count,
-                            span: node.span(),
-                        },
-                    },
-                    node.span(),
-                ));
-            }
+            Some("columns") => self.columns(element, node, value)?,
             Some("spacing" | "alignment" | "url" | "name" | "fit") => {
                 let attribute = match label.as_deref() {
                     Some("alignment") => "align",
@@ -513,6 +509,13 @@ impl View<'_> {
                     span: modifier.span,
                 });
             }
+            // `.id(x)` names what the item is, which is the key of the loop around it rather
+            // than anything about the element itself.
+            "id" => element.attributes.push(Attribute {
+                name: "key".to_owned(),
+                value: value(self)?,
+                span: modifier.span,
+            }),
             "lineLimit" => {
                 element.attributes.push(Attribute {
                     name: "line-limit".to_owned(),
@@ -536,20 +539,7 @@ impl View<'_> {
                     span: modifier.span,
                 });
             }
-            "clipShape" => {
-                // `.clipShape(.rect(cornerRadius: x))` is how Weft writes a radius.
-                if let Some(radius) = modifier
-                    .arguments
-                    .iter()
-                    .find_map(|node| node.inner("value_argument"))
-                {
-                    element.attributes.push(Attribute {
-                        name: "radius".to_owned(),
-                        value: self.responsive(radius)?,
-                        span: modifier.span,
-                    });
-                }
-            }
+            "clipShape" => self.radius(element, modifier)?,
             "weftBorder" => self.border(element, modifier)?,
             "frame" => self.frame(element, modifier)?,
             "accessibilityLabel" => {
@@ -693,6 +683,64 @@ impl View<'_> {
                 Value::Width { width: size },
                 modifier.span,
             ));
+        }
+        Ok(())
+    }
+
+    /// How many columns a grid has, which rides inside the platform's own list of items.
+    fn columns(
+        &self,
+        element: &mut Element,
+        node: Node<'_>,
+        value: Node<'_>,
+    ) -> Result<(), Diagnostic> {
+        // The count rides inside the platform's own list of items, so what is read is
+        // that one argument, which may itself differ by width.
+        if let Some(count) = value.find_all("value_argument").into_iter().find(|node| {
+            node.child_of("value_argument_label")
+                .is_some_and(|label| label.text().trim() == "count")
+        }) {
+            element.attributes.push(Attribute {
+                name: "columns".to_owned(),
+                value: self.responsive(count)?,
+                span: node.span(),
+            });
+            return Ok(());
+        }
+        let text = value.text();
+        // Written either as the platform's own list of items, whose `count:` is the one
+        // number that matters, or as that count on its own.
+        let count = text
+            .rsplit_once("count:")
+            .and_then(|(_, rest)| rest.trim().trim_end_matches(')').trim().parse::<i64>().ok())
+            .or_else(|| text.trim().parse::<i64>().ok())
+            .ok_or_else(|| self.needs(value, "a column count, such as `count: 4`"))?;
+        element.attributes.push(Attribute::uniform(
+            "columns",
+            ir::Value::Expr {
+                expr: ir::Expr::Int {
+                    value: count,
+                    span: node.span(),
+                },
+            },
+            node.span(),
+        ));
+        Ok(())
+    }
+
+    /// The corner radius inside a `.clipShape(.rect(cornerRadius: x))`, which is how Weft writes
+    /// a rounded shape.
+    fn radius(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        if let Some(radius) = modifier
+            .arguments
+            .iter()
+            .find_map(|node| node.inner("value_argument"))
+        {
+            element.attributes.push(Attribute {
+                name: "radius".to_owned(),
+                value: self.responsive(radius)?,
+                span: modifier.span,
+            });
         }
         Ok(())
     }

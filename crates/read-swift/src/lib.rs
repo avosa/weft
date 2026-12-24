@@ -95,7 +95,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         language: Language::known(Language::SWIFT),
         source: path.to_path_buf(),
         doc: doc_above(root, declaration),
-        imports: Vec::new(),
+        imports: model_imports(root),
         props: signature.props,
         events: signature.events,
         state: signature.state,
@@ -103,6 +103,32 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         body: tree,
         fixed_layout: signature.fixed_layout,
     })
+}
+
+/// Every module a source imports besides `SwiftUI`, as the models it brings in.
+///
+/// `SwiftUI` is the dialect itself. Anything else is the app's own module, and the types a
+/// component reads from it are the models the other two targets have to import by name.
+fn model_imports(root: Node<'_>) -> Vec<ir::Import> {
+    let mut out = Vec::new();
+    for node in root.find_all("import_declaration") {
+        let text = node.text();
+        let Some(module) = text.split_whitespace().nth(1) else {
+            continue;
+        };
+        if module == "SwiftUI" || module == "Foundation" {
+            continue;
+        }
+        // A model type is named after the module it comes from: `import Core.LiveGift` names one,
+        // `import Core` names the module every model in the file comes from.
+        if let Some((module, name)) = module.rsplit_once('.') {
+            out.push(ir::Import {
+                name: name.to_owned(),
+                module: module.to_owned(),
+            });
+        }
+    }
+    out
 }
 
 /// A component's name is its file name without the extension.

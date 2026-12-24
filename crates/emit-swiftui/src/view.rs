@@ -371,7 +371,7 @@ impl View<'_> {
                 }
                 // Already written into the element's own call, or riding with another attribute.
                 "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
-                | "index" | "border-width" => {}
+                | "index" | "columns" | "border-width" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"

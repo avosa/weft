@@ -133,6 +133,7 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
             format!("Swift.min(Swift.max({on}, {}), {})", arg(0), arg(1))
         }
         Builtin::Text => format!("String({on})"),
+        Builtin::Contains => format!("{on}.contains({})", arg(0)),
     }
 }
 
