@@ -35,17 +35,26 @@ pub struct View<'a> {
     pub optionals: &'a [String],
     /// The names that already hold text, so drawing one needs no template around it.
     pub texts: &'a [String],
+    /// Whether what is being written sits in a box rather than a row or a column, because a box
+    /// has no leftover room and so no weight to give a spacer.
+    pub in_box: bool,
 }
 
 impl View<'_> {
     /// The same writer, for everything inside the root.
     fn inside(&self) -> Self {
+        self.inside_of(self.in_box)
+    }
+
+    /// The same writer, one level in, saying whether that level is a box.
+    fn inside_of(&self, in_box: bool) -> Self {
         Self {
             root: false,
             adapters: self.adapters,
             tokens: self.tokens,
             optionals: self.optionals,
             texts: self.texts,
+            in_box,
         }
     }
 
@@ -319,7 +328,12 @@ impl View<'_> {
             }
             Primitive::Spacer => {
                 // A spacer takes whatever room is left, which is `weight` in a row or a column.
-                w.line("Spacer(Modifier.weight(1f))");
+                // A box has no room left over and no weight to give, so there a spacer fills.
+                if self.in_box {
+                    w.line("Spacer(Modifier.fillMaxSize())");
+                } else {
+                    w.line("Spacer(Modifier.weight(1f))");
+                }
             }
             // The children a caller passed, which Compose takes as a composable parameter.
             Primitive::Slot => w.line("content()"),
@@ -383,9 +397,10 @@ impl View<'_> {
             });
         }
         Self::call_open(w, name, &arguments);
+        let in_box = primitive == Primitive::ZStack;
         w.indented(|w| {
             for child in &element.children {
-                self.inside().node(w, child, false);
+                self.inside_of(in_box).node(w, child, false);
             }
         });
         w.line("}");
@@ -407,7 +422,7 @@ impl View<'_> {
             .filter(|attribute| {
                 !matches!(
                     attribute.name.as_str(),
-                    "slot" | "width" | "height" | "aspect"
+                    "slot" | "width" | "height" | "aspect" | "width-share" | "height-share"
                 )
             })
             .map(|attribute| {
@@ -434,7 +449,14 @@ impl View<'_> {
             parts.extend(Self::height_parts(height));
         }
         if let Some(aspect) = element.attribute("aspect") {
-            parts.push(format!(".aspectRatio({}f)", self.value(aspect)));
+            parts.push(format!(".aspectRatio({})", self.fraction(aspect)));
+        }
+        // A share of the parent, which Compose takes as a fraction of the fill.
+        if let Some(share) = element.attribute("width-share") {
+            parts.push(format!(".fillMaxWidth({})", self.fraction(share)));
+        }
+        if let Some(share) = element.attribute("height-share") {
+            parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
         }
         parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
         if !parts.is_empty() || self.root {
@@ -470,7 +492,14 @@ impl View<'_> {
         // The shape a picture is made for, applied before the padding so the box it sizes is the
         // picture's own.
         if let Some(aspect) = element.attribute("aspect") {
-            parts.push(format!(".aspectRatio({}f)", self.value(aspect)));
+            parts.push(format!(".aspectRatio({})", self.fraction(aspect)));
+        }
+        // A share of the parent, which Compose takes as a fraction of the fill.
+        if let Some(share) = element.attribute("width-share") {
+            parts.push(format!(".fillMaxWidth({})", self.fraction(share)));
+        }
+        if let Some(share) = element.attribute("height-share") {
+            parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
         }
         if let Some(padding) = element.attribute("padding") {
             parts.push(format!(".padding({})", self.value(padding)));
@@ -503,7 +532,7 @@ impl View<'_> {
         }
         if let Some(opacity) = element.attribute("opacity") {
             // Compose takes a fraction as a Float, and a bare number there is a Double.
-            parts.push(format!(".alpha({}f)", self.value(opacity)));
+            parts.push(format!(".alpha({})", self.fraction(opacity)));
         }
         if let Some(visible) = element.attribute("visible") {
             parts.push(format!(".alpha(if ({}) 1f else 0f)", self.value(visible)));
@@ -529,6 +558,17 @@ impl View<'_> {
                 Width::Fixed { value } => vec![format!(".width({}.dp)", number(*value))],
             },
             _ => Vec::new(),
+        }
+    }
+
+    /// A fraction, as Kotlin wants it: a literal carries the `f` suffix, and anything else is a
+    /// `Double` that has to be told it is a `Float`. `0.4f` is right and `sharef` is not a name.
+    fn fraction(&self, attribute: &Attribute) -> String {
+        let written = self.value(attribute);
+        if written.parse::<f64>().is_ok() {
+            format!("{written}f")
+        } else {
+            format!("({written}).toFloat()")
         }
     }
 

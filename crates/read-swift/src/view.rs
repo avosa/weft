@@ -516,6 +516,9 @@ impl View<'_> {
             "accessibilityHint" => {
                 element.a11y.hint = Some(single(self)?);
             }
+            // A share of the container, which is how `SwiftUI` spells a fraction of a parent. The
+            // fraction is whatever the closure multiplies the length by, which is usually a prop.
+            "containerRelativeFrame" => self.share(element, modifier)?,
             "multilineTextAlignment" => Self::text_alignment(element, modifier),
             "accessibilityHidden" => element.a11y.hidden = true,
             "accessibilityElement" => element.a11y.merge_children = true,
@@ -530,6 +533,41 @@ impl View<'_> {
                     ));
             }
         }
+        Ok(())
+    }
+
+    /// A share of the container: the axis names which side it is a share of, and whatever the
+    /// closure multiplies the length by is the share.
+    fn share(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        let axis = modifier
+            .arguments
+            .first()
+            .map(|node| node.text().trim().trim_start_matches('.').to_owned())
+            .unwrap_or_default();
+        // The closure on this modifier's own call, not one further in: a stack's trailing closure
+        // is a `lambda_literal` too, and it is the one `find` would reach first.
+        let Some(lambda) = modifier
+            .node
+            .child_of("call_suffix")
+            .and_then(|suffix| suffix.child_of("lambda_literal"))
+        else {
+            return Err(self.needs(modifier.node, "a share of the length"));
+        };
+        let Some(multiplied) = lambda.find("multiplicative_expression") else {
+            return Err(self.needs(lambda, "the length multiplied by a share"));
+        };
+        let Some(share) = multiplied.children().into_iter().next_back() else {
+            return Err(self.needs(multiplied, "a share"));
+        };
+        element.attributes.push(Attribute {
+            name: if axis == "vertical" {
+                "height-share".to_owned()
+            } else {
+                "width-share".to_owned()
+            },
+            value: self.responsive(share)?,
+            span: modifier.span,
+        });
         Ok(())
     }
 

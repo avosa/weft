@@ -301,6 +301,16 @@ impl Template<'_> {
                 (_, "aspect") => {
                     style.push(format!("'aspect-ratio': {}", Self::value(attribute)));
                 }
+                // A share of the parent is a percentage, which is what a browser lays out with.
+                (_, "width-share") => {
+                    style.push(format!("'width': `${{{} * 100}}%`", Self::value(attribute)));
+                }
+                (_, "height-share") => {
+                    style.push(format!(
+                        "'height': `${{{} * 100}}%`",
+                        Self::value(attribute)
+                    ));
+                }
                 (true, "visible") => {
                     attributes.push(Written::plain("v-show", Self::value(attribute)));
                 }

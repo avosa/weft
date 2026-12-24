@@ -161,6 +161,7 @@ impl Compose {
             tokens: context.tokens,
             optionals: &component.optional_names(),
             texts: &component.text_names(),
+            in_box: false,
         };
         // The space the parent gave, not the window, so a component adapts to its container. A
         // component that switches on the window asks for a second reader for that.
@@ -429,6 +430,10 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     }) {
         add("androidx.compose.ui.graphics.Color");
     }
+    // A spacer in a box fills it, which is a layout modifier of its own.
+    if spacer_in_box(component) {
+        add("androidx.compose.foundation.layout.fillMaxSize");
+    }
     if mentions(component, "aspect") {
         add("androidx.compose.foundation.layout.aspectRatio");
     }
@@ -463,6 +468,33 @@ fn sizes(component: &Component, axis: &str) -> Vec<ir::Width> {
         }
     });
     found
+}
+
+/// Whether a spacer sits in a box, which is the one place it fills rather than taking a weight.
+fn spacer_in_box(component: &Component) -> bool {
+    fn walk(node: &ir::Node, in_box: bool) -> bool {
+        match node {
+            ir::Node::Element { element } => {
+                let primitive = element.kind.primitive();
+                if in_box && primitive == Some(ir::Primitive::Spacer) {
+                    return true;
+                }
+                let inside = primitive == Some(ir::Primitive::ZStack);
+                element.children.iter().any(|child| walk(child, inside))
+            }
+            ir::Node::Conditional {
+                branches, fallback, ..
+            } => {
+                branches.iter().any(|branch| walk(&branch.body, in_box))
+                    || fallback.as_ref().is_some_and(|node| walk(node, in_box))
+            }
+            ir::Node::Each { body, .. } => walk(body, in_box),
+            ir::Node::Adaptive { arms, .. } => arms.entries().any(|(_, node)| walk(node, in_box)),
+            ir::Node::Fragment { children, .. } => children.iter().any(|child| walk(child, in_box)),
+            ir::Node::Text { .. } => false,
+        }
+    }
+    walk(&component.body, false)
 }
 
 /// Whether the tree holds a stack, which always states how it aligns its children.

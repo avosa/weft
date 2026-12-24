@@ -7,6 +7,18 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A share of the parent**, which is what a bar that fills is and nothing else: `width-share` and
+  `height-share` take whatever fraction a component was given, so the share is a prop rather than a
+  measurement. `SwiftUI` reads the length from its container, Compose takes a fraction of the fill
+  and the web a percentage.
+
+### Fixed
+
+- **A spacer in a box asked for a weight it cannot have.** `weight` belongs to a row or a column; a
+  box has no room left over, so there a spacer fills.
+- **A fraction reached Kotlin as a name.** The `f` suffix belongs on a literal, so a bound one came
+  out as `sharef`; anything that is not a literal is told it is a `Float` instead.
+
 - **A gradient is a token**, like a colour or a text style: a direction a reader can name and the
   colours it runs between. It is written as a `LinearGradient` on `SwiftUI`, a `Brush` on Compose
   and a `linear-gradient` on the web, and it goes wherever a fill goes. A `background` takes one; a

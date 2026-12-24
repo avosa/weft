@@ -243,7 +243,7 @@ impl View<'_> {
             .filter(|attribute| {
                 !matches!(
                     attribute.name.as_str(),
-                    "slot" | "width" | "height" | "aspect"
+                    "slot" | "width" | "height" | "aspect" | "width-share" | "height-share"
                 )
             })
             .map(|attribute| {
@@ -392,6 +392,16 @@ impl View<'_> {
                     out.push(format!(".opacity({} ? 1 : 0)", self.value(attribute)));
                 }
                 "width" => out.extend(self.width(attribute, interactive)),
+                // A share of the container. `SwiftUI` has no fraction of its own, so it reads the
+                // length from the container it is in.
+                "width-share" => out.push(format!(
+                    ".containerRelativeFrame(.horizontal) {{ length, _ in length * {} }}",
+                    self.value(attribute)
+                )),
+                "height-share" => out.push(format!(
+                    ".containerRelativeFrame(.vertical) {{ length, _ in length * {} }}",
+                    self.value(attribute)
+                )),
                 "height" => out.extend(self.height(attribute)),
                 other => out.push(format!(
                     ".{}({})",
