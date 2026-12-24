@@ -1,21 +1,53 @@
 # Installing Weft
 
-## Today: from source
+## Today: build it, then put it on your path
 
-**Weft has no release yet.** Nothing is published: there is no archive to download, no npm package
-and no version for `weft.lock` to pin, so every installer below reports that it has nothing to
-fetch. Until the first version is cut, build the compiler:
+**Weft has no release yet.** Nothing is published: there is no archive to download, no npm package,
+and no version for `weft.lock` to pin. Every installer further down this page reports exactly that
+and stops. Until the first version is cut, three commands get you a working `weft`:
 
 ```sh
-git clone https://github.com/avosa/weft && cd weft
-cargo build --release          # target/release/weft
+git clone https://github.com/avosa/weft
+cd weft
+cargo install --path crates/cli      # puts `weft` in ~/.cargo/bin
 ```
 
-Then point your project at it. Each build plugin takes the path, and all three read the `WEFT`
-variable first:
+Check it, and read any diagnostic by its code:
 
 ```sh
-WEFT=/path/to/weft/target/release/weft
+weft --version
+weft explain E0200
+```
+
+If you would rather not install it, `cargo build --release` leaves the same binary at
+`target/release/weft`, and every command on this page works when you spell it that way:
+
+```sh
+cargo build --release
+./target/release/weft --version
+./target/release/weft explain E0200
+```
+
+Building needs Rust and nothing else; the version is pinned in `.rust-version` and
+`sh tools/toolchain-sync` installs it.
+
+### Starting a project
+
+From the root of the repository the components will live in:
+
+```sh
+weft init                            # writes weft.config, tokens and one component
+weft check                           # reads everything, writes nothing
+weft build                           # writes each target's source
+```
+
+### Pointing a build at it
+
+Each plugin takes the path, and all three read the `WEFT` variable first, so an installed `weft`
+needs no configuration at all. Name it explicitly when the binary is somewhere particular:
+
+```sh
+export WEFT=/path/to/weft/target/release/weft
 ```
 
 ```kotlin
@@ -28,8 +60,8 @@ weft { binary.set("/path/to/weft/target/release/weft") }
 weft({ binary: '/path/to/weft/target/release/weft' })
 ```
 
-The rest of this page is how installing works once there is a version to install, which is when
-the first application using Weft ships.
+Everything below is how installing works **once there is a version to install**, which is when the
+first application using Weft ships. None of it works yet.
 
 ## A team that writes components
 

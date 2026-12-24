@@ -86,18 +86,28 @@ the same binary. See [plugins/](plugins/).
 
 ## Install
 
-**Weft has no release yet, so today you build it from source.** It needs Rust and nothing else:
+**Weft has no release yet, so today you build it.** It needs Rust and nothing else:
 
 ```sh
-git clone https://github.com/avosa/weft && cd weft
-cargo build --release          # target/release/weft
+git clone https://github.com/avosa/weft
+cd weft
+cargo install --path crates/cli      # puts `weft` in ~/.cargo/bin
+weft --version
 ```
 
-Point a project at that binary with the `WEFT` variable, or at the plugin setting each build has
-for it. The first version is cut once the first application has adopted Weft, and from then on
-using Weft needs nothing but Weft: the compiler is one static binary, the code it writes is
-ordinary Swift, Kotlin and TypeScript your own build compiles, and one command installs the release
-a project pins. [docs/install.md](docs/install.md) has both, source first.
+Then, in the repository your components will live in:
+
+```sh
+weft init          # writes weft.config, tokens and one component
+weft build         # writes SwiftUI, Compose and Vue into each client
+```
+
+Each build plugin reads the `WEFT` variable, so an installed `weft` needs no further configuration.
+
+The first version is cut once the first application has adopted Weft. From then on, using Weft needs
+nothing but Weft: the compiler is one static binary, the code it writes is ordinary Swift, Kotlin and
+TypeScript your own build compiles, and one command installs the release a project pins.
+[docs/install.md](docs/install.md) has both paths, source first.
 
 **Working on Weft** needs the toolchain, and one command installs it. Either way, you never
 install Rust yourself.
