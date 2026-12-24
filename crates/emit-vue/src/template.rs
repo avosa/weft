@@ -218,11 +218,49 @@ impl Template<'_> {
                 .to_owned()
         };
 
+        let (style, more) = Self::styled(element);
+        attributes.extend(more);
+        if !style.is_empty() {
+            attributes.push(Written::bound(
+                "style",
+                format!("{{ {} }}", style.join(", ")),
+            ));
+        }
+        // A component declares its events, so a handler on one is listened for by name. A
+        // primitive's tap is already on the element itself.
+        if element.kind.primitive().is_none() {
+            for handler in &element.handlers {
+                attributes.push(Written::plain(
+                    format!("@{}", handler.event),
+                    action_body(&handler.action),
+                ));
+            }
+        }
+        let interactive = element
+            .kind
+            .primitive()
+            .is_some_and(Primitive::is_interactive);
+        let optionals = self.optionals;
+        attributes.extend(aria(&element.a11y, interactive, &|value| match value {
+            // What a screen reader is told is text, so a value that may be absent falls back.
+            Value::Expr { expr } if ir::draws_optional(expr, optionals) => {
+                format!("{} ?? ''", expr::write(expr))
+            }
+            other => Self::text_value(other),
+        }));
+
+        (tag, attributes.iter().map(Written::text).collect())
+    }
+
+    /// Every style entry an element's attributes ask for, and the plain attributes among them.
+    fn styled(element: &Element) -> (Vec<String>, Vec<Written>) {
+        let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
         let mut style: Vec<String> = Vec::new();
         for attribute in &element.attributes {
             match (is_primitive, attribute.name.as_str()) {
-                (_, "slot" | "key") => {}
+                // Nothing of their own: a slot is the arm's, and a width rides with its colour.
+                (_, "slot" | "key" | "border-width") => {}
                 (
                     true,
                     "spacing" | "padding" | "background" | "foreground" | "color" | "radius"
@@ -245,6 +283,24 @@ impl Template<'_> {
                 (true, "width") => style.extend(Self::width_style(attribute)),
                 (true, "visible") => {
                     attributes.push(Written::plain("v-show", Self::value(attribute)));
+                }
+                // A hairline, in the colour it is given; the width rides with it.
+                (true, "border") => {
+                    let width = element
+                        .attribute("border-width")
+                        .map_or_else(|| "1".to_owned(), Self::value);
+                    let colour = Self::value(attribute);
+                    // One plain string where both parts are fixed, and a template only where
+                    // something in it actually changes.
+                    let fixed = width.chars().all(|c| c.is_ascii_digit())
+                        && colour.starts_with('\'')
+                        && colour.ends_with('\'');
+                    if fixed {
+                        let colour = colour.trim_matches('\'');
+                        style.push(format!("'border': '{width}px solid {colour}'"));
+                    } else {
+                        style.push(format!("'border': `${{{width}}}px solid ${{{colour}}}`"));
+                    }
                 }
                 (true, "align") => {
                     style.push(format!("'align-items': {}", Self::value(attribute)));
@@ -273,31 +329,7 @@ impl Template<'_> {
                 },
             }
         }
-        if !style.is_empty() {
-            attributes.push(Written::bound(
-                "style",
-                format!("{{ {} }}", style.join(", ")),
-            ));
-        }
-        // A component declares its events, so a handler on one is listened for by name. A
-        // primitive's tap is already on the element itself.
-        if !is_primitive {
-            for handler in &element.handlers {
-                attributes.push(Written::plain(
-                    format!("@{}", handler.event),
-                    action_body(&handler.action),
-                ));
-            }
-        }
-        let interactive = element
-            .kind
-            .primitive()
-            .is_some_and(Primitive::is_interactive);
-        attributes.extend(aria(&element.a11y, interactive, &|value| {
-            Self::text_value(value)
-        }));
-
-        (tag, attributes.iter().map(Written::text).collect())
+        (style, attributes)
     }
 
     /// The style entries a width asks for.

@@ -39,6 +39,8 @@ struct ConversationRow: View {
                 }
                     .padding(weftWidth.pick(compact: WeftSpace.md, expanded: WeftSpace.lg(weftWidth)))
                     .background(WeftColor.surface)
+                    .clipShape(.rect(cornerRadius: WeftRadius.md))
+                    .overlay(RoundedRectangle(cornerRadius: WeftRadius.md).stroke(WeftColor.separator, lineWidth: 1))
                     .frame(maxWidth: .infinity)
             })
                 .frame(minWidth: 44, minHeight: 44)

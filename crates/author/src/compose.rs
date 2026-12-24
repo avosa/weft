@@ -320,6 +320,9 @@ fn inline_text(element: &Element) -> Option<&[TextPart]> {
 fn modifier_name(name: &str) -> Option<&'static str> {
     match name {
         "padding" => Some("padding"),
+        "border" => Some("border"),
+        // The width rides with the colour it draws, so it is never an argument of its own.
+        "border-width" => Some("border-width"),
         "background" => Some("background"),
         "opacity" => Some("alpha"),
         "radius" => Some("clip"),
@@ -335,6 +338,9 @@ fn modifier_chain(element: &Element) -> Vec<String> {
         let Some(modifier) = modifier_name(&attribute.name) else {
             continue;
         };
+        if modifier == "border-width" {
+            continue;
+        }
         let Some(value) = attribute.value.base() else {
             continue;
         };
@@ -350,6 +356,8 @@ fn modifier_chain(element: &Element) -> Vec<String> {
         let written = self::written(&attribute.value);
         out.push(match modifier {
             "clip" => format!(".clip(RoundedCornerShape({written}))"),
+            // Compose puts the width first and the colour second.
+            "border" => format!(".border({}.dp, {written})", border_width(element)),
             other => format!(".{other}({written})"),
         });
     }
@@ -393,6 +401,13 @@ fn written(value: &Responsive<Value>) -> String {
         .map(|(class, value)| format!("{} = {}", class.as_str(), value_text(value)))
         .collect();
     format!("weftWidth.pick({})", arms.join(", "))
+}
+
+/// The hairline's width, which rides with the colour rather than standing on its own.
+fn border_width(element: &Element) -> String {
+    element
+        .attribute("border-width")
+        .map_or_else(|| "1".to_owned(), |found| written(&found.value))
 }
 
 /// A value as the Kotlin expression that reads back as it.

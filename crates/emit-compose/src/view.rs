@@ -382,6 +382,23 @@ impl View<'_> {
         {
             parts.push(format!(".clip(RoundedCornerShape({}))", self.value(radius)));
         }
+        // A hairline in the same shape the corners have, so a rounded card gets a rounded edge.
+        if let Some(border) = element.attribute("border") {
+            let width = element
+                .attribute("border-width")
+                .map_or_else(|| "1".to_owned(), |found| self.value(found));
+            let shape = element
+                .attribute("radius")
+                .or(element.attribute("corner-radius"))
+                .map_or_else(
+                    || "RectangleShape".to_owned(),
+                    |radius| format!("RoundedCornerShape({})", self.value(radius)),
+                );
+            parts.push(format!(
+                ".border({width}.dp, {}, {shape})",
+                self.value(border)
+            ));
+        }
         if let Some(opacity) = element.attribute("opacity") {
             parts.push(format!(".alpha({})", self.value(opacity)));
         }
@@ -449,6 +466,10 @@ impl View<'_> {
     /// A value where Kotlin wants text, such as a content description.
     fn text_value(&self, value: &Value) -> String {
         match value {
+            // What a screen reader is told is text, so a value that may be absent falls back.
+            Value::Expr { expr } if ir::draws_optional(expr, self.optionals) => {
+                format!(r#"{} ?: """#, expr::write(expr))
+            }
             Value::Expr { expr } => expr::write(expr),
             Value::Keyword { keyword } => quoted(keyword),
             Value::Token { token } => self.token(token),

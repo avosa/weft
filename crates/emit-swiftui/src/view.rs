@@ -122,7 +122,7 @@ impl View<'_> {
             if let Some(width) = element.attribute("width") {
                 modifiers.extend(self.width(width, false));
             }
-            modifiers.extend(accessibility(&element.a11y));
+            modifiers.extend(accessibility(&element.a11y, self.optionals));
             self.component(w, element, &modifiers);
         }
     }
@@ -315,8 +315,9 @@ impl View<'_> {
 
         for attribute in &element.attributes {
             match attribute.name.as_str() {
-                // Already written into the element's own call.
-                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot" => {}
+                // Already written into the element's own call, or riding with another attribute.
+                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
+                | "border-width" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 "background" => {
                     out.push(format!(".background({})", self.value(attribute)));
@@ -331,6 +332,21 @@ impl View<'_> {
                 "radius" | "corner-radius" => {
                     out.push(format!(
                         ".clipShape(.rect(cornerRadius: {}))",
+                        self.value(attribute)
+                    ));
+                }
+                // A hairline is drawn over the element in the same shape its corners have, so a
+                // rounded card gets a rounded edge rather than a square one over round corners.
+                "border" => {
+                    let width = element
+                        .attribute("border-width")
+                        .map_or_else(|| "1".to_owned(), |found| self.value(found));
+                    let shape = element.attribute("radius").map_or_else(
+                        || "Rectangle()".to_owned(),
+                        |radius| format!("RoundedRectangle(cornerRadius: {})", self.value(radius)),
+                    );
+                    out.push(format!(
+                        ".overlay({shape}.stroke({}, lineWidth: {width}))",
                         self.value(attribute)
                     ));
                 }
@@ -353,7 +369,7 @@ impl View<'_> {
             out.push(".frame(minWidth: 44, minHeight: 44)".to_owned());
         }
 
-        out.extend(accessibility(&element.a11y));
+        out.extend(accessibility(&element.a11y, self.optionals));
         out
     }
 
@@ -456,7 +472,7 @@ fn action_body(action: &Action) -> String {
 }
 
 /// The modifiers an element's accessibility asks for.
-fn accessibility(a11y: &Accessibility) -> Vec<String> {
+fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     if a11y.hidden {
         out.push(".accessibilityHidden(true)".to_owned());
@@ -464,13 +480,28 @@ fn accessibility(a11y: &Accessibility) -> Vec<String> {
     if a11y.merge_children {
         out.push(".accessibilityElement(children: .combine)".to_owned());
     }
+    // What a screen reader is told is text, so a value that may be absent falls back to nothing
+    // rather than refusing to compile.
     if let Some(label) = &a11y.label {
-        out.push(format!(".accessibilityLabel({})", value_text(label)));
+        out.push(format!(
+            ".accessibilityLabel({})",
+            spoken(label, optionals)
+        ));
     }
     if let Some(hint) = &a11y.hint {
-        out.push(format!(".accessibilityHint({})", value_text(hint)));
+        out.push(format!(".accessibilityHint({})", spoken(hint, optionals)));
     }
     out
+}
+
+/// A value a screen reader is given, which is always text.
+fn spoken(value: &Value, optionals: &[String]) -> String {
+    match value {
+        Value::Expr { expr } if ir::draws_optional(expr, optionals) => {
+            format!("{} ?? \"\"", expr::write(expr))
+        }
+        other => value_text(other),
+    }
 }
 
 /// A value where Swift wants text, such as an accessibility label.

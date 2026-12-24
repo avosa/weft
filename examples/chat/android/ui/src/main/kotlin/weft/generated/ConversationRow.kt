@@ -5,6 +5,7 @@
 package weft.generated
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,10 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,7 +43,9 @@ fun ConversationRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth)))
-                    .background(WeftColor.surface),
+                    .background(WeftColor.surface)
+                    .clip(RoundedCornerShape(WeftRadius.md))
+                    .border(1.dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md)),
                 horizontalArrangement = Arrangement.spacedBy(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth))),
             ) {
                 ChatAvatar(url = conversation.avatarUrl, size = "medium")
