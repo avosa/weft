@@ -61,22 +61,17 @@ impl Emitter for Vue {
 }
 
 impl Vue {
-    /// The script block: imports, props, events, state and derived values.
-    fn script(w: &mut Writer, context: &Context<'_>) {
+    /// Everything the script imports: the app's helper, its models, siblings and the runtime.
+    fn imports(w: &mut Writer, context: &Context<'_>, responsive: bool, runtime: &[&str]) {
         let component = context.component;
-        let responsive = component.reads_parent_width()
-            || !emit::varying_tokens(context.tokens, component).is_empty();
-
-        w.line("<script setup lang=\"ts\">");
-        let mut runtime: Vec<&str> = Vec::new();
-        if !component.state.is_empty() {
-            runtime.push("ref");
-        }
-        if !component.computed.is_empty() {
-            runtime.push("computed");
-        }
-        if !runtime.is_empty() {
-            w.line(format!("import {{ {} }} from 'vue'", runtime.join(", ")));
+        // The app's own translation helper, from the module the project names.
+        if component.translates()
+            && let Some(module) = context
+                .config
+                .translations
+                .module(&Target::known(Target::WEB))
+        {
+            w.line(format!("import {{ t }} from '{module}'"));
         }
         // A component Weft generates sits beside this file, so it is imported by file. An
         // adapter is the app's own and is registered or auto-imported the way the app prefers.
@@ -112,15 +107,40 @@ impl Vue {
         if !component.imports.is_empty() || !runtime.is_empty() || responsive || window {
             w.blank();
         }
+    }
 
+    /// The script block: imports, props, events, state and derived values.
+    fn script(w: &mut Writer, context: &Context<'_>) {
+        let component = context.component;
+        let responsive = component.reads_parent_width()
+            || !emit::varying_tokens(context.tokens, component).is_empty();
+
+        w.line("<script setup lang=\"ts\">");
+        let mut runtime: Vec<&str> = Vec::new();
+        if !component.state.is_empty() {
+            runtime.push("ref");
+        }
+        if !component.computed.is_empty() {
+            runtime.push("computed");
+        }
+        if !runtime.is_empty() {
+            w.line(format!("import {{ {} }} from 'vue'", runtime.join(", ")));
+        }
+        Self::imports(w, context, responsive, &runtime);
         if component.props.is_empty() {
             w.line("const props = defineProps<Record<string, never>>()");
         } else {
             w.line("const props = defineProps<{");
             w.indented(|w| {
                 for prop in &component.props {
-                    let optional = if prop.ty.is_optional() { "?" } else { "" };
-                    w.line(format!("{}{optional}: {}", prop.name, ts_type(&prop.ty)));
+                    // An optional prop is marked once, by the question mark: writing
+                    // `| undefined` as well says the same thing twice.
+                    match &prop.ty {
+                        Type::Optional { of } => {
+                            w.line(format!("{}?: {}", prop.name, ts_type(of)));
+                        }
+                        ty => w.line(format!("{}: {}", prop.name, ts_type(ty))),
+                    }
                 }
             });
             w.line("}>()");
@@ -158,7 +178,7 @@ impl Vue {
         if responsive {
             w.line("const weftWidth = useWeftWidth()");
         }
-        if window {
+        if component.reads_window_width() {
             w.line("const weftWindowWidth = useWeftWindowWidth()");
         }
         w.line("</script>");
@@ -168,6 +188,7 @@ impl Vue {
     fn template_block(w: &mut Writer, context: &Context<'_>) {
         let writer = template::Template {
             adapters: context.adapters,
+            optionals: &context.component.optional_names(),
         };
         w.line("<template>");
         w.indented(|w| writer.node(w, &context.component.body));

@@ -132,6 +132,17 @@ fn property(root: &str, mut parts: Vec<String>, scope: &Scope, span: Span) -> Ex
 
 /// One of the ten calls.
 fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    // `t("key")` is a translated phrase, which the app already carries a `t` for.
+    let callee = node
+        .children()
+        .into_iter()
+        .next()
+        .map(|child| child.text().trim().to_owned())
+        .unwrap_or_default();
+    if callee == "t" {
+        return translation(node, scope, path);
+    }
+
     let children = node.children();
     let Some(target) = children.first().copied() else {
         return Err(outside(node, path, "a call Weft knows"));
@@ -293,6 +304,40 @@ fn conditional(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<
 pub fn string_text(node: Node<'_>) -> String {
     let text = node.text();
     text.trim_matches('"').to_owned()
+}
+
+/// `t("key")`, and `t("key", mapOf("name" to value))` where the phrase names holes.
+fn translation(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    let arguments = node
+        .child_of("value_arguments")
+        .map(|values| values.children_of("value_argument"))
+        .unwrap_or_default();
+    let key = arguments
+        .first()
+        .and_then(|argument| argument.find("string_literal"))
+        .map(string_text)
+        .ok_or_else(|| outside(node, path, "a translation takes the key as a plain string"))?;
+
+    // `mapOf("name" to value)` holds each pair as an infix expression inside one argument.
+    let mut holes = Vec::new();
+    if let Some(map) = arguments.get(1) {
+        for pair in map.find_all("infix_expression") {
+            let parts: Vec<Node<'_>> = pair
+                .children()
+                .into_iter()
+                .filter(|child| child.text().trim() != "to")
+                .collect();
+            let [name, value] = parts.as_slice() else {
+                continue;
+            };
+            holes.push((string_text(*name), read(*value, scope, path)?));
+        }
+    }
+    Ok(Expr::Translation {
+        key,
+        holes,
+        span: node.span(),
+    })
 }
 
 /// Whether a string literal holds an interpolation, and what it interpolates.

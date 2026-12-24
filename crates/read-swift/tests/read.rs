@@ -208,3 +208,77 @@ struct Panel: WeftComponent {
     };
     assert_eq!(element.children.len(), 1, "a comment draws nothing");
 }
+
+#[test]
+fn a_run_of_operators_groups_by_precedence() {
+    // The grammar nests a run to the right whatever the operators are, so a reader that takes the
+    // tree as given reads `a == 1 && b == 2` as `a == (1 && (b == 2))`.
+    let component = read_named(
+        "Panel",
+        "
+struct Panel: WeftComponent {
+  let a: Int
+  let b: Int
+  let note: String?
+
+  var body: some View {
+    VStack(spacing: WeftSpace.sm) {
+      if a == 1 && b == 2 || a > 3 {
+        Text(\"yes\")
+      }
+      if note != nil {
+        Text(\"has one\")
+      }
+    }
+  }
+}
+",
+    );
+    let Node::Element { element } = &component.body else {
+        panic!("a stack")
+    };
+    let Some(Node::Conditional { branches, .. }) = element.children.first() else {
+        panic!("a conditional")
+    };
+    // `(a == 1 && b == 2) || (a > 3)`, which is what the operators mean.
+    let ir::Expr::Binary {
+        op, left, right, ..
+    } = &branches[0].condition
+    else {
+        panic!("a comparison")
+    };
+    assert_eq!(*op, ir::BinaryOp::Or);
+    assert!(
+        matches!(
+            left.as_ref(),
+            ir::Expr::Binary {
+                op: ir::BinaryOp::And,
+                ..
+            }
+        ),
+        "the left of `||` is the whole `&&`: {left:?}"
+    );
+    assert!(
+        matches!(
+            right.as_ref(),
+            ir::Expr::Binary {
+                op: ir::BinaryOp::Greater,
+                ..
+            }
+        ),
+        "{right:?}"
+    );
+
+    // `!=` is an operator the grammar hands back as a custom one.
+    let Some(Node::Conditional { branches, .. }) = element.children.get(1) else {
+        panic!("a second conditional")
+    };
+    let ir::Expr::Binary { op, right, .. } = &branches[0].condition else {
+        panic!("a comparison")
+    };
+    assert_eq!(*op, ir::BinaryOp::NotEqual);
+    assert!(
+        matches!(right.as_ref(), ir::Expr::Nothing { .. }),
+        "{right:?}"
+    );
+}

@@ -53,6 +53,7 @@ pub fn check(
     };
 
     checker.check_state(component);
+    give_computed_types(component);
     checker.resolve_tree(&mut component.body, &mut Vec::new());
     checker.check_tree(&component.body, None);
     checker.check_adaptive(component);
@@ -676,6 +677,107 @@ pub fn check_state_writes(component: &Component) -> Vec<Diagnostic> {
         }
     });
     diagnostics
+}
+
+/// Work out what each derived value holds, which the emitters write as its type.
+///
+/// A derived value is one expression, so its type is the expression's. Where that cannot be told
+/// it is left unset and each emitter falls back, which is better than a confident wrong answer.
+fn give_computed_types(component: &mut Component) {
+    let mut known: Vec<(String, ir::Type)> = Vec::new();
+    for prop in &component.props {
+        known.push((prop.name.clone(), prop.ty.clone()));
+    }
+    for state in &component.state {
+        known.push((state.name.clone(), state.ty.clone()));
+    }
+    // A derived value may read an earlier one, so they are typed in the order they were written.
+    for index in 0..component.computed.len() {
+        let found = type_of(&component.computed[index].expr, &known);
+        if let Some(ty) = found.clone() {
+            known.push((component.computed[index].name.clone(), ty));
+        }
+        if component.computed[index].ty.is_none() {
+            component.computed[index].ty = found;
+        }
+    }
+}
+
+/// The type an expression holds, where Weft can tell.
+fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
+    use ir::Type;
+    Some(match expr {
+        Expr::Text { .. } | Expr::Translation { .. } => Type::Text,
+        Expr::Int { .. } => Type::Int,
+        Expr::Number { .. } => Type::Number,
+        Expr::Bool { .. } => Type::Bool,
+        Expr::Token { token, .. } => Type::Token { kind: token.kind },
+        // Nothing says nothing about what it stands in for, and a property of a model is the
+        // app's business rather than Weft's.
+        Expr::Nothing { .. } => return None,
+        Expr::Ref { name, path, .. } => {
+            if !path.is_empty() {
+                return None;
+            }
+            known
+                .iter()
+                .find(|(declared, _)| declared == name)
+                .map(|(_, ty)| ty.clone())?
+        }
+        Expr::Index { list, .. } => match type_of(list, known)? {
+            Type::List { of } => *of,
+            _ => return None,
+        },
+        Expr::Call { builtin, .. } => match builtin {
+            ir::Builtin::Count => Type::Int,
+            ir::Builtin::IsEmpty => Type::Bool,
+            ir::Builtin::Trim
+            | ir::Builtin::Uppercase
+            | ir::Builtin::Lowercase
+            | ir::Builtin::Text => Type::Text,
+            ir::Builtin::Round | ir::Builtin::Min | ir::Builtin::Max | ir::Builtin::Clamp => {
+                Type::Number
+            }
+        },
+        Expr::Unary { op, operand, .. } => match op {
+            ir::UnaryOp::Not => Type::Bool,
+            ir::UnaryOp::Negate => type_of(operand, known)?,
+        },
+        Expr::Binary {
+            op, left, right, ..
+        } => {
+            if op.is_comparison() || op.is_logical() {
+                Type::Bool
+            } else if *op == BinaryOp::Coalesce {
+                match type_of(left, known)? {
+                    Type::Optional { of } => *of,
+                    other => other,
+                }
+            } else {
+                // Adding text to anything joins text; otherwise a whole number only stays whole
+                // when both sides are whole.
+                let left = type_of(left, known);
+                let right = type_of(right, known);
+                match (left, right) {
+                    (Some(Type::Text), _) | (_, Some(Type::Text)) => Type::Text,
+                    (Some(Type::Int), Some(Type::Int)) => Type::Int,
+                    (Some(_), Some(_)) => Type::Number,
+                    _ => return None,
+                }
+            }
+        }
+        // Both arms of a choice hold the same thing, or Weft cannot say what it holds.
+        Expr::Conditional {
+            then, otherwise, ..
+        } => {
+            let then = type_of(then, known)?;
+            if then == type_of(otherwise, known)? {
+                then
+            } else {
+                return None;
+            }
+        }
+    })
 }
 
 /// The cases each enum-typed prop or piece of state can hold.

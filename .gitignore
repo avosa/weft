@@ -43,6 +43,11 @@
 !/tests/
 !/tests/**
 
+# Working notes that never belong to a repository, wherever they are left.
+GLASS_LEDGER.md
+*_LEDGER.md
+.wt/
+
 # The module tools/build-playground.sh writes; it is built, not committed.
 /playground/weft.wasm
 

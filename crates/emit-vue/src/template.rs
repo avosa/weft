@@ -17,6 +17,8 @@ use crate::expr;
 pub struct Template<'a> {
     /// What each component name becomes on the web.
     pub adapters: &'a Adapters,
+    /// Every prop and derived value that may be absent, so text drawn from one falls back.
+    pub optionals: &'a [String],
 }
 
 /// One attribute as it is written on an element.
@@ -60,7 +62,7 @@ impl Template<'_> {
     pub fn node(&self, w: &mut Writer, node: &Node) {
         match node {
             Node::Element { element } => self.element(w, element, &[]),
-            Node::Text { parts, .. } => w.line(text_run(parts)),
+            Node::Text { parts, .. } => w.line(text_run(parts, self.optionals)),
             Node::Conditional {
                 branches, fallback, ..
             } => {
@@ -153,7 +155,7 @@ impl Template<'_> {
                 .children
                 .iter()
                 .find_map(|child| match child {
-                    Node::Text { parts, .. } => Some(text_run(parts)),
+                    Node::Text { parts, .. } => Some(text_run(parts, self.optionals)),
                     _ => None,
                 })
                 .unwrap_or_default()
@@ -465,12 +467,20 @@ fn written_text(name: &str, value: &Value, text: &dyn Fn(&Value) -> String) -> W
 }
 
 /// A run of text, with interpolation, as template content.
-fn text_run(parts: &[TextPart]) -> String {
+fn text_run(parts: &[TextPart], optionals: &[String]) -> String {
     let mut out = String::new();
     for part in parts {
         match part {
             TextPart::Literal { text } => out.push_str(&escape(text)),
-            TextPart::Interpolation { expr } => out.push_str(&expr::interpolated(expr)),
+            TextPart::Interpolation { expr } => {
+                // A value that may be absent draws as nothing rather than as "undefined".
+                if ir::draws_optional(expr, optionals) {
+                    use std::fmt::Write as _;
+                    let _ = write!(out, "{{{{ {} ?? '' }}}}", expr::write(expr));
+                } else {
+                    out.push_str(&expr::interpolated(expr));
+                }
+            }
         }
     }
     out

@@ -191,7 +191,30 @@ cut, which happens when the first application adopts Weft.
 - The `SwiftUI` check builds the example's model as a real Swift module, so a generated import
   that does not resolve fails the gate the way it would fail an app.
 
+- `[translations]` in `weft.config`: where each target imports the app's own `t` from. A target
+  with no entry is one where the helper is already in scope, as it is in an app's own Swift module.
+- A prop Weft calls optional is omittable in the generated `SwiftUI` too, as a `var` with a default:
+  a `let` with one is left out of Swift's memberwise initialiser altogether.
+- A derived value's type is worked out from its expression, so a boolean one is no longer declared
+  as text. Comparisons and logic are boolean, the ten calls are what they return, and arithmetic is
+  whole only when both sides are.
+- Text drawn from a value that may be absent falls back to nothing, rather than drawing
+  `Optional("x")`, `null` or `undefined` onto a screen.
+- A translated phrase in the IR: `t("key")`, and `t("key", holes)` where the phrase names holes.
+  Every client already carries the same `t`, so each target writes the call it already makes, and
+  Weft never translates anything itself: the catalogue is the app's and so is the reader's language.
+  Over a thousand files across the three clients call it, so nothing real could be shared without
+  this.
+
 ### Fixed
+
+- **A run of operators in a Swift source grouped wrongly.** The grammar nests a run to the right
+  whatever the operators are, so `a == 1 && b == 2` was read as `a == (1 && (b == 2))` and written
+  out that way to all three platforms. The reader now reads the whole run and rebuilds it by
+  precedence. `!=` was not read at all, because the grammar hands it back as a custom operator.
+- **Two independent `if`s merged into one chain**, in the `SwiftUI` and Compose readers, so a
+  component where both conditions held drew only the first. An `else if` is nested inside its
+  parent, so a sibling `if` starts a conditional of its own.
 
 - A width class with no arm of its own drew nothing. All three emitters wrote one case per written
   arm, so a component with a `compact` and an `expanded` arm went blank at `medium`, and `SwiftUI`
