@@ -7,7 +7,7 @@ primitives. No `<style>` block: styling comes from tokens, because CSS has no me
 
 ```vue
 <script setup lang="ts">
-import type { Post } from '@goss/models'
+import type { Post } from '@app/models'
 const props = defineProps<{ post: Post; lines?: number }>()
 const emit = defineEmits<{ like: []; open: [id: string] }>()
 const expanded = ref(false)
@@ -136,7 +136,7 @@ An adapter says what a component name becomes on each platform, and whether it i
 (identical everywhere, driven by tokens) or **platform** (the native control).
 
 ```toml
-# weft/adapters/goss.toml
+# weft/adapters/app.toml
 [Avatar]
 kind = "brand"
 ios = "GossAvatar"

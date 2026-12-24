@@ -327,6 +327,7 @@ fn modifier_name(name: &str) -> Option<&'static str> {
         "opacity" => Some("alpha"),
         "radius" => Some("clip"),
         "width" => Some("width"),
+        "height" => Some("height"),
         _ => None,
     }
 }
@@ -345,10 +346,16 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             continue;
         };
         if let Value::Width { width } = value {
+            let tall = attribute.name == "height";
             out.push(match width {
                 Width::Fit => String::new(),
+                Width::Fill if tall => ".fillMaxHeight()".to_owned(),
                 Width::Fill => ".fillMaxWidth()".to_owned(),
+                Width::Max { limit } if tall => {
+                    format!(".heightIn(max = {}.dp)", emit::number(*limit))
+                }
                 Width::Max { limit } => format!(".widthIn(max = {}.dp)", emit::number(*limit)),
+                Width::Fixed { value } if tall => format!(".height({}.dp)", emit::number(*value)),
                 Width::Fixed { value } => format!(".width({}.dp)", emit::number(*value)),
             });
             continue;

@@ -424,7 +424,7 @@ An adapter says what a component name becomes on each target, and whether it is 
 (identical everywhere, driven by tokens) or **platform** (the native control).
 
 ```toml
-# goss.toml
+# app.toml
 [Avatar]
 kind = "brand"
 ios = "GossAvatar"

@@ -465,7 +465,8 @@ mod tests {
     #[test]
     fn an_out_of_date_lock_warns_without_stopping_the_build() {
         let dir = temp();
-        std::fs::write(dir.join(CONFIG_FILE), "[project]\nname = \"goss\"\n").unwrap();
+        // A name of its own, so the lock written from the defaults no longer matches it.
+        std::fs::write(dir.join(CONFIG_FILE), "[project]\nname = \"ledger\"\n").unwrap();
         let other = Config::default();
         let lock = Lock::new("0.0.0", 1, &other, &[]);
         std::fs::write(dir.join(LOCK_FILE), lock.to_toml()).unwrap();

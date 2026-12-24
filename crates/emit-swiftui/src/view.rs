@@ -122,6 +122,9 @@ impl View<'_> {
             if let Some(width) = element.attribute("width") {
                 modifiers.extend(self.width(width, false));
             }
+            if let Some(height) = element.attribute("height") {
+                modifiers.extend(self.height(height));
+            }
             modifiers.extend(accessibility(&element.a11y, self.optionals));
             self.component(w, element, &modifiers);
         }
@@ -227,7 +230,7 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width"))
+            .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width" | "height"))
             .map(|attribute| {
                 format!(
                     "{}: {}",
@@ -317,8 +320,18 @@ impl View<'_> {
             .primitive()
             .is_some_and(Primitive::is_interactive);
 
+        // A stack takes its alignment in its own call; a paragraph takes it as a modifier, so the
+        // same word is written in two places depending on what carries it.
+        let text = element.kind.primitive() == Some(Primitive::Text);
+
         for attribute in &element.attributes {
             match attribute.name.as_str() {
+                "align" if text => {
+                    out.push(format!(
+                        ".multilineTextAlignment(.{})",
+                        keyword_of(attribute)
+                    ));
+                }
                 // Already written into the element's own call, or riding with another attribute.
                 "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
                 | "border-width" => {}
@@ -360,6 +373,7 @@ impl View<'_> {
                     out.push(format!(".opacity({} ? 1 : 0)", self.value(attribute)));
                 }
                 "width" => out.extend(self.width(attribute, interactive)),
+                "height" => out.extend(self.height(attribute)),
                 other => out.push(format!(
                     ".{}({})",
                     camel_from_kebab(other),
@@ -395,6 +409,22 @@ impl View<'_> {
             _ => out.push(format!(".frame(maxWidth: {})", self.value(attribute))),
         }
         out
+    }
+
+    /// A height, written the same way a width is but on the other axis. A control's minimum is
+    /// the width's to add, so it is not repeated here.
+    fn height(&self, attribute: &Attribute) -> Vec<String> {
+        match attribute.value.base() {
+            Some(Value::Width { width }) => match width {
+                Width::Fit => Vec::new(),
+                Width::Fill => vec![".frame(maxHeight: .infinity)".to_owned()],
+                Width::Max { limit } => {
+                    vec![format!(".frame(maxHeight: {})", number(*limit))]
+                }
+                Width::Fixed { value } => vec![format!(".frame(height: {})", number(*value))],
+            },
+            _ => vec![format!(".frame(maxHeight: {})", self.value(attribute))],
+        }
     }
 
     /// One attribute's value, reading the width class when it differs by one.

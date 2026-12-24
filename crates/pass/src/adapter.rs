@@ -248,7 +248,7 @@ kind = "extern"
     fn reads_every_kind() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             FILE,
             &targets(&["ios", "android", "web"]),
         );
@@ -270,7 +270,7 @@ kind = "extern"
     fn a_target_weft_never_heard_of_is_named_like_any_other() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\nharmonyos = \"GossAvatar\"\n",
             &targets(&["ios", "harmonyos"]),
         );
@@ -284,7 +284,7 @@ kind = "extern"
     fn a_framework_falls_back_to_its_platforms_symbol() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[Avatar]\nkind = \"brand\"\nweb = \"GAvatar\"\n",
             &targets(&["web", "web-react"]),
         );
@@ -299,7 +299,7 @@ kind = "extern"
     fn a_framework_may_name_its_own_symbol_instead() {
         let mut adapters = Adapters::new();
         adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[Avatar]\nkind = \"brand\"\nweb = \"GAvatar\"\nweb-react = \"RAvatar\"\n",
             &targets(&["web", "web-react"]),
         );
@@ -312,7 +312,7 @@ kind = "extern"
     fn an_adapter_missing_a_target_is_refused() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n",
             &targets(&["ios", "android", "web"]),
         );
@@ -328,7 +328,7 @@ kind = "extern"
     fn a_target_a_team_does_not_generate_for_is_not_asked_about() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n",
             &targets(&["ios"]),
         );
@@ -340,7 +340,7 @@ kind = "extern"
     fn an_extern_needs_no_symbol_at_all() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[MapView]\nkind = \"extern\"\n",
             &targets(&["ios", "android", "web"]),
         );
@@ -352,7 +352,7 @@ kind = "extern"
     fn an_unreadable_file_points_at_the_line() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[Avatar]\nkind = \"sparkly\"\n",
             &targets(&["ios"]),
         );
@@ -364,7 +364,7 @@ kind = "extern"
     fn a_key_that_is_not_an_identifier_is_refused() {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             "[Avatar]\nkind = \"brand\"\n\"Web React\" = \"RAvatar\"\n",
             &targets(&["ios"]),
         );

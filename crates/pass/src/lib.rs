@@ -67,7 +67,7 @@ mod tests {
     fn adapters() -> Adapters {
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
-            Path::new("weft/adapters/goss.toml"),
+            Path::new("weft/adapters/app.toml"),
             ADAPTERS,
             &ir::Target::builtin(),
         );

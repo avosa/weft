@@ -238,6 +238,20 @@ fn attribute_imports(component: &Component) -> Vec<String> {
             ir::Width::Fit => {}
         }
     }
+    for height in sizes(component, "height") {
+        match height {
+            ir::Width::Fill => add("androidx.compose.foundation.layout.fillMaxHeight"),
+            ir::Width::Max { .. } => {
+                add("androidx.compose.foundation.layout.heightIn");
+                add("androidx.compose.ui.unit.dp");
+            }
+            ir::Width::Fixed { .. } => {
+                add("androidx.compose.foundation.layout.height");
+                add("androidx.compose.ui.unit.dp");
+            }
+            ir::Width::Fit => {}
+        }
+    }
     if uses_semantics(component) {
         add("androidx.compose.ui.semantics.semantics");
         if labels_anything(component) {
@@ -382,8 +396,13 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if mentions(component, "spacing") {
         add("androidx.compose.foundation.layout.Arrangement");
     }
-    if mentions(component, "align") {
+    // The same word reaches Compose as two different types: a box aligns its children with
+    // Alignment, a paragraph aligns its lines with TextAlign.
+    if aligns(component, false) {
         add("androidx.compose.ui.Alignment");
+    }
+    if aligns(component, true) {
+        add("androidx.compose.ui.text.style.TextAlign");
     }
     if mentions(component, "padding") {
         add("androidx.compose.foundation.layout.padding");
@@ -398,10 +417,15 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
 
 /// Every width any element asks for.
 fn widths(component: &Component) -> Vec<ir::Width> {
+    sizes(component, "width")
+}
+
+/// The sizes written on one axis, which is what decides the layout imports.
+fn sizes(component: &Component, axis: &str) -> Vec<ir::Width> {
     let mut found = Vec::new();
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
-            && let Some(attribute) = element.attribute("width")
+            && let Some(attribute) = element.attribute(axis)
         {
             for (_, value) in attribute.value.entries() {
                 if let ir::Value::Width { width } = value {
@@ -413,10 +437,25 @@ fn widths(component: &Component) -> Vec<ir::Width> {
     found
 }
 
+/// Whether anything in the tree aligns, on a paragraph or on a box.
+fn aligns(component: &Component, text: bool) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.attribute("align").is_some()
+            && (element.kind.primitive() == Some(ir::Primitive::Text)) == text
+        {
+            found = true;
+        }
+    });
+    found
+}
+
 /// Whether anything in the tree needs a `Modifier` at all.
 fn needs_modifier(component: &Component) -> bool {
     uses_semantics(component)
         || !widths(component).is_empty()
+        || !sizes(component, "height").is_empty()
         || [
             "padding",
             "background",

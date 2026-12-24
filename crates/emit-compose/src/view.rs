@@ -249,6 +249,18 @@ impl View<'_> {
                     arguments.push(format!("maxLines = {}", self.value(limit)));
                     arguments.push("overflow = TextOverflow.Ellipsis".to_owned());
                 }
+                // How the lines of a paragraph sit against each other, which Compose names on
+                // the text rather than on the box around it.
+                if let Some(align) = element.attribute("align") {
+                    arguments.push(format!(
+                        "textAlign = TextAlign.{}",
+                        match keyword_of(align).as_str() {
+                            "leading" => "Start".to_owned(),
+                            "trailing" => "End".to_owned(),
+                            other => pascal_word(other),
+                        }
+                    ));
+                }
                 arguments.extend(modifier.to_vec());
                 Self::call(w, "Text", &arguments);
             }
@@ -307,11 +319,34 @@ impl View<'_> {
             ));
         }
         if let Some(align) = element.attribute("align") {
-            let alignment = pascal_word(&keyword_of(align));
+            // Compose names a one-axis alignment by that axis, and a box's by both, so the same
+            // word is a different name in each place.
+            let word = keyword_of(align);
             arguments.push(match primitive {
-                Primitive::VStack => format!("horizontalAlignment = Alignment.{alignment}"),
-                Primitive::HStack => format!("verticalAlignment = Alignment.{alignment}"),
-                _ => format!("contentAlignment = Alignment.{alignment}"),
+                Primitive::VStack => format!(
+                    "horizontalAlignment = Alignment.{}",
+                    match word.as_str() {
+                        "leading" => "Start".to_owned(),
+                        "trailing" => "End".to_owned(),
+                        "center" => "CenterHorizontally".to_owned(),
+                        other => pascal_word(other),
+                    }
+                ),
+                Primitive::HStack => format!(
+                    "verticalAlignment = Alignment.{}",
+                    match word.as_str() {
+                        "center" => "CenterVertically".to_owned(),
+                        other => pascal_word(other),
+                    }
+                ),
+                _ => format!(
+                    "contentAlignment = Alignment.{}",
+                    match word.as_str() {
+                        "leading" => "CenterStart".to_owned(),
+                        "trailing" => "CenterEnd".to_owned(),
+                        other => pascal_word(other),
+                    }
+                ),
             });
         }
         Self::call_open(w, name, &arguments);
@@ -336,7 +371,7 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width"))
+            .filter(|attribute| !matches!(attribute.name.as_str(), "slot" | "width" | "height"))
             .map(|attribute| {
                 format!(
                     "{} = {}",
@@ -356,6 +391,9 @@ impl View<'_> {
         let mut parts = Vec::new();
         if let Some(width) = element.attribute("width") {
             parts.extend(Self::width_parts(width));
+        }
+        if let Some(height) = element.attribute("height") {
+            parts.extend(Self::height_parts(height));
         }
         parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
         if !parts.is_empty() || self.root {
@@ -380,6 +418,9 @@ impl View<'_> {
 
         if let Some(width) = element.attribute("width") {
             parts.extend(Self::width_parts(width));
+        }
+        if let Some(height) = element.attribute("height") {
+            parts.extend(Self::height_parts(height));
         }
         if primitive.is_interactive() && element.attribute("width").is_none() {
             // The platform minimum, so a control is never smaller than a finger.
@@ -439,6 +480,21 @@ impl View<'_> {
                     vec![format!(".widthIn(max = {}.dp)", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".width({}.dp)", number(*value))],
+            },
+            _ => Vec::new(),
+        }
+    }
+
+    /// The other axis, written the same way.
+    fn height_parts(attribute: &Attribute) -> Vec<String> {
+        match attribute.value.base() {
+            Some(Value::Width { width }) => match width {
+                Width::Fit => Vec::new(),
+                Width::Fill => vec![".fillMaxHeight()".to_owned()],
+                Width::Max { limit } => {
+                    vec![format!(".heightIn(max = {}.dp)", number(*limit))]
+                }
+                Width::Fixed { value } => vec![format!(".height({}.dp)", number(*value))],
             },
             _ => Vec::new(),
         }

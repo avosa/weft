@@ -300,7 +300,7 @@ mod tests {
         assert!(
             !Type::Model {
                 name: "Post".into(),
-                module: "@goss/models".into()
+                module: "@app/models".into()
             }
             .is_state_safe()
         );
@@ -310,13 +310,13 @@ mod tests {
     fn finds_every_model_an_emitter_has_to_import() {
         let ty = Type::list(Type::optional(Type::Model {
             name: "Post".into(),
-            module: "@goss/models".into(),
+            module: "@app/models".into(),
         }));
         assert_eq!(ty.models(), vec!["Post"]);
         let callback = Type::Callback {
             params: vec![Type::Model {
                 name: "Author".into(),
-                module: "@goss/models".into(),
+                module: "@app/models".into(),
             }],
         };
         assert_eq!(callback.models(), vec!["Author"]);
