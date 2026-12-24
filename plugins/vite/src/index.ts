@@ -86,7 +86,7 @@ export default function weft(options: WeftOptions = {}): Plugin {
       // A machine with no Weft on it installs the one the lock pins, rather than failing with a
       // command the person would have had to look up.
       if (options.install !== false && !canRun(binary)) {
-        const { install } = await import('./install')
+        const { install } = await import('./install.ts')
         binary = await install({
           root,
           releaseBase: options.releaseBase,

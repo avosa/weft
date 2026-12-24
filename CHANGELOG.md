@@ -240,6 +240,9 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **The Vite plugin imported its installer without an extension**, which Vite warns about on every
+  build that loads the plugin from source. The import names the file it means.
+
 - **An opacity reached Kotlin without its suffix.** Compose takes a fraction as a `Float`, and a
   bare `0.75` there is a `Double`, so any component that faded anything failed to compile.
 
