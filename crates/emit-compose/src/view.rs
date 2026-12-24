@@ -24,6 +24,9 @@ struct Loop<'a> {
 
 /// Everything writing a composable needs beyond the tree itself.
 pub struct View<'a> {
+    /// Whether this writer is drawing the component's own root, which carries the caller's
+    /// modifier: positioning a composable is the caller's to do.
+    pub root: bool,
     /// What each component name becomes on Android.
     pub adapters: &'a Adapters,
     /// Every token, so one that varies by width class is read as a function of it.
@@ -33,6 +36,16 @@ pub struct View<'a> {
 }
 
 impl View<'_> {
+    /// The same writer, for everything inside the root.
+    fn inside(&self) -> Self {
+        Self {
+            root: false,
+            adapters: self.adapters,
+            tokens: self.tokens,
+            optionals: self.optionals,
+        }
+    }
+
     /// Write one node.
     pub fn node(&self, w: &mut Writer, node: &Node, lazy: bool) {
         match node {
@@ -46,12 +59,12 @@ impl View<'_> {
                 for (i, branch) in branches.iter().enumerate() {
                     let keyword = if i == 0 { "if" } else { "} else if" };
                     w.line(format!("{keyword} ({}) {{", expr::write(&branch.condition)));
-                    w.indented(|w| self.node(w, &branch.body, lazy));
+                    w.indented(|w| self.inside().node(w, &branch.body, lazy));
                 }
                 match fallback {
                     Some(fallback) => {
                         w.line("} else {");
-                        w.indented(|w| self.node(w, fallback, lazy));
+                        w.indented(|w| self.inside().node(w, fallback, lazy));
                         w.line("}");
                     }
                     None => w.line("}"),
@@ -92,7 +105,7 @@ impl View<'_> {
                             .map(|class| format!("WeftWidthClass.{}", pascal(*class)))
                             .collect();
                         w.line(format!("{} -> {{", names.join(", ")));
-                        w.indented(|w| self.node(w, body, lazy));
+                        w.indented(|w| self.inside().node(w, body, lazy));
                         w.line("}");
                     }
                 });
@@ -100,7 +113,7 @@ impl View<'_> {
             }
             Node::Fragment { children, .. } => {
                 for child in children {
-                    self.node(w, child, lazy);
+                    self.inside().node(w, child, lazy);
                 }
             }
         }
@@ -124,7 +137,7 @@ impl View<'_> {
                 }
                 None => w.line(format!("items({list}, key = {identity}) {{ {item} ->")),
             }
-            w.indented(|w| self.node(w, body, false));
+            w.indented(|w| self.inside().node(w, body, false));
             w.line("}");
             return;
         }
@@ -134,7 +147,7 @@ impl View<'_> {
             }
             None => w.line(format!("{list}.forEach {{ {item} ->")),
         }
-        w.indented(|w| self.node(w, body, false));
+        w.indented(|w| self.inside().node(w, body, false));
         w.line("}");
     }
 
@@ -168,7 +181,7 @@ impl View<'_> {
                 Self::call_open(w, "LazyColumn", &arguments);
                 w.indented(|w| {
                     for child in &element.children {
-                        self.node(w, child, true);
+                        self.inside().node(w, child, true);
                     }
                 });
                 w.line("}");
@@ -182,7 +195,7 @@ impl View<'_> {
                 Self::call_open(w, "Button", &arguments);
                 w.indented(|w| {
                     for child in &element.children {
-                        self.node(w, child, false);
+                        self.inside().node(w, child, false);
                     }
                 });
                 w.line("}");
@@ -199,7 +212,7 @@ impl View<'_> {
                 Self::call_open(w, "Column", &arguments);
                 w.indented(|w| {
                     for child in &element.children {
-                        self.node(w, child, false);
+                        self.inside().node(w, child, false);
                     }
                 });
                 w.line("}");
@@ -304,7 +317,7 @@ impl View<'_> {
         Self::call_open(w, name, &arguments);
         w.indented(|w| {
             for child in &element.children {
-                self.node(w, child, false);
+                self.inside().node(w, child, false);
             }
         });
         w.line("}");
@@ -318,6 +331,8 @@ impl View<'_> {
             .get(name)
             .and_then(|adapter| adapter.symbol(&Target::known(Target::ANDROID)))
             .unwrap_or(name);
+        // A qualified name is imported in full and called by its last segment.
+        let symbol = symbol.rsplit('.').next().unwrap_or(symbol);
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
@@ -343,8 +358,8 @@ impl View<'_> {
             parts.extend(Self::width_parts(width));
         }
         parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
-        if !parts.is_empty() {
-            arguments.push(modifier_argument(&parts));
+        if !parts.is_empty() || self.root {
+            arguments.push(modifier_argument(&parts, self.root));
         }
         if element.children.is_empty() {
             Self::call(w, symbol, &arguments);
@@ -353,7 +368,7 @@ impl View<'_> {
         Self::call_open(w, symbol, &arguments);
         w.indented(|w| {
             for child in &element.children {
-                self.node(w, child, false);
+                self.inside().node(w, child, false);
             }
         });
         w.line("}");
@@ -410,7 +425,7 @@ impl View<'_> {
         if parts.is_empty() {
             Vec::new()
         } else {
-            vec![modifier_argument(&parts)]
+            vec![modifier_argument(&parts, self.root)]
         }
     }
 
@@ -518,12 +533,13 @@ impl View<'_> {
 ///
 /// Compose applies a modifier in the order it is written, so the order is fixed: size, then
 /// padding, then background, then shape, then semantics.
-fn modifier_argument(parts: &[String]) -> String {
-    let one_line = format!("modifier = Modifier{}", parts.join(""));
+fn modifier_argument(parts: &[String], root: bool) -> String {
+    let base = if root { "modifier" } else { "Modifier" };
+    let one_line = format!("modifier = {base}{}", parts.join(""));
     if one_line.chars().count() <= 72 {
         return one_line;
     }
-    let mut out = String::from("modifier = Modifier");
+    let mut out = format!("modifier = {base}");
     for part in parts {
         out.push_str("\n    ");
         out.push_str(part);
@@ -592,7 +608,7 @@ fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<Strin
 fn text_literal(parts: &[TextPart], optionals: &[String]) -> String {
     // A phrase is already text, so wrapping it in a template would say the same thing twice.
     if let [TextPart::Interpolation { expr }] = parts
-        && matches!(expr, Expr::Translation { .. })
+        && expr.is_text()
     {
         return expr::write(expr);
     }

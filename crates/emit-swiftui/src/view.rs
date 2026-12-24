@@ -191,12 +191,16 @@ impl View<'_> {
                     .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
                 // The label is named rather than trailing: with an action closure beside it,
                 // a trailing closure is ambiguous against `Button(role:action:)`.
+                // Weft draws a button's look itself, so the system style, which tints whatever
+                // is inside with the accent colour, is never what was asked for.
+                let mut styled = vec![".buttonStyle(.plain)".to_owned()];
+                styled.extend_from_slice(modifiers);
                 self.container(
                     w,
                     element,
                     &format!("Button(action: {action}, label: {{"),
                     "})",
-                    modifiers,
+                    &styled,
                 );
             }
             Primitive::List => self.container(w, element, "List {", "}", modifiers),
@@ -515,7 +519,7 @@ fn value_text(value: &Value) -> String {
 fn text_literal(parts: &[TextPart], optionals: &[String]) -> String {
     // A phrase is already text, so wrapping it in an interpolation would say the same thing twice.
     if let [TextPart::Interpolation { expr }] = parts
-        && matches!(expr, Expr::Translation { .. })
+        && expr.is_text()
     {
         return expr::write(expr);
     }

@@ -26,6 +26,7 @@ fun ChatShell(
     title: String,
     detail: String,
     onCompose: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     WeftWidthReader { weftWidth ->
         WeftWindowWidthReader { weftWindowWidth ->

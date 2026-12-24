@@ -31,11 +31,12 @@ fun ConversationRow(
     conversation: Conversation,
     unread: Boolean,
     onOpen: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     WeftWidthReader { weftWidth ->
         Button(
             onClick = { onOpen(conversation.id) },
-            modifier = Modifier
+            modifier = modifier
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .semantics(mergeDescendants = true) { contentDescription = conversation.name },
         ) {

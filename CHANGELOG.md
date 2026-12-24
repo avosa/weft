@@ -191,6 +191,11 @@ cut, which happens when the first application adopts Weft.
 - The `SwiftUI` check builds the example's model as a real Swift module, so a generated import
   that does not resolve fails the gate the way it would fail an app.
 
+- A component with no props declares none in Vue, rather than `defineProps<Record<string, never>>()`,
+  which Vue's own compiler cannot resolve.
+- **`@Composable` on a generated token read as an annotation on a property with no body**, which
+  Kotlin refuses. It is the getter's, `@get:Composable`, and the real Android compiler is what said
+  so: a stub permits the annotation anywhere.
 - `[adapters]` in `weft.config`: where each target finds the app's own components. The web imports
   a component from a path, so the generated Vue now imports each adapter it uses; iOS and Android
   find one in the module or package they are already in and name nothing.
@@ -214,6 +219,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **`label:` was read as a component's children.** `Button(action:label:)` names the view it
+  draws, so any component with a prop called `label` had the prop read as a slot and rejected.
+  Only `Button` reads `label:` and `action:` that way now.
+- **A `SwiftUI` button tinted whatever it drew.** The system style paints its content with the
+  accent colour, so a card wrapped in a button came out blue. Weft draws a button's look from its
+  own attributes, so every generated button is `.plain`.
 - **A run of operators in a Swift source grouped wrongly.** The grammar nests a run to the right
   whatever the operators are, so `a == 1 && b == 2` was read as `a == (1 && (b == 2))` and written
   out that way to all three platforms. The reader now reads the whole run and rebuilds it by

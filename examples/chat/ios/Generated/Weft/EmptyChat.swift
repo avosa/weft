@@ -30,6 +30,7 @@ struct EmptyChat: View {
                         .weftType(WeftType.headline)
                         .foregroundStyle(WeftColor.onAccent)
                 })
+                    .buttonStyle(.plain)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel(action)
                 Spacer()

@@ -79,8 +79,15 @@ impl Vue {
         }
         // An adapter is the app's own, and the web imports a component from a path. Where the
         // project says nothing, the app registers or auto-imports it the way it prefers.
-        if let Some(directory) = context.config.adapters.module(&Target::known(Target::WEB)) {
-            for name in used_adapters(component, context) {
+        let directory = context.config.adapters.module(&Target::known(Target::WEB));
+        for name in used_adapters(component, context) {
+            // An adapter that names its own path says where it lives; a bare name lives where the
+            // project says the app keeps its components.
+            if name.contains('/') {
+                let component = name.rsplit('/').next().unwrap_or(&name);
+                let component = component.trim_end_matches(".vue");
+                w.line(format!("import {component} from '{name}'"));
+            } else if let Some(directory) = directory {
                 w.line(format!("import {name} from '{directory}/{name}.vue'"));
             }
         }
@@ -133,9 +140,9 @@ impl Vue {
             w.line(format!("import {{ {} }} from 'vue'", runtime.join(", ")));
         }
         Self::imports(w, context, responsive, &runtime);
-        if component.props.is_empty() {
-            w.line("const props = defineProps<Record<string, never>>()");
-        } else {
+        // A component with no props declares none: Vue's own compiler cannot resolve a utility
+        // type here, and a component that takes nothing has nothing to declare.
+        if !component.props.is_empty() {
             w.line("const props = defineProps<{");
             w.indented(|w| {
                 for prop in &component.props {
