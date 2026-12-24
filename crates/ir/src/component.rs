@@ -192,6 +192,74 @@ impl Component {
         self.body.is_responsive()
     }
 
+    /// Whether anything in the component reads a phrase from the app's catalogue.
+    pub fn translates(&self) -> bool {
+        let mut found = false;
+        self.body.visit(&mut |node| {
+            if let Node::Text { parts, .. } = node {
+                for part in parts {
+                    if let crate::TextPart::Interpolation { expr } = part {
+                        expr.visit(&mut |inner| {
+                            if matches!(inner, Expr::Translation { .. }) {
+                                found = true;
+                            }
+                        });
+                    }
+                }
+            }
+            if let Node::Element { element } = node {
+                for attribute in &element.attributes {
+                    for (_, value) in attribute.value.entries() {
+                        if let Some(expr) = value.expr() {
+                            expr.visit(&mut |inner| {
+                                if matches!(inner, Expr::Translation { .. }) {
+                                    found = true;
+                                }
+                            });
+                        }
+                    }
+                }
+                for value in [&element.a11y.label, &element.a11y.hint]
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(expr) = value.expr() {
+                        expr.visit(&mut |inner| {
+                            if matches!(inner, Expr::Translation { .. }) {
+                                found = true;
+                            }
+                        });
+                    }
+                }
+            }
+        });
+        found
+            || self.computed.iter().any(|one| {
+                let mut holds = false;
+                one.expr.visit(&mut |inner| {
+                    if matches!(inner, Expr::Translation { .. }) {
+                        holds = true;
+                    }
+                });
+                holds
+            })
+    }
+
+    /// Every prop and piece of state that may be absent, by name.
+    pub fn optional_names(&self) -> Vec<String> {
+        self.props
+            .iter()
+            .filter(|prop| prop.ty.is_optional())
+            .map(|prop| prop.name.clone())
+            .chain(
+                self.computed
+                    .iter()
+                    .filter(|one| one.ty.as_ref().is_some_and(crate::Type::is_optional))
+                    .map(|one| one.name.clone()),
+            )
+            .collect()
+    }
+
     /// Whether anything in the component reads the width the parent gave.
     pub fn reads_parent_width(&self) -> bool {
         self.body.reads_parent_width()

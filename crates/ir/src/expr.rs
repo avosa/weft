@@ -338,6 +338,21 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
     },
+    /// A translated string, by the key the app's own catalogue holds it under.
+    ///
+    /// Every client already has the same `t(key)` and `t(key, holes)`, so this is one node that
+    /// each target writes as the call it already makes. The key is never translated by Weft: the
+    /// catalogue is the app's, and so is the language a person is reading in.
+    Translation {
+        /// The catalogue key, as written.
+        key: String,
+        /// The values filling the holes the phrase names, by hole name.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        holes: Vec<(String, Expr)>,
+        /// Where it was written.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        span: Span,
+    },
     /// A choice between two values.
     Conditional {
         /// The condition.
@@ -386,6 +401,7 @@ impl Expr {
             | Self::Call { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
+            | Self::Translation { span, .. }
             | Self::Conditional { span, .. } => *span,
         }
     }
@@ -449,6 +465,11 @@ impl Expr {
                 }
             }
             Self::Unary { operand, .. } => operand.visit(f),
+            Self::Translation { holes, .. } => {
+                for (_, value) in holes {
+                    value.visit(f);
+                }
+            }
             Self::Binary { left, right, .. } => {
                 left.visit(f);
                 right.visit(f);
@@ -482,6 +503,11 @@ impl Expr {
                 }
             }
             Self::Unary { operand, .. } => operand.visit_mut(f),
+            Self::Translation { holes, .. } => {
+                for (_, value) in holes {
+                    value.visit_mut(f);
+                }
+            }
             Self::Binary { left, right, .. } => {
                 left.visit_mut(f);
                 right.visit_mut(f);
@@ -532,6 +558,13 @@ impl fmt::Display for Expr {
                 Ok(())
             }
             Self::Index { list, index, .. } => write!(f, "{list}[{index}]"),
+            Self::Translation { key, holes, .. } => {
+                write!(f, "t('{key}'")?;
+                for (name, value) in holes {
+                    write!(f, ", {name}: {value}")?;
+                }
+                f.write_str(")")
+            }
             Self::Call {
                 builtin,
                 receiver,

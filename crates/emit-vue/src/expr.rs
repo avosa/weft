@@ -11,6 +11,18 @@ pub fn write(expr: &Expr) -> String {
         Expr::Number { value, .. } => number(*value),
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => "undefined".to_owned(),
+        Expr::Translation { key, holes, .. } => {
+            let key = single_quoted(key);
+            if holes.is_empty() {
+                format!("t({key})")
+            } else {
+                let filled: Vec<String> = holes
+                    .iter()
+                    .map(|(name, value)| format!("{name}: {}", write(value)))
+                    .collect();
+                format!("t({key}, {{ {} }})", filled.join(", "))
+            }
+        }
         Expr::Token { token, .. } => format!("token({})", single_quoted(&token.written())),
         Expr::Ref {
             binding,

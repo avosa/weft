@@ -139,6 +139,7 @@ impl Compose {
         let view = view::View {
             adapters: context.adapters,
             tokens: context.tokens,
+            optionals: &component.optional_names(),
         };
         // The space the parent gave, not the window, so a component adapts to its container. A
         // component that switches on the window asks for a second reader for that.
@@ -192,6 +193,21 @@ impl Compose {
         }
         let _ = context;
     }
+}
+
+/// What the app itself provides: its translation helper, and the model types a component names.
+fn app_imports(component: &Component, context: &Context<'_>) -> Vec<String> {
+    let mut out = Vec::new();
+    if component.translates()
+        && let Some(module) = context
+            .config
+            .translations
+            .module(&Target::known(Target::ANDROID))
+    {
+        out.push(module.to_owned());
+    }
+    out.extend(model_imports(component, context));
+    out
 }
 
 /// Every model type the component uses, imported from the package the project names.
@@ -318,7 +334,7 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         add("androidx.compose.runtime.setValue");
     }
 
-    out.extend(model_imports(component, context));
+    out.extend(app_imports(component, context));
 
     out.sort();
     out.dedup();

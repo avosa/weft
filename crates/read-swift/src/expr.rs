@@ -37,7 +37,9 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
         | "equality_expression"
         | "conjunction_expression"
         | "disjunction_expression"
-        | "nil_coalescing_expression" => binary(node, scope, path),
+        | "nil_coalescing_expression"
+        // `!=` and the other operators the grammar hands back as custom ones.
+        | "infix_expression" => binary(node, scope, path),
         "ternary_expression" => ternary(node, scope, path),
         "value_argument" => node
             .children()
@@ -166,6 +168,11 @@ fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, D
         });
     }
 
+    // `t("key")` is a translated phrase, which the app already carries a `t` for.
+    if target.kind() == "simple_identifier" && target.text() == "t" {
+        return translation(node, &arguments, scope, path);
+    }
+
     // `String(x)` is how Swift writes the text call.
     if target.kind() == "simple_identifier" && target.text() == "String" {
         let receiver = arguments
@@ -184,6 +191,40 @@ fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, D
         path,
         "move the work to a view model and pass the result in as a property",
     ))
+}
+
+/// `t("key")`, and `t("key", ["name": value])` where the phrase names holes.
+fn translation(
+    node: Node<'_>,
+    arguments: &[Node<'_>],
+    scope: &Scope,
+    path: &std::path::Path,
+) -> Result<Expr, Diagnostic> {
+    let key = arguments
+        .first()
+        .and_then(|argument| argument.find("line_string_literal"))
+        .map(string_text)
+        .ok_or_else(|| outside(node, path, "a translation takes the key as a plain string"))?;
+
+    // The grammar keeps a dictionary's keys and values as alternating children rather than
+    // wrapping each pair, so the pairs are read two at a time.
+    let mut holes = Vec::new();
+    if let Some(dictionary) = arguments.get(1).and_then(|a| a.find("dictionary_literal")) {
+        let parts: Vec<Node<'_>> = dictionary
+            .children()
+            .into_iter()
+            .filter(|child| !matches!(child.kind(), "[" | "]" | ":" | ","))
+            .collect();
+        for pair in parts.chunks(2) {
+            let [name, value] = pair else { continue };
+            holes.push((string_text(*name), read(*value, scope, path)?));
+        }
+    }
+    Ok(Expr::Translation {
+        key,
+        holes,
+        span: node.span(),
+    })
 }
 
 /// The call a Swift spelling stands for.
@@ -223,19 +264,81 @@ fn prefix(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr,
 
 /// A binary operation, whose operator the grammar leaves in the text.
 fn binary(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    // The grammar nests a run of operators to the right whatever they are, so `a == 1 && b == 2`
+    // arrives as `a == (1 && (b == 2))`. Weft reads the whole run and rebuilds it by precedence,
+    // because the tree the grammar gives is not the tree the expression means.
+    let mut operands: Vec<Node<'_>> = Vec::new();
+    let mut operators: Vec<(BinaryOp, Span)> = Vec::new();
+    flatten(node, &mut operands, &mut operators, path)?;
+
+    let mut values = Vec::with_capacity(operands.len());
+    for operand in &operands {
+        values.push(read(*operand, scope, path)?);
+    }
+    Ok(regroup(&mut values, &mut operators, 0, node.span()))
+}
+
+/// Read a right-nested run of binary operators into its operands and its operators, in order.
+fn flatten<'a>(
+    node: Node<'a>,
+    operands: &mut Vec<Node<'a>>,
+    operators: &mut Vec<(BinaryOp, Span)>,
+    path: &std::path::Path,
+) -> Result<(), Diagnostic> {
     let children = node.children();
-    let (Some(left), Some(right)) = (children.first(), children.last()) else {
+    let (Some(left), Some(right)) = (children.first().copied(), children.last().copied()) else {
         return Err(outside(node, path, "two operands"));
     };
     let between = &node.text()[left.text().len()..node.text().len() - right.text().len()];
     let op = operator(between.trim())
         .ok_or_else(|| outside(node, path, "an operator Weft can write on every platform"))?;
-    Ok(Expr::Binary {
-        op,
-        left: Box::new(read(*left, scope, path)?),
-        right: Box::new(read(*right, scope, path)?),
-        span: node.span(),
-    })
+    operands.push(left);
+    operators.push((op, node.span()));
+    if is_binary(right.kind()) {
+        return flatten(right, operands, operators, path);
+    }
+    operands.push(right);
+    Ok(())
+}
+
+/// Whether a node kind is one of the grammar's binary runs.
+fn is_binary(kind: &str) -> bool {
+    matches!(
+        kind,
+        "additive_expression"
+            | "multiplicative_expression"
+            | "comparison_expression"
+            | "equality_expression"
+            | "conjunction_expression"
+            | "disjunction_expression"
+            | "nil_coalescing_expression"
+            | "infix_expression"
+    )
+}
+
+/// Build the tree the operators mean, tightest first.
+fn regroup(
+    values: &mut Vec<Expr>,
+    operators: &mut Vec<(BinaryOp, Span)>,
+    lowest: u8,
+    span: Span,
+) -> Expr {
+    let mut left = values.remove(0);
+    while let Some(&(op, _)) = operators.first() {
+        if op.precedence() < lowest {
+            break;
+        }
+        operators.remove(0);
+        // Everything binding tighter than this operator belongs to its right-hand side.
+        let right = regroup(values, operators, op.precedence() + 1, span);
+        left = Expr::Binary {
+            op,
+            left: Box::new(left),
+            right: Box::new(right),
+            span,
+        };
+    }
+    left
 }
 
 /// The operator a symbol stands for.

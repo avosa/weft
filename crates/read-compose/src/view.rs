@@ -39,6 +39,10 @@ impl View<'_> {
                 | "{"
                 | "}" => continue,
                 "if_expression" => {
+                    // An `else if` is nested inside its parent, so a sibling `if` is a new
+                    // conditional of its own. Merging the two would draw only the first when both
+                    // conditions hold, which is not what two ifs mean.
+                    Self::flush(&mut pending, &mut nodes);
                     self.conditional(statement, &mut pending, &mut nodes)?;
                     continue;
                 }

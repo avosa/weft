@@ -28,6 +28,13 @@ pub struct Config {
     pub design: Design,
     /// Where each emitter writes.
     pub output: Output,
+    /// Where each target imports the app's translation helper from.
+    ///
+    /// Every client already has `t(key)`; this says which module to import it from, where the
+    /// platform needs an import at all. A target with no entry is one where `t` is already in
+    /// scope, as it is in an app's own Swift module.
+    #[serde(default, skip_serializing_if = "Models::is_empty")]
+    pub translations: Models,
     /// Where the app's model types come from, per target.
     ///
     /// A project with no model types needs none of this, so an empty table is left out of the

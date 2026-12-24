@@ -103,6 +103,7 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
             };
             format!("{}{inner}", op.symbol())
         }
+        Expr::Translation { key, holes, .. } => translation(key, holes, dialect),
         Expr::Binary {
             op, left, right, ..
         } => binary(*op, left, right, dialect),
@@ -151,6 +152,31 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr], dialect: Dialect) -> S
             Builtin::Clamp => format!("{target}.coerceIn({joined})"),
             Builtin::Text => format!("{target}.toString()"),
         },
+    }
+}
+
+/// A translated phrase, as the `t` call every client already carries.
+fn translation(key: &str, holes: &[(String, Expr)], dialect: Dialect) -> String {
+    let key = quoted(key, dialect);
+    if holes.is_empty() {
+        return format!("t({key})");
+    }
+    let filled: Vec<String> = holes
+        .iter()
+        .map(|(name, value)| {
+            let value = write(value, dialect);
+            match dialect {
+                Dialect::TypeScript => format!("{name}: {value}"),
+                Dialect::Swift => format!("{}: {value}", quoted(name, dialect)),
+                Dialect::Kotlin => format!("{} to {value}", quoted(name, dialect)),
+            }
+        })
+        .collect();
+    match dialect {
+        // Each language spells a map of holes its own way, and each already does so in the app.
+        Dialect::TypeScript => format!("t({key}, {{ {} }})", filled.join(", ")),
+        Dialect::Swift => format!("t({key}, [{}])", filled.join(", ")),
+        Dialect::Kotlin => format!("t({key}, mapOf({}))", filled.join(", ")),
     }
 }
 

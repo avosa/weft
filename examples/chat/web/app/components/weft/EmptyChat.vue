@@ -4,6 +4,7 @@
   Weft IR 1. Run `weft build` to regenerate.
 -->
 <script setup lang="ts">
+import { t } from '@chat/i18n'
 import { useWeftWidth, weftPick } from './weft-width'
 
 const props = defineProps<{
@@ -26,6 +27,9 @@ const weftWidth = useWeftWidth()
     </span>
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }">
       {{ props.detail }}
+    </span>
+    <span class="weft-text" :style="{ 'font': 'var(--weft-type-footnote)', 'color': 'var(--weft-color-inkMuted)' }">
+      {{ t('chat.nothing.here.yet') }}
     </span>
     <button class="weft-button" type="button" @click="emit('start')" :aria-label="props.action">
       <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-onAccent)' }">

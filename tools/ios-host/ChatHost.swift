@@ -1,3 +1,7 @@
+/// The app's own translation catalogue, which every client already carries and Weft never writes.
+func t(_ key: String) -> String { key }
+func t(_ key: String, _ holes: [String: String]) -> String { key }
+
 // The app's own types, which Weft never writes: the two brand components the adapter file names.
 // The model lives in its own module, under ChatModels.
 import ChatModels

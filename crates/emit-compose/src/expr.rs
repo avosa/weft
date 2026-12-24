@@ -19,6 +19,18 @@ pub fn write(expr: &Expr) -> String {
         }
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => "null".to_owned(),
+        Expr::Translation { key, holes, .. } => {
+            let key = quoted(key);
+            if holes.is_empty() {
+                format!("t({key})")
+            } else {
+                let filled: Vec<String> = holes
+                    .iter()
+                    .map(|(name, value)| format!("{} to {}", quoted(name), write(value)))
+                    .collect();
+                format!("t({key}, mapOf({}))", filled.join(", "))
+            }
+        }
         Expr::Token { token, .. } => TokenNames::qualified(token),
         Expr::Ref { name, path, .. } => {
             let mut out = name.clone();

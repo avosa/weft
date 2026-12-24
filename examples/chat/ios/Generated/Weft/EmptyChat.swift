@@ -22,6 +22,9 @@ struct EmptyChat: View {
                 Text("\(detail)")
                     .weftType(WeftType.body)
                     .foregroundStyle(WeftColor.inkMuted)
+                Text(t("chat.nothing.here.yet"))
+                    .weftType(WeftType.footnote)
+                    .foregroundStyle(WeftColor.inkMuted)
                 Button(action: { onStart() }, label: {
                     Text("\(action)")
                         .weftType(WeftType.headline)

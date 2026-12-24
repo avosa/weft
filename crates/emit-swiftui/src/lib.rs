@@ -46,6 +46,14 @@ impl Emitter for SwiftUi {
         );
         w.blank();
         w.line("import SwiftUI");
+        if component.translates()
+            && let Some(module) = context
+                .config
+                .translations
+                .module(&Target::known(Target::IOS))
+        {
+            w.line(format!("import {module}"));
+        }
         for module in imported_modules(component, context) {
             w.line(format!("import {module}"));
         }
@@ -85,7 +93,14 @@ impl SwiftUi {
             if let Some(doc) = &prop.doc {
                 w.comment("/// ", doc);
             }
-            w.line(format!("let {}: {}", prop.name, swift_type(&prop.ty)));
+            // A prop Weft calls optional has to be omittable at the call site, which in Swift
+            // means a `var` with a default: a `let` with one is left out of the memberwise
+            // initialiser altogether.
+            if prop.ty.is_optional() {
+                w.line(format!("var {}: {} = nil", prop.name, swift_type(&prop.ty)));
+            } else {
+                w.line(format!("let {}: {}", prop.name, swift_type(&prop.ty)));
+            }
         }
         for event in &component.events {
             let parameters: Vec<String> = event
@@ -138,6 +153,7 @@ impl SwiftUi {
             adapters: context.adapters,
             tokens: context.tokens,
             siblings: context.siblings,
+            optionals: &component.optional_names(),
         };
         let window = component.reads_window_width();
         w.block("var body: some View {", "}", |w| {

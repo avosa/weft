@@ -481,8 +481,54 @@ impl Lowerer<'_> {
         }
     }
 
+    /// `t('key')`, and `t('key', { name: value })` where the phrase names holes.
+    fn translation(&self, call: &ast::CallExpression) -> Result<Expr, Diagnostic> {
+        let mut arguments = call.arguments.iter();
+        let key = arguments
+            .next()
+            .and_then(oxc_ast::ast::Argument::as_expression)
+            .and_then(|argument| match argument {
+                ast::Expression::StringLiteral(literal) => {
+                    Some(literal.value.as_str().unwrap_or_default().to_owned())
+                }
+                _ => None,
+            })
+            .ok_or_else(|| self.unsupported("a translation takes the key as a plain string"))?;
+
+        let mut holes = Vec::new();
+        if let Some(ast::Expression::ObjectExpression(object)) = arguments
+            .next()
+            .and_then(oxc_ast::ast::Argument::as_expression)
+        {
+            for property in &object.properties {
+                let ast::ObjectPropertyKind::ObjectProperty(property) = property else {
+                    continue;
+                };
+                let name = match &property.key {
+                    ast::PropertyKey::StaticIdentifier(name) => name.name.as_str().to_owned(),
+                    ast::PropertyKey::StringLiteral(name) => {
+                        name.value.as_str().unwrap_or_default().to_owned()
+                    }
+                    _ => continue,
+                };
+                holes.push((name, self.expression(&property.value)?));
+            }
+        }
+        Ok(Expr::Translation {
+            key,
+            holes,
+            span: self.at(call.span),
+        })
+    }
+
     /// One of the calls Weft knows, written as a property or a method.
     fn call(&self, call: &ast::CallExpression) -> Result<Expr, Diagnostic> {
+        // `t('key')` is a translated phrase, which every client already carries a `t` for.
+        if let ast::Expression::Identifier(name) = &call.callee
+            && name.name.as_str() == "t"
+        {
+            return self.translation(call);
+        }
         let ast::Expression::StaticMemberExpression(member) = &call.callee else {
             return Err(self.unsupported(&format!(
                 "the calls are {}",

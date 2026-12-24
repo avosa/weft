@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.chat.i18n.t
 
 @Composable
 fun EmptyChat(
@@ -40,6 +41,7 @@ fun EmptyChat(
             WeftImage(contentDescription = null, modifier = Modifier.clearAndSetSemantics {})
             Text("$title", style = WeftType.largeTitle(weftWidth), color = WeftColor.ink)
             Text("$detail", style = WeftType.body, color = WeftColor.inkMuted)
+            Text(t("chat.nothing.here.yet"), style = WeftType.footnote, color = WeftColor.inkMuted)
             Button(
                 onClick = { onStart() },
                 modifier = Modifier

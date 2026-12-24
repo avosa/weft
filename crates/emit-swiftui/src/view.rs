@@ -17,14 +17,21 @@ pub struct View<'a> {
     pub tokens: &'a tokens::TokenSet,
     /// Every other component the project holds, so a call to one matches its signature.
     pub siblings: &'a [ir::Component],
+    /// Every prop and derived value that may be absent, so text drawn from one falls back.
+    pub optionals: &'a [String],
 }
 
 impl View<'_> {
+    /// A run of text, with whatever may be absent in it falling back to nothing.
+    fn text(&self, parts: &[TextPart]) -> String {
+        text_literal(parts, self.optionals)
+    }
+
     /// Write one node and the modifiers on it.
     pub fn node(&self, w: &mut Writer, node: &Node) {
         match node {
             Node::Element { element } => self.element(w, element),
-            Node::Text { parts, .. } => w.line(text_literal(parts)),
+            Node::Text { parts, .. } => w.line(self.text(parts)),
             Node::Conditional {
                 branches, fallback, ..
             } => {
@@ -156,7 +163,7 @@ impl View<'_> {
                     .children
                     .iter()
                     .find_map(|child| match child {
-                        Node::Text { parts, .. } => Some(text_literal(parts)),
+                        Node::Text { parts, .. } => Some(self.text(parts)),
                         _ => None,
                     })
                     .unwrap_or_else(|| quoted(""));
@@ -477,7 +484,13 @@ fn value_text(value: &Value) -> String {
 }
 
 /// A run of text, with interpolation, as one Swift string literal.
-fn text_literal(parts: &[TextPart]) -> String {
+fn text_literal(parts: &[TextPart], optionals: &[String]) -> String {
+    // A phrase is already text, so wrapping it in an interpolation would say the same thing twice.
+    if let [TextPart::Interpolation { expr }] = parts
+        && matches!(expr, Expr::Translation { .. })
+    {
+        return expr::write(expr);
+    }
     let mut out = String::from("\"");
     for part in parts {
         match part {
@@ -491,7 +504,15 @@ fn text_literal(parts: &[TextPart]) -> String {
                     }
                 }
             }
-            TextPart::Interpolation { expr } => out.push_str(&expr::interpolated(expr)),
+            TextPart::Interpolation { expr } => {
+                // A value that may be absent draws as nothing rather than as `Optional("x")`.
+                if ir::draws_optional(expr, optionals) {
+                    use std::fmt::Write as _;
+                    let _ = write!(out, r#"\({} ?? "")"#, expr::write(expr));
+                } else {
+                    out.push_str(&expr::interpolated(expr));
+                }
+            }
         }
     }
     out.push('"');

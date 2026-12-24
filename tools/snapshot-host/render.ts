@@ -54,6 +54,15 @@ export function weftPick<T>(values: Partial<Record<WeftWidthClass, T>>, width: W
 `,
 )
 
+// The app's own translation helper, which the generated Vue imports from where weft.config says.
+await writeFile(
+  join(work, 'i18n.ts'),
+  `export function t(key: string, holes?: Record<string, unknown>) {
+  return holes ? \`\${key} \${JSON.stringify(holes)}\` : key
+}
+`,
+)
+
 const transpiler = new Bun.Transpiler({ loader: 'ts' })
 let failed = 0
 let written = 0
@@ -77,6 +86,8 @@ for (const file of files) {
     .transformSync(script.content)
     // The transpiler normalises the quotes, so both spellings are rewritten.
     .replaceAll(/from ["']\.\/([A-Za-z0-9_]+)\.vue["']/g, 'from "./$1.js"')
+    // The app's modules resolve to the stand-ins beside the compiled components.
+    .replaceAll(/from ["']@chat\/i18n["']/g, 'from "./i18n.ts"')
   await writeFile(module, compiled)
   modules.set(name, module)
 }

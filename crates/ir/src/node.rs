@@ -372,6 +372,14 @@ impl Element {
     }
 }
 
+/// Whether a text part draws a value that may be absent, so an emitter writes a fallback.
+///
+/// An author who guards a line with `if detail != nil` has already said what absent means: the
+/// line is not drawn. Writing `Optional("x")` onto a screen is never what anyone meant.
+pub fn draws_optional(expr: &Expr, optionals: &[String]) -> bool {
+    matches!(expr, Expr::Ref { name, path, .. } if path.is_empty() && optionals.contains(name))
+}
+
 /// A piece of text, which may be interrupted by interpolation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "part", rename_all = "snake_case")]
