@@ -417,6 +417,18 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if aligns(component, true) {
         add("androidx.compose.ui.text.style.TextAlign");
     }
+    // A prop whose type is a colour token is a Color in Kotlin, which needs its own import even
+    // when nothing in the body names a colour.
+    if component.props.iter().any(|prop| {
+        matches!(
+            prop.ty,
+            ir::Type::Token {
+                kind: ir::TokenKind::Color
+            }
+        )
+    }) {
+        add("androidx.compose.ui.graphics.Color");
+    }
     if mentions(component, "aspect") {
         add("androidx.compose.foundation.layout.aspectRatio");
     }

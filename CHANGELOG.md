@@ -245,6 +245,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A prop whose type is a colour broke both natives.** The generated `SwiftUI` preview passed `0`
+  where a colour was asked for, and the Compose file never imported `Color` unless something in the
+  body happened to name one. A component cannot take a colour from its caller without both.
+
 - **The SwiftPM check ran on Linux, where there is no SwiftUI to compile against.** Linux ships a
   Swift of its own, so the check was gated on the wrong thing: it is an Apple-platform check and
   now says so.
