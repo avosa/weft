@@ -485,6 +485,15 @@ impl View<'_> {
                     span: modifier.span,
                 });
             }
+            // The shape a picture is made for, so nothing invents a crop of its own. The fill or
+            // fit beside it is how the platform spells the same choice Weft makes with `fit`.
+            "aspectRatio" => {
+                element.attributes.push(Attribute {
+                    name: "aspect".to_owned(),
+                    value: value(self)?,
+                    span: modifier.span,
+                });
+            }
             "clipShape" => {
                 // `.clipShape(.rect(cornerRadius: x))` is how Weft writes a radius.
                 if let Some(radius) = modifier
@@ -517,7 +526,7 @@ impl View<'_> {
                     .help(
                         "the modifiers are padding, background, foregroundStyle, weftType, \
                          lineLimit, opacity, clipShape, weftBorder, frame, \
-                         multilineTextAlignment and the accessibility ones",
+                         multilineTextAlignment, aspectRatio and the accessibility ones",
                     ));
             }
         }

@@ -6,7 +6,7 @@ const emit = defineEmits<{ pick: [] }>()
 <template>
   <Scroll :spacing="space.md" :padding="space.lg" :background="color.surface" width="fill">
     <HStack :spacing="space.sm" align="center">
-      <Image :url="url" fit="cover" :radius="radius.md" a11y-hidden />
+      <Image :url="url" fit="cover" :aspect="1.78" :radius="radius.md" a11y-hidden />
       <VStack :spacing="space.xs" width="max(320)">
         <Text :type="type.headline" :foreground="color.ink" :line-limit="1">{{ title }}</Text>
         <Text :type="type.body" :foreground="color.inkMuted" :opacity="0.8">{{ note }}</Text>

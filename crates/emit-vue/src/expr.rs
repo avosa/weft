@@ -23,7 +23,11 @@ pub fn write(expr: &Expr) -> String {
                 format!("t({key}, {{ {} }})", filled.join(", "))
             }
         }
-        Expr::Token { token, .. } => format!("token({})", single_quoted(&token.written())),
+        // A token inside an expression is the same custom property it is anywhere else: the
+        // browser reads the variable, so there is nothing for a helper to look up at run time.
+        Expr::Token { token, .. } => {
+            format!("'var({})'", emit::TokenNames::custom_property(token))
+        }
         Expr::Ref {
             binding,
             name,

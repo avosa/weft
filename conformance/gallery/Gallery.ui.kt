@@ -22,6 +22,7 @@ fun Gallery(
                 url = url,
                 fit = WeftFit.Cover,
                 modifier = Modifier
+                    .aspectRatio(1.78f)
                     .clip(RoundedCornerShape(WeftRadius.md))
                     .clearAndSetSemantics {},
             )

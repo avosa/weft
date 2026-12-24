@@ -233,7 +233,16 @@ cut, which happens when the first application adopts Weft.
   all read as the same prop, and each platform writes the default the way it spells one. A flag
   with an obvious value no longer has to be named at every call site.
 
+### Added
+
+- **A fixed aspect ratio**, so a picture keeps the shape it was made for and nothing invents a crop
+  of its own: `.aspectRatio`, `Modifier.aspectRatio` and `aspect-ratio`.
+
 ### Fixed
+
+- **A token inside an expression called a helper that does not exist.** Written in a condition
+  rather than as a plain value, a colour came out of the Vue emitter as `token('color.fg')`. It is
+  the same custom property it is anywhere else, so the browser reads the variable.
 
 - **A value that is already text was drawn through a template.** A prop of type text came out as
   `Text("\(title)")` and `Text("$title")` rather than `Text(title)`, allocating a string on every

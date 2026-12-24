@@ -369,7 +369,9 @@ impl View<'_> {
     fn modifier(&self, element: &mut Element, node: Node<'_>) -> Result<(), Diagnostic> {
         for link in chain(node) {
             match link.name.as_str() {
-                "padding" | "background" | "alpha" | "clip" => self.valued(element, &link)?,
+                "padding" | "background" | "alpha" | "clip" | "aspectRatio" => {
+                    self.valued(element, &link)?;
+                }
                 "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
                     Self::sized(element, &link);
                 }
@@ -419,6 +421,7 @@ impl View<'_> {
         let name = match link.name.as_str() {
             "alpha" => "opacity",
             "clip" => "radius",
+            "aspectRatio" => "aspect",
             other => other,
         };
         // A shape's radius rides one argument deeper than the shape itself.

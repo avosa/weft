@@ -413,6 +413,9 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if aligns(component, true) {
         add("androidx.compose.ui.text.style.TextAlign");
     }
+    if mentions(component, "aspect") {
+        add("androidx.compose.foundation.layout.aspectRatio");
+    }
     if mentions(component, "padding") {
         add("androidx.compose.foundation.layout.padding");
     }

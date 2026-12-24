@@ -11,6 +11,7 @@ struct Gallery: WeftComponent {
     ScrollView(spacing: WeftSpace.md) {
       HStack(spacing: WeftSpace.sm, alignment: .center) {
         WeftImage(url: url, fit: .cover)
+          .aspectRatio(1.78, contentMode: .fill)
           .clipShape(.rect(cornerRadius: WeftRadius.md))
           .accessibilityHidden(true)
         VStack(spacing: WeftSpace.xs) {

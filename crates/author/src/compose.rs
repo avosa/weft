@@ -333,6 +333,7 @@ fn modifier_name(name: &str) -> Option<&'static str> {
         "background" => Some("background"),
         "opacity" => Some("alpha"),
         "radius" => Some("clip"),
+        "aspect" => Some("aspectRatio"),
         "width" => Some("width"),
         "height" => Some("height"),
         _ => None,

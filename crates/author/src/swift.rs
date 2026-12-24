@@ -276,6 +276,7 @@ fn modifiers(element: &Element) -> Vec<String> {
             "type" => format!(".weftType({written})"),
             "line-limit" => format!(".lineLimit({written})"),
             "opacity" => format!(".opacity({written})"),
+            "aspect" => format!(".aspectRatio({written}, contentMode: .fill)"),
             "radius" => format!(".clipShape(.rect(cornerRadius: {written}))"),
             "border" => format!(".weftBorder({written}, width: {})", border_width(element)),
             // The width rides with the colour it draws.

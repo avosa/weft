@@ -291,6 +291,9 @@ impl Template<'_> {
                 }
                 (true, "width") => style.extend(Self::width_style(attribute)),
                 (true, "height") => style.extend(Self::height_style(attribute)),
+                (true, "aspect") => {
+                    style.push(format!("'aspect-ratio': {}", Self::value(attribute)));
+                }
                 (true, "visible") => {
                     attributes.push(Written::plain("v-show", Self::value(attribute)));
                 }

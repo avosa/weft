@@ -348,6 +348,10 @@ impl View<'_> {
                     out.push(format!(".weftType({})", self.value(attribute)));
                 }
                 "line-limit" => out.push(format!(".lineLimit({})", self.value(attribute))),
+                "aspect" => out.push(format!(
+                    ".aspectRatio({}, contentMode: .fill)",
+                    self.value(attribute)
+                )),
                 "radius" | "corner-radius" => {
                     out.push(format!(
                         ".clipShape(.rect(cornerRadius: {}))",

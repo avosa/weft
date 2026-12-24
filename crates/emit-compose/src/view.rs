@@ -453,6 +453,11 @@ impl View<'_> {
             // The platform minimum, so a control is never smaller than a finger.
             parts.push(".sizeIn(minWidth = 48.dp, minHeight = 48.dp)".to_owned());
         }
+        // The shape a picture is made for, applied before the padding so the box it sizes is the
+        // picture's own.
+        if let Some(aspect) = element.attribute("aspect") {
+            parts.push(format!(".aspectRatio({}f)", self.value(aspect)));
+        }
         if let Some(padding) = element.attribute("padding") {
             parts.push(format!(".padding({})", self.value(padding)));
         }
