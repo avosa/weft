@@ -191,6 +191,9 @@ cut, which happens when the first application adopts Weft.
 - The `SwiftUI` check builds the example's model as a real Swift module, so a generated import
   that does not resolve fails the gate the way it would fail an app.
 
+- A hairline: `border` takes a colour and `border-width` the thickness, drawn in the shape the
+  element's corners already have, so a rounded card gets a rounded edge. Every card in a real
+  design system has one, and Weft had no way to say it.
 - `[translations]` in `weft.config`: where each target imports the app's own `t` from. A target
   with no entry is one where the helper is already in scope, as it is in an app's own Swift module.
 - A prop Weft calls optional is omittable in the generated `SwiftUI` too, as a `var` with a default:
@@ -231,6 +234,8 @@ cut, which happens when the first application adopts Weft.
 - A Vue component with an optional prop was written back out as `note?: string | undefined`, which
   reads as a union of types. The question mark says it once. The reader also now accepts
   `string | undefined`, which is the other way a person writes it.
+- A whole number of density-independent units stays whole in Kotlin: `1.dp` was read as a
+  fractional number where every other language read it as one.
 - The generated Kotlin documented a composable with `///` rather than KDoc.
 - Text that mixes words with a value was read as the value alone, so `Text("Hello \(name), welcome")`
   lost both halves of the sentence. Both native readers now read every part of a string in the

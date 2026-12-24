@@ -195,6 +195,63 @@ impl Compose {
     }
 }
 
+/// Every import the attributes a component carries ask for.
+fn attribute_imports(component: &Component) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut add = |import: &str| out.push(import.to_owned());
+    if mentions(component, "background") {
+        add("androidx.compose.foundation.background");
+    }
+    if mentions(component, "border") {
+        add("androidx.compose.foundation.border");
+        add("androidx.compose.ui.unit.dp");
+    }
+    if mentions(component, "line-limit") {
+        add("androidx.compose.ui.text.style.TextOverflow");
+    }
+    if mentions(component, "radius") || mentions(component, "corner-radius") {
+        add("androidx.compose.foundation.shape.RoundedCornerShape");
+        add("androidx.compose.ui.draw.clip");
+    }
+    if mentions(component, "opacity") || mentions(component, "visible") {
+        add("androidx.compose.ui.draw.alpha");
+    }
+    for width in widths(component) {
+        match width {
+            ir::Width::Fill => add("androidx.compose.foundation.layout.fillMaxWidth"),
+            ir::Width::Max { .. } => {
+                add("androidx.compose.foundation.layout.widthIn");
+                add("androidx.compose.ui.unit.dp");
+            }
+            ir::Width::Fixed { .. } => {
+                add("androidx.compose.foundation.layout.width");
+                add("androidx.compose.ui.unit.dp");
+            }
+            ir::Width::Fit => {}
+        }
+    }
+    if uses_semantics(component) {
+        add("androidx.compose.ui.semantics.semantics");
+        if labels_anything(component) {
+            add("androidx.compose.ui.semantics.contentDescription");
+        }
+        if hides_anything(component) {
+            add("androidx.compose.ui.semantics.clearAndSetSemantics");
+        }
+    }
+    if needs_modifier(component) {
+        add("androidx.compose.ui.Modifier");
+    }
+    if !component.state.is_empty() {
+        add("androidx.compose.runtime.getValue");
+        add("androidx.compose.runtime.mutableStateOf");
+        add("androidx.compose.runtime.remember");
+        add("androidx.compose.runtime.setValue");
+    }
+
+    out
+}
+
 /// What the app itself provides: its translation helper, and the model types a component names.
 fn app_imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     let mut out = Vec::new();
@@ -288,52 +345,7 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if mentions(component, "padding") {
         add("androidx.compose.foundation.layout.padding");
     }
-    if mentions(component, "background") {
-        add("androidx.compose.foundation.background");
-    }
-    if mentions(component, "line-limit") {
-        add("androidx.compose.ui.text.style.TextOverflow");
-    }
-    if mentions(component, "radius") || mentions(component, "corner-radius") {
-        add("androidx.compose.foundation.shape.RoundedCornerShape");
-        add("androidx.compose.ui.draw.clip");
-    }
-    if mentions(component, "opacity") || mentions(component, "visible") {
-        add("androidx.compose.ui.draw.alpha");
-    }
-    for width in widths(component) {
-        match width {
-            ir::Width::Fill => add("androidx.compose.foundation.layout.fillMaxWidth"),
-            ir::Width::Max { .. } => {
-                add("androidx.compose.foundation.layout.widthIn");
-                add("androidx.compose.ui.unit.dp");
-            }
-            ir::Width::Fixed { .. } => {
-                add("androidx.compose.foundation.layout.width");
-                add("androidx.compose.ui.unit.dp");
-            }
-            ir::Width::Fit => {}
-        }
-    }
-    if uses_semantics(component) {
-        add("androidx.compose.ui.semantics.semantics");
-        if labels_anything(component) {
-            add("androidx.compose.ui.semantics.contentDescription");
-        }
-        if hides_anything(component) {
-            add("androidx.compose.ui.semantics.clearAndSetSemantics");
-        }
-    }
-    if needs_modifier(component) {
-        add("androidx.compose.ui.Modifier");
-    }
-    if !component.state.is_empty() {
-        add("androidx.compose.runtime.getValue");
-        add("androidx.compose.runtime.mutableStateOf");
-        add("androidx.compose.runtime.remember");
-        add("androidx.compose.runtime.setValue");
-    }
-
+    out.extend(attribute_imports(component));
     out.extend(app_imports(component, context));
 
     out.sort();

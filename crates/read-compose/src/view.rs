@@ -383,6 +383,23 @@ impl View<'_> {
                         primitive: Primitive::Scroll,
                     };
                 }
+                // A hairline: Compose puts the width first and the colour second.
+                "border" => {
+                    if let Some(width) = link.arguments.first() {
+                        element.attributes.push(Attribute {
+                            name: "border-width".to_owned(),
+                            value: self.responsive(*width)?,
+                            span: link.span,
+                        });
+                    }
+                    if let Some(colour) = link.arguments.get(1) {
+                        element.attributes.push(Attribute {
+                            name: "border".to_owned(),
+                            value: self.responsive(*colour)?,
+                            span: link.span,
+                        });
+                    }
+                }
                 "semantics" => self.semantics(element, &link)?,
                 "clearAndSetSemantics" => element.a11y.hidden = true,
                 // The platform minimum, which every emitter writes itself.
@@ -393,7 +410,7 @@ impl View<'_> {
                         .at(self.path, link.span, "here")
                         .help(
                             "the modifiers are padding, background, clip, alpha, fillMaxWidth, \
-                             widthIn, width, verticalScroll and the semantics ones",
+                             widthIn, width, border, verticalScroll and the semantics ones",
                         ));
                 }
             }
@@ -666,15 +683,24 @@ impl View<'_> {
         };
         // A `.dp` suffix is a length written in place rather than a token.
         let text = inner.text().trim();
-        if let Some(number) = text.strip_suffix(".dp")
-            && let Ok(value) = number.parse::<f64>()
-        {
-            return Ok(Value::Expr {
-                expr: Expr::Number {
-                    value,
-                    span: inner.span(),
-                },
-            });
+        if let Some(number) = text.strip_suffix(".dp") {
+            // A whole number of units stays whole, the way every other language reads it.
+            if let Ok(value) = number.parse::<i64>() {
+                return Ok(Value::Expr {
+                    expr: Expr::Int {
+                        value,
+                        span: inner.span(),
+                    },
+                });
+            }
+            if let Ok(value) = number.parse::<f64>() {
+                return Ok(Value::Expr {
+                    expr: Expr::Number {
+                        value,
+                        span: inner.span(),
+                    },
+                });
+            }
         }
         let expr = expr::read(inner, self.scope, self.path)?;
         Ok(match expr {

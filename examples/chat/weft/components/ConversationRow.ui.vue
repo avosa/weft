@@ -11,6 +11,8 @@ const emit = defineEmits<{ open: [id: string] }>()
       :spacing="{ compact: space.md, expanded: space.lg }"
       :padding="{ compact: space.md, expanded: space.lg }"
       :background="color.surface"
+      :radius="radius.md"
+      :border="color.separator"
       width="fill"
     >
       <Avatar :url="conversation.avatarUrl" size="medium" />

@@ -265,9 +265,13 @@ fn modifiers(element: &Element) -> Vec<String> {
             "line-limit" => format!(".lineLimit({written})"),
             "opacity" => format!(".opacity({written})"),
             "radius" => format!(".clipShape(.rect(cornerRadius: {written}))"),
+            "border" => format!(".weftBorder({written}, width: {})", border_width(element)),
+            // The width rides with the colour it draws.
+            "border-width" => String::new(),
             other => format!(".{}({written})", emit::lower_camel(other)),
         });
     }
+    out.retain(|modifier| !modifier.is_empty());
     if let Some(label) = &element.a11y.label {
         out.push(format!(".accessibilityLabel({})", value_text(label)));
     }
@@ -281,6 +285,13 @@ fn modifiers(element: &Element) -> Vec<String> {
         out.push(".accessibilityElement(children: .combine)".to_owned());
     }
     out
+}
+
+/// The hairline's width, which rides with the colour rather than standing on its own.
+fn border_width(element: &Element) -> String {
+    element
+        .attribute("border-width")
+        .map_or_else(|| "1".to_owned(), |found| written(&found.value))
 }
 
 /// A width as the frame that carries it.

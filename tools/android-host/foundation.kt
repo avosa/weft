@@ -5,6 +5,7 @@ package androidx.compose.foundation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 
 fun Modifier.background(color: Color): Modifier = this
 
@@ -28,3 +29,6 @@ fun Image(
     modifier: Modifier = Modifier,
 ) {
 }
+
+/** A hairline around an element, in the shape its corners have. */
+fun Modifier.border(width: Dp, color: Color, shape: Any? = null): Modifier = this

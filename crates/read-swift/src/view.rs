@@ -498,6 +498,7 @@ impl View<'_> {
                     });
                 }
             }
+            "weftBorder" => self.border(element, modifier)?,
             "frame" => Self::frame(element, modifier),
             "accessibilityLabel" => {
                 element.a11y.label = Some(single(self)?);
@@ -513,9 +514,31 @@ impl View<'_> {
                     .at(self.path, modifier.span, "here")
                     .help(
                         "the modifiers are padding, background, foregroundStyle, weftType, \
-                         lineLimit, opacity, clipShape, frame and the accessibility ones",
+                         lineLimit, opacity, clipShape, weftBorder, frame and the accessibility \
+                         ones",
                     ));
             }
+        }
+        Ok(())
+    }
+
+    /// A hairline, written the way the other Weft modifiers are: the colour, then its width.
+    fn border(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        let first = modifier.arguments.first().copied();
+        let colour = first
+            .ok_or_else(|| self.needs(modifier.node, "a colour"))
+            .and_then(|node| self.responsive(node))?;
+        element.attributes.push(Attribute {
+            name: "border".to_owned(),
+            value: colour,
+            span: modifier.span,
+        });
+        if let Some(width) = modifier.arguments.get(1) {
+            element.attributes.push(Attribute {
+                name: "border-width".to_owned(),
+                value: self.responsive(*width)?,
+                span: modifier.span,
+            });
         }
         Ok(())
     }
