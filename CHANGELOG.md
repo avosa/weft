@@ -191,6 +191,9 @@ cut, which happens when the first application adopts Weft.
 - The `SwiftUI` check builds the example's model as a real Swift module, so a generated import
   that does not resolve fails the gate the way it would fail an app.
 
+- `[adapters]` in `weft.config`: where each target finds the app's own components. The web imports
+  a component from a path, so the generated Vue now imports each adapter it uses; iOS and Android
+  find one in the module or package they are already in and name nothing.
 - A hairline: `border` takes a colour and `border-width` the thickness, drawn in the shape the
   element's corners already have, so a rounded card gets a rounded edge. Every card in a real
   design system has one, and Weft had no way to say it.

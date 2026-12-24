@@ -4,6 +4,8 @@
   Weft IR 1. Run `weft build` to regenerate.
 -->
 <script setup lang="ts">
+import ChatAvatar from '@chat/ui/ChatAvatar.vue'
+import UnreadDot from '@chat/ui/UnreadDot.vue'
 import type { Conversation } from '@chat/models'
 import { useWeftWidth, weftPick } from './weft-width'
 

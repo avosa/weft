@@ -80,14 +80,29 @@ for (const file of files) {
   }
 
   const script = compileScript(descriptor, { id: name, inlineTemplate: true })
+  // The app's own components are stood in for by the fixtures and registered globally, so their
+  // imports are dropped before this is compiled.
+  // The app's own components are stood in for by the fixtures: each import is pointed at a
+  // module beside the compiled component that hands back the stand-in.
+  const script_source = script.content.replace(
+    /^(import\s+(\w+)\s+from\s+)['"][^'"]*\/ui\/(\w+)\.vue['"]/gm,
+    (_all, head: string, _local: string, component: string) => `${head}'./ui-${component}.ts'`,
+  )
+  for (const component of script_source.matchAll(/'\.\/ui-(\w+)\.ts'/g)) {
+    await writeFile(
+      join(work, `ui-${component[1]}.ts`),
+      `import { components } from '../fixtures'\nexport default components.${component[1]}\n`,
+    )
+  }
   const module = join(work, `${name}.js`)
   // A sibling is imported as a single-file component; here it is the module beside it.
   const compiled = transpiler
-    .transformSync(script.content)
+    .transformSync(script_source)
     // The transpiler normalises the quotes, so both spellings are rewritten.
     .replaceAll(/from ["']\.\/([A-Za-z0-9_]+)\.vue["']/g, 'from "./$1.js"')
     // The app's modules resolve to the stand-ins beside the compiled components.
     .replaceAll(/from ["']@chat\/i18n["']/g, 'from "./i18n.ts"')
+
   await writeFile(module, compiled)
   modules.set(name, module)
 }

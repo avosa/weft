@@ -483,10 +483,7 @@ fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
     // What a screen reader is told is text, so a value that may be absent falls back to nothing
     // rather than refusing to compile.
     if let Some(label) = &a11y.label {
-        out.push(format!(
-            ".accessibilityLabel({})",
-            spoken(label, optionals)
-        ));
+        out.push(format!(".accessibilityLabel({})", spoken(label, optionals)));
     }
     if let Some(hint) = &a11y.hint {
         out.push(format!(".accessibilityHint({})", spoken(hint, optionals)));

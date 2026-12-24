@@ -73,10 +73,16 @@ impl Vue {
         {
             w.line(format!("import {{ t }} from '{module}'"));
         }
-        // A component Weft generates sits beside this file, so it is imported by file. An
-        // adapter is the app's own and is registered or auto-imported the way the app prefers.
+        // A component Weft generates sits beside this file, so it is imported by file.
         for name in used_siblings(component, context.siblings) {
             w.line(format!("import {name} from './{name}.vue'"));
+        }
+        // An adapter is the app's own, and the web imports a component from a path. Where the
+        // project says nothing, the app registers or auto-imports it the way it prefers.
+        if let Some(directory) = context.config.adapters.module(&Target::known(Target::WEB)) {
+            for name in used_adapters(component, context) {
+                w.line(format!("import {name} from '{directory}/{name}.vue'"));
+            }
         }
         // A project that names the module for this target has said it once for every component.
         let named = context.config.models.module(&Target::known(Target::WEB));
@@ -199,6 +205,27 @@ impl Vue {
 /// The emit handler a declared event becomes, for documentation and tests.
 pub fn callback_name(event: &str) -> String {
     lower_camel(&format!("on{}", upper_camel(event)))
+}
+
+/// Every adapter this component uses, by the symbol this target calls it, in a stable order.
+fn used_adapters(component: &ir::Component, context: &Context<'_>) -> Vec<String> {
+    let target = Target::known(Target::WEB);
+    let mut found: Vec<String> = Vec::new();
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && let ir::ElementKind::Component { name } = &element.kind
+            && !context.siblings.iter().any(|sibling| sibling.name == *name)
+            && let Some(symbol) = context
+                .adapters
+                .get(name)
+                .and_then(|adapter| adapter.symbol(&target))
+            && !found.iter().any(|known| known == symbol)
+        {
+            found.push(symbol.to_owned());
+        }
+    });
+    found.sort();
+    found
 }
 
 /// Every sibling component this one actually uses, in a stable order.
