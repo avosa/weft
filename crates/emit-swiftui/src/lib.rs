@@ -76,6 +76,13 @@ impl Emitter for SwiftUi {
             Self::body(w, context);
         });
 
+        // A caller with nothing to put inside still calls it by name alone, so the generic is
+        // given the empty view for them.
+        if component.takes_content() {
+            w.blank();
+            Self::empty_content_init(&mut w, component);
+        }
+
         w.blank();
         Self::previews(&mut w, component, context.config.targets.ios_min.major());
 
@@ -137,6 +144,54 @@ impl SwiftUi {
             // The children a caller passes, built the way every `SwiftUI` container takes them.
             w.line("@ViewBuilder var content: Content");
         }
+    }
+
+    /// The initialiser a caller uses when it passes no children at all.
+    fn empty_content_init(w: &mut Writer, component: &Component) {
+        let name = &component.name;
+        let mut parameters: Vec<String> = Vec::new();
+        let mut arguments: Vec<String> = Vec::new();
+        for prop in &component.props {
+            let ty = swift_type(&prop.ty);
+            match (&prop.default, prop.ty.is_optional()) {
+                (Some(default), _) => {
+                    parameters.push(format!("{}: {ty} = {}", prop.name, expr::write(default)));
+                }
+                (None, true) => parameters.push(format!("{}: {ty} = nil", prop.name)),
+                (None, false) => parameters.push(format!("{}: {ty}", prop.name)),
+            }
+            arguments.push(format!("{}: {}", prop.name, prop.name));
+        }
+        for event in &component.events {
+            let types: Vec<String> = event
+                .params
+                .iter()
+                .map(|param| swift_type(&param.ty))
+                .collect();
+            let name = callback_name(&event.name);
+            parameters.push(format!(
+                "{name}: @escaping ({}) -> Void = {{{}}}",
+                types.join(", "),
+                if event.params.is_empty() { "" } else { " _ in " }
+            ));
+            arguments.push(format!("{name}: {name}"));
+        }
+        w.block(
+            format!("extension {name} where Content == EmptyView {{"),
+            "}",
+            |w| {
+                w.block(
+                    format!("init({}) {{", parameters.join(", ")),
+                    "}",
+                    |w| {
+                        w.line(format!(
+                            "self.init({}) {{ EmptyView() }}",
+                            arguments.join(", ")
+                        ));
+                    },
+                );
+            },
+        );
     }
 
     /// Local state and derived values.

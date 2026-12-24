@@ -543,7 +543,7 @@ impl View<'_> {
                 }
             }
             "weftBorder" => self.border(element, modifier)?,
-            "frame" => Self::frame(element, modifier),
+            "frame" => self.frame(element, modifier)?,
             "accessibilityLabel" => {
                 element.a11y.label = Some(single(self)?);
             }
@@ -642,7 +642,7 @@ impl View<'_> {
     }
 
     /// A frame, which is how a width reaches the IR.
-    fn frame(element: &mut Element, modifier: &Modifier<'_>) {
+    fn frame(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
         for argument in &modifier.arguments {
             let label = argument
                 .child_of("value_argument_label")
@@ -655,26 +655,26 @@ impl View<'_> {
                 "maxWidth" => (
                     "width",
                     Width::Max {
-                        limit: number(*argument).unwrap_or(0.0),
+                        limit: self.length_of(*argument, modifier)?,
                     },
                 ),
                 "width" => (
                     "width",
                     Width::Fixed {
-                        value: number(*argument).unwrap_or(0.0),
+                        value: self.length_of(*argument, modifier)?,
                     },
                 ),
                 "maxHeight" if text.contains("infinity") => ("height", Width::Fill),
                 "maxHeight" => (
                     "height",
                     Width::Max {
-                        limit: number(*argument).unwrap_or(0.0),
+                        limit: self.length_of(*argument, modifier)?,
                     },
                 ),
                 "height" => (
                     "height",
                     Width::Fixed {
-                        value: number(*argument).unwrap_or(0.0),
+                        value: self.length_of(*argument, modifier)?,
                     },
                 ),
                 // A minimum is the platform's touch target, which every emitter writes itself.
@@ -686,6 +686,22 @@ impl View<'_> {
                 modifier.span,
             ));
         }
+        Ok(())
+    }
+
+    /// A length inside a `frame`, which Weft reads as a number and nothing else. A size that
+    /// comes from a prop or a conditional has no place in the IR yet, and writing a zero for one
+    /// would move a layout without saying so, so it is refused here instead.
+    fn length_of(&self, argument: Node<'_>, modifier: &Modifier<'_>) -> Result<f64, Diagnostic> {
+        number(argument).ok_or_else(|| {
+            Diagnostic::error(Code::UnknownDirective)
+                .message(format!(
+                    "`{}` is not a length Weft can read",
+                    argument.text().trim()
+                ))
+                .at(self.path, modifier.span, "here")
+                .help("a frame takes a number; pass anything that varies as its own component")
+        })
     }
 
     /// The action a handler argument stands for.
