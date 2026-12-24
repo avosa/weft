@@ -19,7 +19,7 @@ const weftWidth = useWeftWidth()
 </script>
 
 <template>
-  <div class="weft-list" :style="{ 'gap': weftPick({ compact: 'var(--weft-space-xs)', expanded: 'var(--weft-space-sm)' }, weftWidth), 'background': 'var(--weft-color-surface)', 'width': '100%' }">
+  <div class="weft-chat-list weft-list" :style="{ 'gap': weftPick({ compact: 'var(--weft-space-xs)', expanded: 'var(--weft-space-sm)' }, weftWidth), 'background': 'var(--weft-color-surface)', 'width': '100%' }">
     <ConversationRow v-for="row in props.rows" :key="row.id" :conversation="row" :unread="props.unread" @open="emit('open', row.id)" />
   </div>
 </template>

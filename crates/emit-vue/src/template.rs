@@ -203,7 +203,9 @@ impl Template<'_> {
         if let Some(outer) = &outer_class
             && !attributes.iter().any(|a| a.starts_with("class=\""))
         {
-            attributes.push(format!("class=\"{outer}\""));
+            // A component has no class of its own, so this one reads first, as it does on an
+            // element that has.
+            attributes.insert(0, format!("class=\"{outer}\""));
         }
 
         let inline = element.kind.primitive() == Some(Primitive::Text);

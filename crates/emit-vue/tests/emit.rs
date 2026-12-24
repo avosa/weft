@@ -134,7 +134,12 @@ fn nothing_framework_specific_is_imported() {
 #[test]
 fn primitives_become_real_elements_with_one_class_each() {
     let vue = emit(CARD);
-    assert!(vue.contains("<div class=\"weft-vstack\""), "{vue}");
+    // The outermost element carries the component's own name beside its primitive's class, so a
+    // stylesheet or a walk can hold this one component.
+    assert!(
+        vue.contains("<div class=\"weft-card weft-vstack\""),
+        "{vue}"
+    );
     assert!(vue.contains("<span class=\"weft-text\""), "{vue}");
     assert!(
         vue.contains("<button class=\"weft-button\" type=\"button\""),
@@ -213,7 +218,7 @@ fn a_registered_component_is_written_as_what_it_becomes_on_the_web() {
          <template><Avatar :url=\"url\" size=\"small\" /></template>",
     );
     assert!(
-        vue.contains("<GAvatar :url=\"props.url\" size=\"small\" />"),
+        vue.contains("<GAvatar class=\"weft-card\" :url=\"props.url\" size=\"small\" />"),
         "{vue}"
     );
 }

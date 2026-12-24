@@ -321,16 +321,7 @@ impl View<'_> {
             }
             // One word heavier than its line. Weft names weights as `SwiftUI` does, so the
             // Kotlin member comes back to that name.
-            Some("fontWeight") => {
-                let member = value.text().trim().rsplit('.').next().unwrap_or("").to_owned();
-                element.attributes.push(Attribute {
-                    name: "weight".to_owned(),
-                    value: ir::Responsive::uniform(ir::Value::Keyword {
-                        keyword: weft_weight(&member).to_owned(),
-                    }),
-                    span: node.span(),
-                });
-            }
+            Some("fontWeight") => Self::weight(element, node, value),
             Some("maxLines") => {
                 element.attributes.push(Attribute {
                     name: "line-limit".to_owned(),
@@ -383,7 +374,12 @@ impl View<'_> {
             match link.name.as_str() {
                 // `padding(16.dp)` is every side; `padding(top = 16.dp)` names the sides it
                 // sets, and each of those is its own attribute.
-                "padding" if link.arguments.iter().any(|node| node.child_of("value_argument_label").is_some()) => {
+                "padding"
+                    if link
+                        .arguments
+                        .iter()
+                        .any(|node| node.child_of("value_argument_label").is_some()) =>
+                {
                     self.padding_sides(element, &link)?;
                 }
                 "padding" | "background" | "alpha" | "clip" | "aspectRatio" => {
@@ -973,6 +969,26 @@ fn text_parts(
         });
     }
     Ok(parts)
+}
+
+impl View<'_> {
+    /// A `FontWeight` member, as the weight name Weft writes.
+    fn weight(element: &mut Element, node: Node<'_>, value: Node<'_>) {
+        let member = value
+            .text()
+            .trim()
+            .rsplit('.')
+            .next()
+            .unwrap_or("")
+            .to_owned();
+        element.attributes.push(Attribute {
+            name: "weight".to_owned(),
+            value: ir::Responsive::uniform(ir::Value::Keyword {
+                keyword: weft_weight(&member).to_owned(),
+            }),
+            span: node.span(),
+        });
+    }
 }
 
 /// The weight name Weft uses for a Compose `FontWeight` member.

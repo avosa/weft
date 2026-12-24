@@ -20,7 +20,7 @@ const weftWidth = useWeftWidth()
 </script>
 
 <template>
-  <button class="weft-button" type="button" @click="emit('open', props.conversation.id)" :aria-label="props.conversation.name">
+  <button class="weft-conversation-row weft-button" type="button" @click="emit('open', props.conversation.id)" :aria-label="props.conversation.name">
     <div class="weft-hstack" :style="{ 'gap': weftPick({ compact: 'var(--weft-space-md)', expanded: 'var(--weft-space-lg)' }, weftWidth), 'padding': weftPick({ compact: 'var(--weft-space-md)', expanded: 'var(--weft-space-lg)' }, weftWidth), 'background': 'var(--weft-color-surface)', 'border-radius': 'var(--weft-radius-md)', 'border': '1px solid var(--weft-color-separator)', 'width': '100%' }">
       <ChatAvatar :url="props.conversation.avatarUrl" size="medium" />
       <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)', 'width': '100%' }">

@@ -19,7 +19,7 @@ const weftWidth = useWeftWidth()
 </script>
 
 <template>
-  <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-md)', 'padding': 'var(--weft-space-xl)', 'background': 'var(--weft-color-surface)', 'width': '100%' }">
+  <div class="weft-empty-chat weft-vstack" :style="{ 'gap': 'var(--weft-space-md)', 'padding': 'var(--weft-space-xl)', 'background': 'var(--weft-color-surface)', 'width': '100%' }">
     <div class="weft-spacer" />
     <img class="weft-image" aria-hidden="true" />
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-largeTitle)', 'color': 'var(--weft-color-ink)' }">

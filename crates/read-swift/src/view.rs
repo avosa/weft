@@ -446,35 +446,7 @@ impl View<'_> {
             // `.padding(16)` is every side; `.padding(.top, 16)` is one, and `.horizontal` or
             // `.vertical` are a pair. Each is its own attribute, so nothing is dropped on the way
             // through.
-            "padding" => {
-                let edge = first.and_then(|node| {
-                    let text = node.text().trim().to_owned();
-                    text.strip_prefix('.').map(str::to_owned)
-                });
-                let (name, amount) = match (edge, modifier.arguments.len()) {
-                    (Some(edge), 2) => (
-                        format!("padding-{}", padding_edge(&edge)),
-                        modifier.arguments.get(1).copied(),
-                    ),
-                    // `.padding(.top)` with no amount is the platform's own default, which Weft
-                    // has no number for.
-                    (Some(edge), _) => {
-                        return Err(Diagnostic::error(Code::UnknownDirective)
-                            .message(format!("`.padding(.{edge})` says no amount"))
-                            .at(self.path, modifier.span, "here")
-                            .help("write the amount, such as `.padding(.top, 16)`"));
-                    }
-                    (None, _) => ("padding".to_owned(), first),
-                };
-                let value = amount
-                    .ok_or_else(|| self.needs(modifier.node, "a value"))
-                    .and_then(|node| self.responsive(node))?;
-                element.attributes.push(Attribute {
-                    name,
-                    value,
-                    span: modifier.span,
-                });
-            }
+            "padding" => self.padding(element, modifier, first)?,
             "background" => {
                 element.attributes.push(Attribute {
                     name: "background".to_owned(),
@@ -686,6 +658,44 @@ impl View<'_> {
                 modifier.span,
             ));
         }
+        Ok(())
+    }
+
+    /// A padding, as every side or as the ones it names. `.padding(16)` is all of them;
+    /// `.padding(.top, 16)` is one, and `.horizontal` or `.vertical` are a pair.
+    fn padding(
+        &self,
+        element: &mut Element,
+        modifier: &Modifier<'_>,
+        first: Option<Node<'_>>,
+    ) -> Result<(), Diagnostic> {
+        let edge = first.and_then(|node| {
+            let text = node.text().trim().to_owned();
+            text.strip_prefix('.').map(str::to_owned)
+        });
+        let (name, amount) = match (edge, modifier.arguments.len()) {
+            (Some(edge), 2) => (
+                format!("padding-{}", padding_edge(&edge)),
+                modifier.arguments.get(1).copied(),
+            ),
+            // `.padding(.top)` with no amount is the platform's own default, which Weft
+            // has no number for.
+            (Some(edge), _) => {
+                return Err(Diagnostic::error(Code::UnknownDirective)
+                    .message(format!("`.padding(.{edge})` says no amount"))
+                    .at(self.path, modifier.span, "here")
+                    .help("write the amount, such as `.padding(.top, 16)`"));
+            }
+            (None, _) => ("padding".to_owned(), first),
+        };
+        let value = amount
+            .ok_or_else(|| self.needs(modifier.node, "a value"))
+            .and_then(|node| self.responsive(node))?;
+        element.attributes.push(Attribute {
+            name,
+            value,
+            span: modifier.span,
+        });
         Ok(())
     }
 

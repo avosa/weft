@@ -172,7 +172,11 @@ impl SwiftUi {
             parameters.push(format!(
                 "{name}: @escaping ({}) -> Void = {{{}}}",
                 types.join(", "),
-                if event.params.is_empty() { "" } else { " _ in " }
+                if event.params.is_empty() {
+                    ""
+                } else {
+                    " _ in "
+                }
             ));
             arguments.push(format!("{name}: {name}"));
         }
@@ -180,16 +184,12 @@ impl SwiftUi {
             format!("extension {name} where Content == EmptyView {{"),
             "}",
             |w| {
-                w.block(
-                    format!("init({}) {{", parameters.join(", ")),
-                    "}",
-                    |w| {
-                        w.line(format!(
-                            "self.init({}) {{ EmptyView() }}",
-                            arguments.join(", ")
-                        ));
-                    },
-                );
+                w.block(format!("init({}) {{", parameters.join(", ")), "}", |w| {
+                    w.line(format!(
+                        "self.init({}) {{ EmptyView() }}",
+                        arguments.join(", ")
+                    ));
+                });
             },
         );
     }

@@ -631,9 +631,18 @@ fn literal_length(component: &Component) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
-            && let Some(attribute) = ["spacing", "padding", "padding-x", "padding-y", "padding-top", "padding-bottom", "padding-leading", "padding-trailing"]
-                .iter()
-                .find_map(|name| element.attribute(name))
+            && let Some(attribute) = [
+                "spacing",
+                "padding",
+                "padding-x",
+                "padding-y",
+                "padding-top",
+                "padding-bottom",
+                "padding-leading",
+                "padding-trailing",
+            ]
+            .iter()
+            .find_map(|name| element.attribute(name))
             && matches!(
                 attribute.value.base(),
                 Some(ir::Value::Expr {
