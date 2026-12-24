@@ -228,6 +228,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A stack sat differently on each platform.** With nothing said about its alignment, a column
+  centred its children on `SwiftUI`, started them on Compose and stretched them on the web. Every
+  stack now states the cross-axis centre the reference platform draws.
+- **A component whose body is a conditional dropped the caller's modifier.** Each arm of a
+  conditional at the root is the component's outermost element, so the modifier belongs on it.
+
 - **`label:` was read as a component's children.** `Button(action:label:)` names the view it
   draws, so any component with a prop called `label` had the prop read as a slot and rejected.
   Only `Button` reads `label:` and `action:` that way now.
