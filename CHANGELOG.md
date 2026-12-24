@@ -240,6 +240,13 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A picture filled its box with a CSS value that does not exist.** `fit` came out of the Vue
+  emitter as `object-fit: fill`, which a browser ignores: filling a box is `cover` there and
+  fitting inside it is `contain`.
+- **A name inside a bound attribute was escaped into entities.** A keyword was written with double
+  quotes inside a double-quoted attribute, so `"fill"` reached the template as `&quot;fill&quot;`
+  and the expression no longer parsed.
+
 - **A picture on iOS bypassed the app's own loader.** The generated support file reached for
   `AsyncImage` directly, so every picture a shared component drew was fetched and decoded again
   outside the app's cache. It now calls `weftImageLoader`, as the Compose support already did.

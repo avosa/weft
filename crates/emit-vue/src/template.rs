@@ -344,7 +344,14 @@ impl Template<'_> {
                     });
                 }
                 (true, "fit") => {
-                    style.push(format!("'object-fit': {}", Self::value(attribute)));
+                    // What Weft calls filling the box the browser calls covering it, and fitting
+                    // inside it it calls containing.
+                    let value = match Self::literal_text(attribute).as_deref() {
+                        Some("fill") => "'cover'".to_owned(),
+                        Some("fit") => "'contain'".to_owned(),
+                        _ => Self::value(attribute),
+                    };
+                    style.push(format!("'object-fit': {value}"));
                 }
                 (true, other) => {
                     attributes.push(Written::bound(other, Self::value(attribute)));
@@ -423,11 +430,11 @@ impl Template<'_> {
                 expr: Expr::Token { token, .. },
             } => Self::token(token),
             Value::Expr { expr } => expr::write(expr),
-            Value::Keyword { keyword } => quoted(keyword),
+            Value::Keyword { keyword } => expr::single_quoted(keyword),
             Value::Width { width } => match width {
-                Width::Fit | Width::Fill => quoted("100%"),
+                Width::Fit | Width::Fill => expr::single_quoted("100%"),
                 Width::Max { limit } | Width::Fixed { value: limit } => {
-                    quoted(&format!("{}px", emit::number(*limit)))
+                    expr::single_quoted(&format!("{}px", emit::number(*limit)))
                 }
             },
         }
