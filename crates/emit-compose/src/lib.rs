@@ -121,6 +121,10 @@ impl Compose {
         // Every composable takes a modifier, because positioning one is the caller's to do and
         // Compose has no other way to say it.
         out.push("modifier: Modifier = Modifier".to_owned());
+        // The children a caller passes go last, so a call site writes them as a trailing block.
+        if component.takes_content() {
+            out.push("content: @Composable () -> Unit = {}".to_owned());
+        }
         out
     }
 

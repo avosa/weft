@@ -201,7 +201,11 @@ impl Template<'_> {
     fn open(&self, element: &Element) -> (String, Vec<String>) {
         let mut attributes: Vec<Written> = Vec::new();
         let tag = if let Some(primitive) = element.kind.primitive() {
-            attributes.push(Written::plain("class", class_of(primitive)));
+            // A slot is where children land, not an element of its own, so it carries nothing: a
+            // class or a style on it would be dropped by the compiler anyway.
+            if primitive != Primitive::Slot {
+                attributes.push(Written::plain("class", class_of(primitive)));
+            }
             if primitive == Primitive::Button {
                 attributes.push(Written::plain("type", "button"));
                 if let Some(handler) = element.handler("tap") {
@@ -483,6 +487,8 @@ fn tag_of(primitive: Primitive) -> &'static str {
         Primitive::Image => "img",
         Primitive::Button => "button",
         Primitive::Divider => "hr",
+        // The children a caller passed, which a template writes as the slot it is.
+        Primitive::Slot => "slot",
         // Every stack, and both scrolling containers, are a div the stylesheet styles by class.
         Primitive::VStack
         | Primitive::HStack

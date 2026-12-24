@@ -442,9 +442,14 @@ impl View<'_> {
         Ok(())
     }
 
-    /// A name from a fixed set, which Kotlin spells as a member of its own enum.
+    /// A name from a fixed set, which Kotlin spells as a member of its own enum. The cross-axis
+    /// centre is what Weft writes when a source says nothing about alignment, so reading it back
+    /// must not add an attribute the source never had.
     fn named_value(element: &mut Element, value: Node<'_>, fit: bool, span: diag::Span) {
         let keyword = value.text().trim().rsplit('.').next().unwrap_or_default();
+        if !fit && matches!(keyword, "CenterHorizontally" | "CenterVertically") {
+            return;
+        }
         element.attributes.push(Attribute::uniform(
             if fit { "fit" } else { "align" },
             Value::Keyword {
@@ -770,6 +775,9 @@ fn primitive_of(name: &str) -> Option<Primitive> {
         "LazyColumn" | "LazyRow" => Primitive::List,
         "Spacer" => Primitive::Spacer,
         "HorizontalDivider" | "Divider" => Primitive::Divider,
+        // Where a caller's children are drawn. Compose spells it as calling the parameter, and
+        // Weft writes `content()`, so both read back as the slot they are.
+        "Slot" | "content" => Primitive::Slot,
         _ => return None,
     })
 }

@@ -222,6 +222,8 @@ impl View<'_> {
                     .unwrap_or_default();
                 self.container(w, element, &format!("ScrollView{axis} {{"), "}", modifiers);
             }
+            // The children a caller passed, which `SwiftUI` takes as a view-building property.
+            Primitive::Slot => Self::leaf(w, "content", modifiers),
             Primitive::Spacer => Self::leaf(w, "Spacer()", modifiers),
             Primitive::Divider => Self::leaf(w, "Divider()", modifiers),
         }

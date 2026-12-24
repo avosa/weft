@@ -335,6 +335,11 @@ fn read_property(
         return;
     }
 
+    // `content` is the children a caller passes, which the body says it draws with a `Slot`.
+    if name == "content" {
+        return;
+    }
+
     let modifiers = property
         .child_of("modifiers")
         .map(|node| node.text())

@@ -262,7 +262,9 @@ fn read_parameters(
             .child_of("identifier")
             .map(|identifier| identifier.text().to_owned())
             .unwrap_or_default();
-        if name.is_empty() {
+        // `modifier` and `content` are what a composable takes to be positioned and to draw a
+        // caller's children. The body says whether there is a slot; neither is a prop.
+        if name.is_empty() || name == "modifier" || name == "content" {
             continue;
         }
         let span = parameter.span();

@@ -174,7 +174,11 @@ impl View<'_> {
             Primitive::VStack | Primitive::HStack | Primitive::ZStack => {
                 self.stack(w, element, primitive, &modifier);
             }
-            Primitive::Text | Primitive::Image | Primitive::Spacer | Primitive::Divider => {
+            Primitive::Text
+            | Primitive::Image
+            | Primitive::Spacer
+            | Primitive::Divider
+            | Primitive::Slot => {
                 self.leaf(w, element, primitive, &modifier);
             }
             Primitive::List => {
@@ -317,6 +321,8 @@ impl View<'_> {
                 // A spacer takes whatever room is left, which is `weight` in a row or a column.
                 w.line("Spacer(Modifier.weight(1f))");
             }
+            // The children a caller passed, which Compose takes as a composable parameter.
+            Primitive::Slot => w.line("content()"),
             Primitive::Divider => Self::call(w, "HorizontalDivider", modifier),
             // Only a leaf reaches here; the containers are written above.
             _ => {}

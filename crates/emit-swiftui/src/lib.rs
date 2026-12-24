@@ -62,7 +62,14 @@ impl Emitter for SwiftUi {
         if let Some(doc) = &component.doc {
             w.comment("/// ", doc);
         }
-        w.block(format!("struct {}: View {{", component.name), "}", |w| {
+        // A component that draws a caller's children is generic over whatever they pass, which is
+        // how every container in `SwiftUI` is written.
+        let head = if component.takes_content() {
+            format!("struct {}<Content: View>: View {{", component.name)
+        } else {
+            format!("struct {}: View {{", component.name)
+        };
+        w.block(head, "}", |w| {
             Self::signature(w, component);
             Self::state(w, component);
             w.blank();
@@ -125,6 +132,10 @@ impl SwiftUi {
                     " _ in "
                 }
             ));
+        }
+        if component.takes_content() {
+            // The children a caller passes, built the way every `SwiftUI` container takes them.
+            w.line("@ViewBuilder var content: Content");
         }
     }
 
@@ -206,7 +217,13 @@ impl SwiftUi {
                         class.preview_width()
                     ));
                     w.indented(|w| {
-                        w.line(format!("{}({arguments})", component.name));
+                        // A component that takes children is generic over them, so a preview with
+                        // none has nothing to infer from: it passes an empty view.
+                        if component.takes_content() {
+                            w.line(format!("{}({arguments}) {{ EmptyView() }}", component.name));
+                        } else {
+                            w.line(format!("{}({arguments})", component.name));
+                        }
                         w.indented(|w| w.line(format!(".preferredColorScheme(.{scheme})")));
                     });
                     w.line("}");

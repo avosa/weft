@@ -245,6 +245,20 @@ impl Component {
             })
     }
 
+    /// Whether the component draws children a caller passes, which every platform spells as one
+    /// more parameter and the call site spells as a block.
+    pub fn takes_content(&self) -> bool {
+        let mut found = false;
+        self.body.visit(&mut |node| {
+            if let crate::Node::Element { element } = node
+                && element.kind.primitive() == Some(crate::Primitive::Slot)
+            {
+                found = true;
+            }
+        });
+        found
+    }
+
     /// Every prop and piece of state that already holds text, by name. A value that is text does
     /// not need a template around it to be drawn as text.
     pub fn text_names(&self) -> Vec<String> {

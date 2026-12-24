@@ -7,6 +7,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A component can draw the children a caller passes**, with a `Slot` where they go: a
+  `@ViewBuilder` property on `SwiftUI`, a composable parameter on Compose, a `<slot />` on the web,
+  and a block at every call site. A row with a switch at its end, a shell around whatever it wraps,
+  a menu line with a value: all of them are one component now rather than one per ending.
+
 - Diagnostics shared by every surface: byte spans, a line table, the error-code registry and the
   renderer that quotes the line and names the fix.
 - `weft.config` and `weft.lock`: toolchain profiles, the reference platform, output paths,
