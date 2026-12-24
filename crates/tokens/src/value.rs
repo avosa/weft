@@ -175,6 +175,37 @@ impl FontWeight {
     }
 }
 
+/// A fill that runs between colours.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Gradient {
+    /// Which way it runs.
+    pub direction: Direction,
+    /// The colours it runs between, in order, each with where it sits from 0 to 1.
+    pub stops: Vec<Stop>,
+}
+
+/// One colour in a gradient, and where it sits.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Stop {
+    /// The colour.
+    pub color: Color,
+    /// Where it sits, from 0 at the start to 1 at the end.
+    pub position: f64,
+}
+
+/// Which way a gradient runs. Three, because a design system needs the ones a reader can name and
+/// every platform spells each of them its own way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    /// Top to bottom.
+    Down,
+    /// Leading edge to trailing edge, mirrored in a right-to-left layout.
+    Across,
+    /// Top leading corner to bottom trailing corner.
+    Diagonal,
+}
+
 /// A complete text style.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Typography {
@@ -241,6 +272,12 @@ pub enum TokenValue {
         /// The number.
         value: f64,
     },
+    /// A fill that runs between colours.
+    Gradient {
+        /// The fill.
+        #[serde(flatten)]
+        gradient: Box<Gradient>,
+    },
 }
 
 impl TokenValue {
@@ -252,6 +289,7 @@ impl TokenValue {
             Self::Typography { .. } => TokenKind::Typography,
             Self::Duration { .. } => TokenKind::Duration,
             Self::Number { .. } => TokenKind::Number,
+            Self::Gradient { .. } => TokenKind::Gradient,
         }
     }
 

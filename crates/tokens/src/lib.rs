@@ -10,4 +10,4 @@ mod value;
 
 pub use dtcg::{RawFile, RawToken, interpret, read, resolve_aliases};
 pub use set::{Layer, TokenSet};
-pub use value::{Color, FontWeight, TokenValue, Typography};
+pub use value::{Color, Direction, FontWeight, Gradient, Stop, TokenValue, Typography};

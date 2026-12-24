@@ -223,12 +223,57 @@ pub fn interpret(
             .as_f64()
             .map(|value| TokenValue::Number { value })
             .ok_or_else(|| bad("a number")),
+        TokenKind::Gradient => gradient(&token.value)
+            .map(|gradient| TokenValue::Gradient {
+                gradient: Box::new(gradient),
+            })
+            .ok_or_else(|| {
+                bad("a fill such as { \"direction\": \"diagonal\", \"stops\": \
+                     [{ \"color\": \"#6c5ce7\", \"position\": 0 }, \
+                     { \"color\": \"#ff6b5e\", \"position\": 1 }] }")
+            }),
         TokenKind::Typography => typography(&token.value)
             .map(|typography| TokenValue::Typography {
                 typography: Box::new(typography),
             })
             .ok_or_else(|| bad("a text style with at least a `fontSize`")),
     }
+}
+
+/// A fill that runs between colours: which way it runs, and the colours it runs between.
+fn gradient(value: &Value) -> Option<crate::Gradient> {
+    let object = value.as_object()?;
+    let direction = match object
+        .get("direction")
+        .and_then(Value::as_str)
+        .unwrap_or("down")
+    {
+        "down" => crate::Direction::Down,
+        "across" => crate::Direction::Across,
+        "diagonal" => crate::Direction::Diagonal,
+        _ => return None,
+    };
+    let listed = object.get("stops")?.as_array()?;
+    // Two is the fewest a fill can run between; one colour is a colour.
+    if listed.len() < 2 {
+        return None;
+    }
+    let mut stops = Vec::with_capacity(listed.len());
+    for (index, entry) in listed.iter().enumerate() {
+        let entry = entry.as_object()?;
+        let color = color(entry.get("color")?)?;
+        // A stop with no position is spread evenly between the ones that have none.
+        let position = entry
+            .get("position")
+            .and_then(Value::as_f64)
+            .unwrap_or_else(|| {
+                #[expect(clippy::cast_precision_loss, reason = "a stop count is small")]
+                let spread = index as f64 / (listed.len() - 1).max(1) as f64;
+                spread
+            });
+        stops.push(crate::Stop { color, position });
+    }
+    Some(crate::Gradient { direction, stops })
 }
 
 /// Whether a declared type is allowed in this group even though the names differ.

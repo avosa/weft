@@ -7,6 +7,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A gradient is a token**, like a colour or a text style: a direction a reader can name and the
+  colours it runs between. It is written as a `LinearGradient` on `SwiftUI`, a `Brush` on Compose
+  and a `linear-gradient` on the web, and it goes wherever a fill goes. A `background` takes one; a
+  word does not, because Compose draws a word in a colour and has no brush to give it.
+
 - **A prop may default to a token**, not only to a literal: `var tint: Color = WeftColor.irisDeep`
   is as much a value a caller may leave out as `var compact: Bool = false` is. Without it a
   component that takes a colour forced every call site to name one.

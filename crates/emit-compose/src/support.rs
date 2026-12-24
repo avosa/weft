@@ -43,8 +43,12 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     w.line(format!("package {}", package(context.config)));
     w.blank();
+    // A fill that runs between colours needs the brush and the two corners it runs between.
+    let has_gradient = set.in_group(TokenKind::Gradient).next().is_some();
     for import in [
         "androidx.compose.runtime.Composable",
+        "androidx.compose.ui.geometry.Offset",
+        "androidx.compose.ui.graphics.Brush",
         "androidx.compose.ui.graphics.Color",
         "androidx.compose.ui.text.TextStyle",
         "androidx.compose.ui.text.font.FontWeight",
@@ -52,6 +56,10 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
         "androidx.compose.ui.unit.dp",
         "androidx.compose.ui.unit.sp",
     ] {
+        // Nothing unused: a project with no gradient never sees the brush.
+        if !has_gradient && (import.contains("Brush") || import.contains("Offset")) {
+            continue;
+        }
         w.line(format!("import {import}"));
     }
     w.blank();
@@ -62,6 +70,7 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     numbers(&mut w, set);
     durations(&mut w, set);
     typography(&mut w, set);
+    gradients(&mut w, set);
 
     w.finish()
 }
@@ -112,6 +121,49 @@ fn member(
 }
 
 /// Colours, each one resolved against the appearance the system reports.
+/// The fills that run between colours. Each is a `Brush`, which goes wherever a colour goes.
+fn gradients(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Gradient).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("object {} {{", TokenNames::group(TokenKind::Gradient)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "Brush", None, &|class| {
+                    let tokens::TokenValue::Gradient { gradient } =
+                        set.get(token, class, Theme::Light)?
+                    else {
+                        return None;
+                    };
+                    let stops: Vec<String> = gradient
+                        .stops
+                        .iter()
+                        .map(|stop| {
+                            format!("{}f to {}", number(stop.position), kotlin_color(stop.color))
+                        })
+                        .collect();
+                    // Compose reads a brush's direction from where it starts and ends, and the
+                    // defaults run it down; the other two name their ends.
+                    let ends = match gradient.direction {
+                        tokens::Direction::Down => String::new(),
+                        tokens::Direction::Across => {
+                            ", start = Offset.Zero, end = Offset.Infinite.copy(y = 0f)".to_owned()
+                        }
+                        tokens::Direction::Diagonal => {
+                            ", start = Offset.Zero, end = Offset.Infinite".to_owned()
+                        }
+                    };
+                    Some(format!("Brush.linearGradient({}{ends})", stops.join(", ")))
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
 fn colors(w: &mut Writer, set: &TokenSet) {
     let names: Vec<_> = set.in_group(TokenKind::Color).cloned().collect();
     if names.is_empty() {

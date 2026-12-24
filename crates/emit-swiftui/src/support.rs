@@ -31,6 +31,7 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     numbers(&mut w, set);
     durations(&mut w, set);
     typography(&mut w, set);
+    gradients(&mut w, set);
 
     w.finish()
 }
@@ -92,6 +93,51 @@ fn colors(w: &mut Writer, set: &TokenSet) {
                         "Color(light: {}, dark: {})",
                         swift_color(light),
                         swift_color(dark)
+                    ))
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// The fills that run between colours. Each is a `LinearGradient`, which is a shape style, so it
+/// goes wherever a colour goes.
+fn gradients(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Gradient).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("public enum {} {{", TokenNames::group(TokenKind::Gradient)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "LinearGradient", &|class| {
+                    let tokens::TokenValue::Gradient { gradient } =
+                        set.get(token, class, Theme::Light)?
+                    else {
+                        return None;
+                    };
+                    let (start, end) = match gradient.direction {
+                        tokens::Direction::Down => (".top", ".bottom"),
+                        tokens::Direction::Across => (".leading", ".trailing"),
+                        tokens::Direction::Diagonal => (".topLeading", ".bottomTrailing"),
+                    };
+                    let stops: Vec<String> = gradient
+                        .stops
+                        .iter()
+                        .map(|stop| {
+                            format!(
+                                ".init(color: {}, location: {})",
+                                swift_color(stop.color),
+                                number(stop.position)
+                            )
+                        })
+                        .collect();
+                    Some(format!(
+                        "LinearGradient(stops: [{}], startPoint: {start}, endPoint: {end})",
+                        stops.join(", ")
                     ))
                 });
             }

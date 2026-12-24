@@ -24,17 +24,20 @@ pub enum TokenKind {
     Duration,
     /// A plain number, such as an opacity or a line count.
     Number,
+    /// A fill that runs between colours.
+    Gradient,
 }
 
 impl TokenKind {
     /// Every group, in the order documentation lists them.
-    pub const ALL: [TokenKind; 6] = [
+    pub const ALL: [TokenKind; 7] = [
         TokenKind::Color,
         TokenKind::Dimension,
         TokenKind::Typography,
         TokenKind::Radius,
         TokenKind::Duration,
         TokenKind::Number,
+        TokenKind::Gradient,
     ];
 
     /// The prefix a token of this group is written with, such as `space` in `space.md`.
@@ -46,6 +49,7 @@ impl TokenKind {
             Self::Radius => "radius",
             Self::Duration => "duration",
             Self::Number => "number",
+            Self::Gradient => "gradient",
         }
     }
 
@@ -57,6 +61,7 @@ impl TokenKind {
             Self::Typography => "typography",
             Self::Duration => "duration",
             Self::Number => "number",
+            Self::Gradient => "gradient",
         }
     }
 

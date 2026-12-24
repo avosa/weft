@@ -118,6 +118,27 @@ fn literal(
         tokens::TokenValue::Color { color } => css_color(*color),
         tokens::TokenValue::Dimension { value } => format!("{}px", number(*value)),
         tokens::TokenValue::Number { value } => number(*value),
+        tokens::TokenValue::Gradient { gradient } => {
+            // An angle, because that is how CSS says which way a fill runs: 180 degrees is down,
+            // 90 is across, and 135 is the diagonal from the top leading corner.
+            let angle = match gradient.direction {
+                tokens::Direction::Down => "180deg",
+                tokens::Direction::Across => "90deg",
+                tokens::Direction::Diagonal => "135deg",
+            };
+            let stops: Vec<String> = gradient
+                .stops
+                .iter()
+                .map(|stop| {
+                    format!(
+                        "{} {}%",
+                        css_color(stop.color),
+                        number(stop.position * 100.0)
+                    )
+                })
+                .collect();
+            format!("linear-gradient({angle}, {})", stops.join(", "))
+        }
         tokens::TokenValue::Duration { milliseconds } => {
             format!("{}ms", number(*milliseconds))
         }

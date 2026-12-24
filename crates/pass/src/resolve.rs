@@ -9,6 +9,7 @@ fn group_of(attribute: &str) -> Option<TokenKind> {
     Some(match attribute {
         "spacing" | "padding" | "padding-top" | "padding-bottom" | "padding-leading"
         | "padding-trailing" | "gap" | "inset" | "size" | "height" => TokenKind::Dimension,
+        // `background` takes a fill, which may be a gradient; the rest take a colour only.
         "background" | "foreground" | "color" | "tint" | "border-color" => TokenKind::Color,
         "type" | "text-style" => TokenKind::Typography,
         "radius" | "corner-radius" => TokenKind::Radius,
@@ -18,14 +19,30 @@ fn group_of(attribute: &str) -> Option<TokenKind> {
     })
 }
 
+/// Whether an attribute takes a fill, which may be a gradient rather than a flat colour. Only a
+/// background does: a word is drawn in a colour, and Compose has no brush to give one.
+fn is_fill(attribute: &str) -> bool {
+    attribute == "background"
+}
+
 /// Check every token a component names.
 pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     let path = component.source.as_path();
 
-    let mut check = |token: &TokenRef, wanted: Option<TokenKind>, span: Span| {
+    let mut check = |token: &TokenRef, wanted: Option<TokenKind>, fill: bool, span: Span| {
         if let Err(error) = tokens.resolve(token, path, span) {
             diagnostics.push(error);
+            return;
+        }
+        // A fill may be a colour or a gradient, which is why the one is checked against the other
+        // before it is refused. Text takes only a colour: Compose draws a word in a colour and has
+        // no brush to give it.
+        if fill
+            && tokens
+                .check_kind(token, TokenKind::Gradient, path, span)
+                .is_ok()
+        {
             return;
         }
         if let Some(wanted) = wanted
@@ -37,7 +54,7 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
 
     for computed in &component.computed {
         for token in computed.expr.tokens() {
-            check(token, None, computed.expr.span());
+            check(token, None, false, computed.expr.span());
         }
     }
 
@@ -47,10 +64,12 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
                 let wanted = group_of(&attribute.name);
                 for (_, value) in attribute.value.entries() {
                     match value {
-                        Value::Token { token } => check(token, wanted, attribute.span),
+                        Value::Token { token } => {
+                            check(token, wanted, is_fill(&attribute.name), attribute.span);
+                        }
                         Value::Expr { expr } => {
                             for token in expr.tokens() {
-                                check(token, wanted, attribute.span);
+                                check(token, wanted, is_fill(&attribute.name), attribute.span);
                             }
                         }
                         Value::Width { .. } | Value::Keyword { .. } => {}
@@ -62,7 +81,7 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
             for part in parts {
                 if let TextPart::Interpolation { expr } = part {
                     for token in expr.tokens() {
-                        check(token, None, expr.span());
+                        check(token, None, false, expr.span());
                     }
                 }
             }
