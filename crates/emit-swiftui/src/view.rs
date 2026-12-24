@@ -351,6 +351,13 @@ impl View<'_> {
                 "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
                 | "border-width" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
+                // One side, or a pair of them, each named as `SwiftUI` names it.
+                "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
+                | "padding-x" | "padding-y" => out.push(format!(
+                    ".padding(.{}, {})",
+                    swift_edge(&attribute.name),
+                    self.value(attribute)
+                )),
                 "background" => {
                     out.push(format!(".background({})", self.value(attribute)));
                 }
@@ -622,5 +629,17 @@ fn keyword_of(attribute: &Attribute) -> String {
     match attribute.value.base() {
         Some(Value::Keyword { keyword }) => camel_from_kebab(keyword),
         _ => "center".to_owned(),
+    }
+}
+
+/// The `SwiftUI` edge a Weft padding attribute names.
+fn swift_edge(name: &str) -> &'static str {
+    match name {
+        "padding-top" => "top",
+        "padding-bottom" => "bottom",
+        "padding-leading" => "leading",
+        "padding-trailing" => "trailing",
+        "padding-y" => "vertical",
+        _ => "horizontal",
     }
 }

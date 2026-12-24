@@ -441,11 +441,22 @@ impl View<'_> {
                 )
             })
             .map(|attribute| {
-                format!(
-                    "{} = {}",
-                    camel_from_kebab(&attribute.name),
-                    self.value(attribute)
-                )
+                // Weft counts in one number type, and Kotlin reads `20` as an `Int`. Everything a
+                // component is given is that number type, except the few things that are counts.
+                let value = self.value(attribute);
+                let counted = matches!(attribute.name.as_str(), "line-limit" | "lineLimit");
+                let value = if !counted
+                    && matches!(
+                        attribute.value.base(),
+                        Some(Value::Expr {
+                            expr: Expr::Int { .. }
+                        })
+                    ) {
+                    format!("{value}.0")
+                } else {
+                    value
+                };
+                format!("{} = {}", camel_from_kebab(&attribute.name), value)
             })
             .collect();
         // A component declares its events as callbacks, so a handler on one is an argument.
@@ -517,7 +528,27 @@ impl View<'_> {
             parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
         }
         if let Some(padding) = element.attribute("padding") {
-            parts.push(format!(".padding({})", self.value(padding)));
+            parts.push(format!(".padding({})", self.length(padding)));
+        }
+        // One side, or a pair of them. Compose names each as an argument of the one modifier, so
+        // every side a component asks for goes in together.
+        let sides: Vec<String> = [
+            ("padding-x", "horizontal"),
+            ("padding-y", "vertical"),
+            ("padding-top", "top"),
+            ("padding-bottom", "bottom"),
+            ("padding-leading", "start"),
+            ("padding-trailing", "end"),
+        ]
+        .iter()
+        .filter_map(|(name, argument)| {
+            element
+                .attribute(name)
+                .map(|attribute| format!("{argument} = {}", self.length(attribute)))
+        })
+        .collect();
+        if !sides.is_empty() {
+            parts.push(format!(".padding({})", sides.join(", ")));
         }
         if let Some(background) = element.attribute("background") {
             parts.push(format!(".background({})", self.value(background)));

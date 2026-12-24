@@ -124,7 +124,9 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
     let arg = |i: usize| args.get(i).map(write).unwrap_or_default();
     match builtin {
         Builtin::Count => format!("{on}.length"),
-        Builtin::IsEmpty => format!("{on}.length === 0"),
+        // A comparison, not a word: it carries its own brackets so a `!` in front of it negates
+        // the whole thing rather than the length alone.
+        Builtin::IsEmpty => format!("({on}.length === 0)"),
         Builtin::Trim => format!("{on}.trim()"),
         Builtin::Uppercase => format!("{on}.toUpperCase()"),
         Builtin::Lowercase => format!("{on}.toLowerCase()"),
@@ -222,7 +224,7 @@ mod tests {
         assert_eq!(call_of(Builtin::Count, vec![]), "props.items.length");
         assert_eq!(
             call_of(Builtin::IsEmpty, vec![]),
-            "props.items.length === 0"
+            "(props.items.length === 0)"
         );
         assert_eq!(
             call_of(Builtin::Uppercase, vec![]),

@@ -278,7 +278,8 @@ impl Template<'_> {
                 (
                     true,
                     "spacing" | "padding" | "background" | "foreground" | "color" | "radius"
-                    | "corner-radius" | "opacity",
+                    | "corner-radius" | "opacity" | "padding-top" | "padding-bottom"
+                    | "padding-leading" | "padding-trailing" | "padding-x" | "padding-y",
                 ) => {
                     style.push(format!(
                         "'{}': {}",
@@ -578,6 +579,13 @@ fn css_property(name: &str) -> &str {
     match name {
         "spacing" => "gap",
         "padding" => "padding",
+        // A side, in the words CSS uses for the reading direction rather than for the screen.
+        "padding-top" => "padding-top",
+        "padding-bottom" => "padding-bottom",
+        "padding-leading" => "padding-inline-start",
+        "padding-trailing" => "padding-inline-end",
+        "padding-x" => "padding-inline",
+        "padding-y" => "padding-block",
         "background" => "background",
         "foreground" | "color" => "color",
         "radius" | "corner-radius" => "border-radius",

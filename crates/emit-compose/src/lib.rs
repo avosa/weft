@@ -451,8 +451,21 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if mentions(component, "aspect") {
         add("androidx.compose.foundation.layout.aspectRatio");
     }
-    if mentions(component, "padding") {
+    // Every side names the one modifier, so any of them needs the same import.
+    if [
+        "padding",
+        "padding-x",
+        "padding-y",
+        "padding-top",
+        "padding-bottom",
+        "padding-leading",
+        "padding-trailing",
+    ]
+    .iter()
+    .any(|name| mentions(component, name))
+    {
         add("androidx.compose.foundation.layout.padding");
+        add("androidx.compose.ui.unit.dp");
     }
     out.extend(attribute_imports(component));
     out.extend(app_imports(component, context));
@@ -618,7 +631,9 @@ fn literal_length(component: &Component) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
-            && let Some(attribute) = element.attribute("spacing")
+            && let Some(attribute) = ["spacing", "padding", "padding-x", "padding-y", "padding-top", "padding-bottom", "padding-leading", "padding-trailing"]
+                .iter()
+                .find_map(|name| element.attribute(name))
             && matches!(
                 attribute.value.base(),
                 Some(ir::Value::Expr {

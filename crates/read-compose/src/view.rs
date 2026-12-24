@@ -381,6 +381,11 @@ impl View<'_> {
     fn modifier(&self, element: &mut Element, node: Node<'_>) -> Result<(), Diagnostic> {
         for link in chain(node) {
             match link.name.as_str() {
+                // `padding(16.dp)` is every side; `padding(top = 16.dp)` names the sides it
+                // sets, and each of those is its own attribute.
+                "padding" if link.arguments.iter().any(|node| node.child_of("value_argument_label").is_some()) => {
+                    self.padding_sides(element, &link)?;
+                }
                 "padding" | "background" | "alpha" | "clip" | "aspectRatio" => {
                     self.valued(element, &link)?;
                 }
@@ -429,6 +434,29 @@ impl View<'_> {
     }
 
     /// A modifier whose argument is the value of one attribute.
+    /// A padding that names its sides, as one attribute per side.
+    fn padding_sides(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
+        for argument in &link.arguments {
+            let Some(label) = argument.child_of("value_argument_label") else {
+                continue;
+            };
+            let side = match label.text().trim() {
+                "horizontal" => "x",
+                "vertical" => "y",
+                "start" => "leading",
+                "end" => "trailing",
+                other => other,
+            }
+            .to_owned();
+            element.attributes.push(Attribute {
+                name: format!("padding-{side}"),
+                value: self.responsive(*argument)?,
+                span: link.span,
+            });
+        }
+        Ok(())
+    }
+
     fn valued(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
         let name = match link.name.as_str() {
             "alpha" => "opacity",
