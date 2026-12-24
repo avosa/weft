@@ -48,7 +48,9 @@ fn containers(w: &mut Writer) {
         w.blank();
     }
 
-    w.line(".weft-hstack {");
+    // A stack centres its children across the axis it does not run along, which is what the
+    // reference platform does; a browser would stretch a column instead.
+    w.line(".weft-hstack, .weft-vstack {");
     w.indented(|w| w.line("align-items: center;"));
     w.line("}");
     w.blank();

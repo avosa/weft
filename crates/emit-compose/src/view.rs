@@ -56,15 +56,17 @@ impl View<'_> {
             Node::Conditional {
                 branches, fallback, ..
             } => {
+                // A conditional at the root is a choice between roots: whichever arm draws is the
+                // component's own outermost element, so the caller's modifier belongs on it.
                 for (i, branch) in branches.iter().enumerate() {
                     let keyword = if i == 0 { "if" } else { "} else if" };
                     w.line(format!("{keyword} ({}) {{", expr::write(&branch.condition)));
-                    w.indented(|w| self.inside().node(w, &branch.body, lazy));
+                    w.indented(|w| self.node(w, &branch.body, lazy));
                 }
                 match fallback {
                     Some(fallback) => {
                         w.line("} else {");
-                        w.indented(|w| self.inside().node(w, fallback, lazy));
+                        w.indented(|w| self.node(w, fallback, lazy));
                         w.line("}");
                     }
                     None => w.line("}"),
@@ -251,6 +253,23 @@ impl View<'_> {
                 }
                 // How the lines of a paragraph sit against each other, which Compose names on
                 // the text rather than on the box around it.
+                // A stack with nothing said about its alignment centres its children across the axis it
+                // does not run along, because that is what the reference platform does and a component
+                // must not sit differently on one client than another.
+                if element.attribute("align").is_none() {
+                    match primitive {
+                        Primitive::VStack => {
+                            arguments.push(
+                                "horizontalAlignment = Alignment.CenterHorizontally".to_owned(),
+                            );
+                        }
+                        Primitive::HStack => {
+                            arguments
+                                .push("verticalAlignment = Alignment.CenterVertically".to_owned());
+                        }
+                        _ => {}
+                    }
+                }
                 if let Some(align) = element.attribute("align") {
                     arguments.push(format!(
                         "textAlign = TextAlign.{}",

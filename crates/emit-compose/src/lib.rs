@@ -398,7 +398,7 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     }
     // The same word reaches Compose as two different types: a box aligns its children with
     // Alignment, a paragraph aligns its lines with TextAlign.
-    if aligns(component, false) {
+    if aligns(component, false) || has_stack(component) {
         add("androidx.compose.ui.Alignment");
     }
     if aligns(component, true) {
@@ -432,6 +432,21 @@ fn sizes(component: &Component, axis: &str) -> Vec<ir::Width> {
                     found.push(width.clone());
                 }
             }
+        }
+    });
+    found
+}
+
+/// Whether the tree holds a stack, which always states how it aligns its children.
+fn has_stack(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.kind.primitive().is_some_and(|primitive| {
+                matches!(primitive, ir::Primitive::VStack | ir::Primitive::HStack)
+            })
+        {
+            found = true;
         }
     });
     found
