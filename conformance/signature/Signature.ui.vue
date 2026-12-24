@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   title: string
   count: number
   ratio: number
@@ -7,7 +7,10 @@ const props = defineProps<{
   names: string[]
   note?: string
   size: 'small' | 'large'
-}>()
+  compact?: boolean
+}>(), {
+  compact: false,
+})
 const emit = defineEmits<{ pick: [string, number]; close: [] }>()
 const expanded = ref(false)
 const total = computed(() => count + names.count)

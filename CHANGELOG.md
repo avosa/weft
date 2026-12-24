@@ -226,6 +226,13 @@ cut, which happens when the first application adopts Weft.
 - **Text alignment**, so a paragraph's lines sit centred or against an edge. The same `align` a
   stack gives its children, written on the text where each platform names it there.
 
+### Added
+
+- **A prop may have a default**, so a caller leaves out what it does not need: `var compact: Bool
+  = false`, `compact: Boolean = false` and `withDefaults(defineProps<...>(), { compact: false })`
+  all read as the same prop, and each platform writes the default the way it spells one. A flag
+  with an obvious value no longer has to be named at every call site.
+
 ### Fixed
 
 - **A value that is already text was drawn through a template.** A prop of type text came out as

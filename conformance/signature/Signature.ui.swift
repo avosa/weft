@@ -13,6 +13,7 @@ struct Signature: WeftComponent {
   let names: [String]
   let note: String?
   let size: Size
+  var compact: Bool = false
   var onPick: (String, Double) -> Void = { _, _ in }
   var onClose: () -> Void = {}
   @State private var expanded = false

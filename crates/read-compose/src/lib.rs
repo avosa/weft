@@ -247,7 +247,17 @@ fn read_parameters(
     // An `enum class Size` beside the composable is how Kotlin names a prop's fixed set, and Weft
     // keeps the cases so every target can check them.
     let enums = enums_in(root);
-    for parameter in parameters.children_of("parameter") {
+    // Kotlin writes a default beside its parameter rather than inside it, so a node that is not
+    // itself a parameter belongs to the parameter before it.
+    let mut pairs: Vec<(Node<'_>, Option<Node<'_>>)> = Vec::new();
+    for child in parameters.children() {
+        if child.kind() == "parameter" {
+            pairs.push((child, None));
+        } else if let Some(last) = pairs.last_mut() {
+            last.1 = Some(child);
+        }
+    }
+    for (parameter, given) in pairs {
         let name = parameter
             .child_of("identifier")
             .map(|identifier| identifier.text().to_owned())
@@ -296,11 +306,14 @@ fn read_parameters(
                 });
             }
             Ok(ty) => {
+                // `compact: Boolean = false` is a parameter a caller may leave out, and the value
+                // it is left out for travels with it to every platform.
+                let default = given.and_then(|node| literal(node, span));
                 signature.scope.bind(&name, Binding::Prop);
                 signature.props.push(Prop {
                     name,
                     ty,
-                    default: None,
+                    default,
                     doc: None,
                     span,
                 });

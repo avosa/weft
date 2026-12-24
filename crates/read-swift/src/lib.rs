@@ -382,11 +382,17 @@ fn read_property(
             });
         }
         Ok(ty) => {
+            // `var compact: Bool = false` is a prop a caller may leave out, and the value it is
+            // left out for travels with it to every platform.
+            let default = property
+                .children()
+                .into_iter()
+                .find_map(|child| literal(child, span));
             signature.scope.bind(name, Binding::Prop);
             signature.props.push(Prop {
                 name: name.to_owned(),
                 ty,
-                default: None,
+                default,
                 doc: None,
                 span,
             });

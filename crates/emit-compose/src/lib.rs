@@ -92,11 +92,19 @@ impl Compose {
         let mut out = Vec::new();
         // Kotlin reads a call positionally until the first default, so everything required comes
         // first: a caller should not have to name an argument that has no alternative.
-        for prop in component.props.iter().filter(|prop| !prop.ty.is_optional()) {
+        for prop in component.props.iter().filter(|prop| !prop.is_optional()) {
             out.push(format!("{}: {}", prop.name, kotlin_type(&prop.ty)));
         }
-        for prop in component.props.iter().filter(|prop| prop.ty.is_optional()) {
-            out.push(format!("{}: {} = null", prop.name, kotlin_type(&prop.ty)));
+        for prop in component.props.iter().filter(|prop| prop.is_optional()) {
+            let value = prop
+                .default
+                .as_ref()
+                .map_or_else(|| "null".to_owned(), expr::write);
+            out.push(format!(
+                "{}: {} = {value}",
+                prop.name,
+                kotlin_type(&prop.ty)
+            ));
         }
         for event in &component.events {
             let parameters: Vec<String> = event

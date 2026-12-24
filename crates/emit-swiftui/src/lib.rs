@@ -96,7 +96,14 @@ impl SwiftUi {
             // A prop Weft calls optional has to be omittable at the call site, which in Swift
             // means a `var` with a default: a `let` with one is left out of the memberwise
             // initialiser altogether.
-            if prop.ty.is_optional() {
+            if let Some(default) = &prop.default {
+                w.line(format!(
+                    "var {}: {} = {}",
+                    prop.name,
+                    swift_type(&prop.ty),
+                    expr::write(default)
+                ));
+            } else if prop.ty.is_optional() {
                 w.line(format!("var {}: {} = nil", prop.name, swift_type(&prop.ty)));
             } else {
                 w.line(format!("let {}: {}", prop.name, swift_type(&prop.ty)));

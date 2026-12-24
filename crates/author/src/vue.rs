@@ -43,14 +43,33 @@ fn script(out: &mut Writer, component: &Component) {
                 // as well says the same thing twice and reads back as a union of types.
                 match &prop.ty {
                     Type::Optional { of } => format!("{}?: {}", prop.name, ts_type(of)),
+                    ty if prop.default.is_some() => format!("{}?: {}", prop.name, ts_type(ty)),
                     ty => format!("{}: {}", prop.name, ts_type(ty)),
                 }
             })
             .collect();
-        out.line(format!(
-            "const props = defineProps<{{ {} }}>()",
-            fields.join("; ")
-        ));
+        // A value a caller may leave out is given beside the props, which is how a template
+        // reads one name whether it was passed or not.
+        let defaults: Vec<String> = component
+            .props
+            .iter()
+            .filter_map(|prop| {
+                let default = prop.default.as_ref()?;
+                Some(format!("{}: {}", prop.name, expression(default, TS)))
+            })
+            .collect();
+        if defaults.is_empty() {
+            out.line(format!(
+                "const props = defineProps<{{ {} }}>()",
+                fields.join("; ")
+            ));
+        } else {
+            out.line(format!(
+                "const props = withDefaults(defineProps<{{ {} }}>(), {{ {} }})",
+                fields.join("; "),
+                defaults.join(", ")
+            ));
+        }
     }
     if !component.events.is_empty() {
         let fields: Vec<String> = component

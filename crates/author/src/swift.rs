@@ -48,7 +48,15 @@ fn members(out: &mut Writer, component: &Component) {
             Type::Enum { .. } => named_type(&prop.ty, &emit::upper_camel(&prop.name)),
             _ => swift_type(&prop.ty),
         };
-        out.line(format!("let {}: {ty}", prop.name));
+        match &prop.default {
+            // A prop a caller may leave out is a `var` with the value it is left out for.
+            Some(default) => out.line(format!(
+                "var {}: {ty} = {}",
+                prop.name,
+                expression(default, SWIFT)
+            )),
+            None => out.line(format!("let {}: {ty}", prop.name)),
+        }
     }
     for event in &component.events {
         let params: Vec<String> = event.params.iter().map(|p| swift_type(&p.ty)).collect();

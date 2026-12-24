@@ -70,7 +70,14 @@ fn parameters(component: &Component) -> Vec<String> {
             Type::Enum { .. } => named_type(&prop.ty, &emit::upper_camel(&prop.name)),
             _ => kotlin_type(&prop.ty),
         };
-        out.push(format!("{}: {ty}", prop.name));
+        match &prop.default {
+            Some(default) => out.push(format!(
+                "{}: {ty} = {}",
+                prop.name,
+                expression(default, KOTLIN)
+            )),
+            None => out.push(format!("{}: {ty}", prop.name)),
+        }
     }
     for event in &component.events {
         let params: Vec<String> = event.params.iter().map(|p| kotlin_type(&p.ty)).collect();

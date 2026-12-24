@@ -9,6 +9,7 @@ fun Signature(
     names: List<String>,
     note: String?,
     size: Size,
+    compact: Boolean = false,
     onPick: (String, Double) -> Unit = {},
     onClose: () -> Unit = {},
 ) {

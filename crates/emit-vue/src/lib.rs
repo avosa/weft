@@ -10,7 +10,7 @@ mod support;
 mod template;
 
 use emit::{Writer, header, lower_camel, upper_camel};
-use ir::{Target, Type};
+use ir::{Prop, Target, Type};
 use plugin::{Context, Emitter, Generated, SupportContext};
 
 /// Writes Vue for a component.
@@ -143,7 +143,16 @@ impl Vue {
         // A component with no props declares none: Vue's own compiler cannot resolve a utility
         // type here, and a component that takes nothing has nothing to declare.
         if !component.props.is_empty() {
-            w.line("const props = defineProps<{");
+            let defaults: Vec<&Prop> = component
+                .props
+                .iter()
+                .filter(|prop| prop.default.is_some())
+                .collect();
+            if defaults.is_empty() {
+                w.line("const props = defineProps<{");
+            } else {
+                w.line("const props = withDefaults(defineProps<{");
+            }
             w.indented(|w| {
                 for prop in &component.props {
                     // An optional prop is marked once, by the question mark: writing
@@ -152,11 +161,27 @@ impl Vue {
                         Type::Optional { of } => {
                             w.line(format!("{}?: {}", prop.name, ts_type(of)));
                         }
+                        ty if prop.default.is_some() => {
+                            w.line(format!("{}?: {}", prop.name, ts_type(ty)));
+                        }
                         ty => w.line(format!("{}: {}", prop.name, ts_type(ty))),
                     }
                 }
             });
-            w.line("}>()");
+            if defaults.is_empty() {
+                w.line("}>()");
+            } else {
+                // A value a caller may leave out is given here, so the template reads one name
+                // whether it was passed or not.
+                w.line("}>(), {");
+                w.indented(|w| {
+                    for prop in defaults {
+                        let value = prop.default.as_ref().map_or_else(String::new, expr::write);
+                        w.line(format!("{}: {value},", prop.name));
+                    }
+                });
+                w.line("})");
+            }
         }
 
         if !component.events.is_empty() {

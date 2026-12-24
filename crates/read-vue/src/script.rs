@@ -174,6 +174,7 @@ fn read_declarator(
 
     match callee.name.as_str() {
         "defineProps" => read_props(path, call, at, script, report),
+        "withDefaults" => read_defaulted_props(path, call, at, script, report),
         "defineEmits" => read_events(path, call, at, script, report),
         "ref" => {
             if let Some(name) = name {
@@ -186,7 +187,13 @@ fn read_declarator(
             }
         }
         other => {
-            let allowed = ["defineProps", "defineEmits", "ref", "computed"];
+            let allowed = [
+                "defineProps",
+                "withDefaults",
+                "defineEmits",
+                "ref",
+                "computed",
+            ];
             let mut diagnostic = Diagnostic::error(Code::UnsupportedStatement)
                 .message(format!("`{other}` is not something a Weft script calls"))
                 .at(path, at(call.span), "here");
@@ -196,6 +203,58 @@ fn read_declarator(
                     .help("a script calls `defineProps`, `defineEmits`, `ref` and `computed`"),
             };
             report.push(diagnostic);
+        }
+    }
+}
+
+/// `withDefaults(defineProps<{...}>(), { compact: false })`: the props, then the value each one
+/// takes when a caller leaves it out.
+fn read_defaulted_props(
+    path: &Path,
+    call: &ast::CallExpression,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let Some(ast::Expression::CallExpression(inner)) =
+        call.arguments.first().and_then(|a| a.as_expression())
+    else {
+        report.push(
+            Diagnostic::error(Code::PropTypeUnsupported)
+                .message("`withDefaults` wraps a `defineProps` call")
+                .at(path, at(call.span), "here")
+                .help("write `withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })`"),
+        );
+        return;
+    };
+    read_props(path, inner, at, script, report);
+
+    let Some(ast::Expression::ObjectExpression(object)) =
+        call.arguments.get(1).and_then(|a| a.as_expression())
+    else {
+        return;
+    };
+    for property in &object.properties {
+        let ast::ObjectPropertyKind::ObjectProperty(property) = property else {
+            continue;
+        };
+        let Some(name) = property
+            .key
+            .static_name()
+            .and_then(|n| n.as_str().map(ToOwned::to_owned))
+        else {
+            continue;
+        };
+        let Some(value) = literal(&property.value, at(property.span)) else {
+            continue;
+        };
+        if let Some(prop) = script.props.iter_mut().find(|prop| prop.name == name) {
+            // TypeScript marks a prop a caller may leave out with `?`; a default means it is
+            // never actually absent, so the type is the one underneath.
+            if let ir::Type::Optional { of } = &prop.ty {
+                prop.ty = (**of).clone();
+            }
+            prop.default = Some(value);
         }
     }
 }
