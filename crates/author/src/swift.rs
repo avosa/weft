@@ -250,7 +250,11 @@ fn modifiers(element: &Element) -> Vec<String> {
             continue;
         }
         if let Some(Value::Width { width }) = attribute.value.base() {
-            out.push(frame(width));
+            out.push(if attribute.name == "height" {
+                frame_height(width)
+            } else {
+                frame(width)
+            });
             continue;
         }
         if attribute.value.is_empty() {
@@ -301,6 +305,16 @@ fn frame(width: &Width) -> String {
         Width::Fill => ".frame(maxWidth: .infinity)".to_owned(),
         Width::Max { limit } => format!(".frame(maxWidth: {})", emit::number(*limit)),
         Width::Fixed { value } => format!(".frame(width: {})", emit::number(*value)),
+    }
+}
+
+/// A height as the frame that carries it.
+fn frame_height(width: &Width) -> String {
+    match width {
+        Width::Fit => ".frame(maxHeight: nil)".to_owned(),
+        Width::Fill => ".frame(maxHeight: .infinity)".to_owned(),
+        Width::Max { limit } => format!(".frame(maxHeight: {})", emit::number(*limit)),
+        Width::Fixed { value } => format!(".frame(height: {})", emit::number(*value)),
     }
 }
 

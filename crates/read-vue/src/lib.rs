@@ -119,7 +119,7 @@ mod tests {
 
     const CARD: &str = r#"
 <script setup lang="ts">
-import type { Post } from '@goss/models'
+import type { Post } from '@app/models'
 const props = defineProps<{ post: Post; lines?: number }>()
 const emit = defineEmits<{ like: []; open: [id: string] }>()
 const expanded = ref(false)

@@ -296,20 +296,14 @@ impl View<'_> {
             }
             // An alignment and an image's fit are names from a fixed set. Kotlin spells each as
             // a member of its own enum, and the member is the name.
-            Some("horizontalAlignment" | "verticalAlignment" | "contentAlignment" | "fit") => {
-                let keyword = value.text().trim().rsplit('.').next().unwrap_or_default();
-                let name = if label.as_deref() == Some("fit") {
-                    "fit"
-                } else {
-                    "align"
-                };
-                element.attributes.push(Attribute::uniform(
-                    name,
-                    Value::Keyword {
-                        keyword: lower(keyword),
-                    },
-                    node.span(),
-                ));
+            Some(
+                "horizontalAlignment"
+                | "verticalAlignment"
+                | "contentAlignment"
+                | "fit"
+                | "textAlign",
+            ) => {
+                Self::named_value(element, value, label.as_deref() == Some("fit"), node.span());
             }
             Some("style") => {
                 element.attributes.push(Attribute {
@@ -376,7 +370,9 @@ impl View<'_> {
         for link in chain(node) {
             match link.name.as_str() {
                 "padding" | "background" | "alpha" | "clip" => self.valued(element, &link)?,
-                "fillMaxWidth" | "widthIn" | "width" => Self::sized(element, &link),
+                "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
+                    Self::sized(element, &link);
+                }
                 // A Column that scrolls is Weft's scroll container, not a stack.
                 "verticalScroll" | "horizontalScroll" => {
                     element.kind = ElementKind::Primitive {
@@ -443,23 +439,50 @@ impl View<'_> {
         Ok(())
     }
 
-    /// A modifier that sets how wide the element draws.
+    /// A name from a fixed set, which Kotlin spells as a member of its own enum.
+    fn named_value(element: &mut Element, value: Node<'_>, fit: bool, span: diag::Span) {
+        let keyword = value.text().trim().rsplit('.').next().unwrap_or_default();
+        element.attributes.push(Attribute::uniform(
+            if fit { "fit" } else { "align" },
+            Value::Keyword {
+                keyword: lower(Self::alignment_word(keyword)),
+            },
+            span,
+        ));
+    }
+
+    /// Compose names the same alignment differently on each axis, so the axis is dropped and the
+    /// word Weft knows is what comes back.
+    fn alignment_word(keyword: &str) -> &str {
+        match keyword {
+            "Start" | "CenterStart" => "leading",
+            "End" | "CenterEnd" => "trailing",
+            "CenterHorizontally" | "CenterVertically" => "center",
+            other => other,
+        }
+    }
+
+    /// A modifier that sets how wide or how tall the element draws.
     fn sized(element: &mut Element, link: &Link) {
         let first = link.arguments.first().and_then(|n| number(*n));
-        let width = match link.name.as_str() {
-            "fillMaxWidth" => Width::Fill,
-            "widthIn" => Width::Max {
+        let name = link.name.as_str();
+        let axis = if name.contains("Height") || name == "height" {
+            "height"
+        } else {
+            "width"
+        };
+        let width = match name {
+            "fillMaxWidth" | "fillMaxHeight" => Width::Fill,
+            "widthIn" | "heightIn" => Width::Max {
                 limit: first.unwrap_or(0.0),
             },
             _ => Width::Fixed {
                 value: first.unwrap_or(0.0),
             },
         };
-        element.attributes.push(Attribute::uniform(
-            "width",
-            Value::Width { width },
-            link.span,
-        ));
+        element
+            .attributes
+            .push(Attribute::uniform(axis, Value::Width { width }, link.span));
     }
 
     /// The accessibility properties a `semantics` block sets.

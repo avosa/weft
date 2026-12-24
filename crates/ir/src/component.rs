@@ -292,13 +292,13 @@ mod tests {
             doc: None,
             imports: vec![Import {
                 name: "Post".into(),
-                module: "@goss/models".into(),
+                module: "@app/models".into(),
             }],
             props: vec![Prop {
                 name: "post".into(),
                 ty: Type::Model {
                     name: "Post".into(),
-                    module: "@goss/models".into(),
+                    module: "@app/models".into(),
                 },
                 default: None,
                 doc: None,
@@ -341,7 +341,7 @@ mod tests {
             name: "post".into(),
             ty: Type::Model {
                 name: "Post".into(),
-                module: "@goss/models".into(),
+                module: "@app/models".into(),
             },
         });
         assert_eq!(c.models(), vec!["Post"]);

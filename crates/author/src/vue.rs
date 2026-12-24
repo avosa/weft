@@ -209,7 +209,7 @@ fn attr(attribute: &Attribute) -> Option<String> {
         return None;
     }
     if let Some(Value::Width { width }) = attribute.value.base() {
-        return Some(format!("width=\"{}\"", self::width(width)));
+        return Some(format!("{}=\"{}\"", attribute.name, self::width(width)));
     }
     if attribute.value.is_uniform() {
         let value = attribute.value.base()?;

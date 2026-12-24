@@ -507,6 +507,7 @@ impl View<'_> {
             "accessibilityHint" => {
                 element.a11y.hint = Some(single(self)?);
             }
+            "multilineTextAlignment" => Self::text_alignment(element, modifier),
             "accessibilityHidden" => element.a11y.hidden = true,
             "accessibilityElement" => element.a11y.merge_children = true,
             other => {
@@ -515,12 +516,27 @@ impl View<'_> {
                     .at(self.path, modifier.span, "here")
                     .help(
                         "the modifiers are padding, background, foregroundStyle, weftType, \
-                         lineLimit, opacity, clipShape, weftBorder, frame and the accessibility \
-                         ones",
+                         lineLimit, opacity, clipShape, weftBorder, frame, \
+                         multilineTextAlignment and the accessibility ones",
                     ));
             }
         }
         Ok(())
+    }
+
+    /// How the lines of a paragraph sit against each other, which is the same word a stack uses
+    /// for its children.
+    fn text_alignment(element: &mut Element, modifier: &Modifier<'_>) {
+        let keyword = modifier
+            .arguments
+            .first()
+            .map(|node| node.text().trim().trim_start_matches('.').to_owned())
+            .unwrap_or_default();
+        element.attributes.push(Attribute::uniform(
+            "align",
+            Value::Keyword { keyword },
+            modifier.span,
+        ));
     }
 
     /// A hairline, written the way the other Weft modifiers are: the colour, then its width.
@@ -552,20 +568,40 @@ impl View<'_> {
                 .map(|label| label.text().to_owned())
                 .unwrap_or_default();
             let text = argument.text();
-            let width = match label.as_str() {
-                "maxWidth" if text.contains("infinity") => Width::Fill,
-                "maxWidth" => Width::Max {
-                    limit: number(*argument).unwrap_or(0.0),
-                },
-                "width" => Width::Fixed {
-                    value: number(*argument).unwrap_or(0.0),
-                },
+            // The two axes are read the same way; which one a value lands on is the label.
+            let (axis, size) = match label.as_str() {
+                "maxWidth" if text.contains("infinity") => ("width", Width::Fill),
+                "maxWidth" => (
+                    "width",
+                    Width::Max {
+                        limit: number(*argument).unwrap_or(0.0),
+                    },
+                ),
+                "width" => (
+                    "width",
+                    Width::Fixed {
+                        value: number(*argument).unwrap_or(0.0),
+                    },
+                ),
+                "maxHeight" if text.contains("infinity") => ("height", Width::Fill),
+                "maxHeight" => (
+                    "height",
+                    Width::Max {
+                        limit: number(*argument).unwrap_or(0.0),
+                    },
+                ),
+                "height" => (
+                    "height",
+                    Width::Fixed {
+                        value: number(*argument).unwrap_or(0.0),
+                    },
+                ),
                 // A minimum is the platform's touch target, which every emitter writes itself.
                 _ => continue,
             };
             element.attributes.push(Attribute::uniform(
-                "width",
-                Value::Width { width },
+                axis,
+                Value::Width { width: size },
                 modifier.span,
             ));
         }

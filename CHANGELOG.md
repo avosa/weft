@@ -217,6 +217,15 @@ cut, which happens when the first application adopts Weft.
   Over a thousand files across the three clients call it, so nothing real could be shared without
   this.
 
+### Added
+
+- **A height**, on both axes' terms: `fit`, `fill`, a maximum and a fixed value, read from
+  `.frame(height:)`, `Modifier.height`, and `height` in a template, and written as each platform
+  spells it. A disc, a fixed row and a page that fills its window are arrangement, and were not
+  expressible before.
+- **Text alignment**, so a paragraph's lines sit centred or against an edge. The same `align` a
+  stack gives its children, written on the text where each platform names it there.
+
 ### Fixed
 
 - **`label:` was read as a component's children.** `Button(action:label:)` names the view it

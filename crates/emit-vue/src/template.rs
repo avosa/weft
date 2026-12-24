@@ -263,6 +263,8 @@ impl Template<'_> {
     fn styled(element: &Element) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
+        // A stack aligns its children across the cross axis; a paragraph aligns its own lines.
+        let is_text = element.kind.primitive() == Some(Primitive::Text);
         let mut style: Vec<String> = Vec::new();
         for attribute in &element.attributes {
             match (is_primitive, attribute.name.as_str()) {
@@ -288,6 +290,7 @@ impl Template<'_> {
                     style.push(format!("'--weft-line-limit': {}", Self::value(attribute)));
                 }
                 (true, "width") => style.extend(Self::width_style(attribute)),
+                (true, "height") => style.extend(Self::height_style(attribute)),
                 (true, "visible") => {
                     attributes.push(Written::plain("v-show", Self::value(attribute)));
                 }
@@ -309,8 +312,25 @@ impl Template<'_> {
                         style.push(format!("'border': `${{{width}}}px solid ${{{colour}}}`"));
                     }
                 }
+                (true, "align") if is_text => {
+                    let value = match Self::literal_text(attribute).as_deref() {
+                        Some("leading") => "'left'".to_owned(),
+                        Some("trailing") => "'right'".to_owned(),
+                        Some("center") => "'center'".to_owned(),
+                        _ => Self::value(attribute),
+                    };
+                    style.push(format!("'text-align': {value}"));
+                }
                 (true, "align") => {
-                    style.push(format!("'align-items': {}", Self::value(attribute)));
+                    // The cross axis is the one a stack does not run along, so the same word
+                    // means the near edge on either: a column leads at the left, a row at the top.
+                    let value = match Self::literal_text(attribute).as_deref() {
+                        Some("leading" | "top") => "'flex-start'".to_owned(),
+                        Some("trailing" | "bottom") => "'flex-end'".to_owned(),
+                        Some("center") => "'center'".to_owned(),
+                        _ => Self::value(attribute),
+                    };
+                    style.push(format!("'align-items': {value}"));
                 }
                 (true, "url" | "name") => {
                     // A literal source is a plain attribute; binding one would be a detour
@@ -339,7 +359,24 @@ impl Template<'_> {
         (style, attributes)
     }
 
-    /// The style entries a width asks for.
+    /// The style entries a height asks for.
+    fn height_style(attribute: &Attribute) -> Vec<String> {
+        match attribute.value.base() {
+            Some(Value::Width { width }) => match width {
+                Width::Fit => Vec::new(),
+                Width::Fill => vec!["'height': '100%'".to_owned()],
+                Width::Max { limit } => {
+                    vec![format!("'max-height': '{}px'", emit::number(*limit))]
+                }
+                Width::Fixed { value } => {
+                    vec![format!("'height': '{}px'", emit::number(*value))]
+                }
+            },
+            _ => Vec::new(),
+        }
+    }
+
+    /// The width, in the CSS a browser lays out with.
     fn width_style(attribute: &Attribute) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {

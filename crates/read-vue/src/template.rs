@@ -713,10 +713,15 @@ impl<'a> Parser<'a> {
             self.apply_accessibility(rest, attribute, &mut element.a11y);
             return;
         }
-        if name == "width" || name == "max-width" {
+        if matches!(name, "width" | "max-width" | "height" | "max-height") {
             if let Some(width) = self.parse_width(attribute) {
+                let axis = if name.ends_with("height") {
+                    "height"
+                } else {
+                    "width"
+                };
                 element.attributes.push(Attribute::uniform(
-                    "width",
+                    axis,
                     Value::Width { width },
                     attribute.span,
                 ));
