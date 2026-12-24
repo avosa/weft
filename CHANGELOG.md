@@ -14,6 +14,14 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A corner alignment reached both natives and the web as a word they do not use.** A box aligned
+  at `bottomLeading` came out as `Alignment.BottomLeading`, which Compose does not have, and as
+  `align-items: bottomLeading`, which a browser ignores. Compose names a corner by its vertical edge
+  then its horizontal one, and the web needs two properties for it.
+- **A weight of 800 had no name on `SwiftUI`.** Its scale is named differently from the web's: what
+  the rest of the world calls extra-bold is `heavy` there, and there is no extra-light either, so
+  any token at those weights failed to compile.
+
 - **A spacer in a box asked for a weight it cannot have.** `weight` belongs to a row or a column; a
   box has no room left over, so there a spacer fills.
 - **A fraction reached Kotlin as a name.** The `f` suffix belongs on a literal, so a bound one came

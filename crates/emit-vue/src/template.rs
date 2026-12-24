@@ -341,17 +341,7 @@ impl Template<'_> {
                     };
                     style.push(format!("'text-align': {value}"));
                 }
-                (true, "align") => {
-                    // The cross axis is the one a stack does not run along, so the same word
-                    // means the near edge on either: a column leads at the left, a row at the top.
-                    let value = match Self::literal_text(attribute).as_deref() {
-                        Some("leading" | "top") => "'flex-start'".to_owned(),
-                        Some("trailing" | "bottom") => "'flex-end'".to_owned(),
-                        Some("center") => "'center'".to_owned(),
-                        _ => Self::value(attribute),
-                    };
-                    style.push(format!("'align-items': {value}"));
-                }
+                (true, "align") => style.extend(Self::alignment(attribute)),
                 (true, "url" | "name") => {
                     // A literal source is a plain attribute; binding one would be a detour
                     // through the expression compiler for a value that never changes.
@@ -384,6 +374,29 @@ impl Template<'_> {
             }
         }
         (style, attributes)
+    }
+
+    /// Where a stack puts its children. The cross axis is the one it does not run along, so the same
+    /// word means the near edge on either: a column leads at the left, a row at the top. A box
+    /// aligns on both axes at once, which is two properties.
+    fn alignment(attribute: &Attribute) -> Vec<String> {
+        let word =
+            Self::literal_text(attribute).map(|text| text.to_lowercase().replace(['-', '_'], ""));
+        let (cross, main) = match word.as_deref() {
+            Some("leading" | "top") => ("'flex-start'".to_owned(), None),
+            Some("trailing" | "bottom") => ("'flex-end'".to_owned(), None),
+            Some("center") => ("'center'".to_owned(), None),
+            Some("topleading") => ("'flex-start'".to_owned(), Some("'flex-start'")),
+            Some("toptrailing") => ("'flex-end'".to_owned(), Some("'flex-start'")),
+            Some("bottomleading") => ("'flex-start'".to_owned(), Some("'flex-end'")),
+            Some("bottomtrailing") => ("'flex-end'".to_owned(), Some("'flex-end'")),
+            _ => (Self::value(attribute), None),
+        };
+        let mut out = vec![format!("'align-items': {cross}")];
+        if let Some(main) = main {
+            out.push(format!("'justify-content': {main}"));
+        }
+        out
     }
 
     /// The style entries a height asks for.

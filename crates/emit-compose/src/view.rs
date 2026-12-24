@@ -368,7 +368,9 @@ impl View<'_> {
         if let Some(align) = element.attribute("align") {
             // Compose names a one-axis alignment by that axis, and a box's by both, so the same
             // word is a different name in each place.
-            let word = keyword_of(align);
+            // A corner arrives as it was written, which is camel case in a Swift source and
+            // hyphenated in a template; both are one word once the shape is taken out.
+            let word = keyword_of(align).to_lowercase().replace(['-', '_'], "");
             arguments.push(match primitive {
                 Primitive::VStack => format!(
                     "horizontalAlignment = Alignment.{}",
@@ -386,11 +388,18 @@ impl View<'_> {
                         other => pascal_word(other),
                     }
                 ),
+                // A box aligns on both axes at once, and Compose names a corner by its vertical
+                // edge then its horizontal one, with start and end rather than leading and
+                // trailing.
                 _ => format!(
                     "contentAlignment = Alignment.{}",
                     match word.as_str() {
                         "leading" => "CenterStart".to_owned(),
                         "trailing" => "CenterEnd".to_owned(),
+                        "topleading" => "TopStart".to_owned(),
+                        "toptrailing" => "TopEnd".to_owned(),
+                        "bottomleading" => "BottomStart".to_owned(),
+                        "bottomtrailing" => "BottomEnd".to_owned(),
                         other => pascal_word(other),
                     }
                 ),

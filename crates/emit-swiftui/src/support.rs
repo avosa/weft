@@ -257,7 +257,7 @@ fn typography(w: &mut Writer, set: &TokenSet) {
                     Some(format!(
                         "WeftTextStyle({family}size: {}, weight: .{}{line_height}{tracking})",
                         number(style.size),
-                        style.weight.name()
+                        swift_weight(style.weight)
                     ))
                 });
             }
@@ -606,6 +606,22 @@ fn head(context: &SupportContext<'_>, target: &Target) -> String {
     )
     .trim_end()
     .to_owned()
+}
+
+/// The weight `SwiftUI` calls this one. Its scale is named differently from the web's: there is no
+/// extra-light or extra-bold, and what the rest of the world calls 800 is `heavy` here.
+fn swift_weight(weight: tokens::FontWeight) -> &'static str {
+    match weight.0 {
+        0..=149 => "thin",
+        150..=249 => "ultraLight",
+        250..=349 => "light",
+        350..=449 => "regular",
+        450..=549 => "medium",
+        550..=649 => "semibold",
+        650..=749 => "bold",
+        750..=849 => "heavy",
+        _ => "black",
+    }
 }
 
 /// A colour as a `SwiftUI` literal.
