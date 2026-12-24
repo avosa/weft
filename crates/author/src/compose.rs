@@ -371,6 +371,8 @@ fn modifier_chain(element: &Element) -> Vec<String> {
         let written = self::written(&attribute.value);
         out.push(match modifier {
             "clip" => format!(".clip(RoundedCornerShape({written}))"),
+            // Compose takes a fraction as a Float, and a bare number there is a Double.
+            "alpha" => format!(".alpha({written}f)"),
             // Compose puts the width first and the colour second.
             "border" => format!(".border({}.dp, {written})", border_width(element)),
             other => format!(".{other}({written})"),

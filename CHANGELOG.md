@@ -240,6 +240,9 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **An opacity reached Kotlin without its suffix.** Compose takes a fraction as a `Float`, and a
+  bare `0.75` there is a `Double`, so any component that faded anything failed to compile.
+
 - **How big a component draws was passed to it as a prop.** A width, a height or an aspect ratio on
   an adapter was written as an argument, so the component had to know a layout decision that was
   never its own. Each platform now writes it as the modifier or style it is, which on the web Vue

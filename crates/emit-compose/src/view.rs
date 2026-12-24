@@ -496,7 +496,8 @@ impl View<'_> {
             ));
         }
         if let Some(opacity) = element.attribute("opacity") {
-            parts.push(format!(".alpha({})", self.value(opacity)));
+            // Compose takes a fraction as a Float, and a bare number there is a Double.
+            parts.push(format!(".alpha({}f)", self.value(opacity)));
         }
         if let Some(visible) = element.attribute("visible") {
             parts.push(format!(".alpha(if ({}) 1f else 0f)", self.value(visible)));
