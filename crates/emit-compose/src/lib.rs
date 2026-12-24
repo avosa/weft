@@ -266,6 +266,10 @@ fn attribute_imports(component: &Component) -> Vec<String> {
             ir::Width::Fit => {}
         }
     }
+    // A spacing written as a plain number is points, and Kotlin spells a point `.dp`.
+    if literal_length(component) {
+        add("androidx.compose.ui.unit.dp");
+    }
     if uses_semantics(component) {
         add("androidx.compose.ui.semantics.semantics");
         if labels_anything(component) {
@@ -592,6 +596,25 @@ fn mentions(component: &Component, name: &str) -> bool {
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
             && element.attribute(name).is_some()
+        {
+            found = true;
+        }
+    });
+    found
+}
+
+/// Whether any length in the tree was written as a plain number rather than a token.
+fn literal_length(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && let Some(attribute) = element.attribute("spacing")
+            && matches!(
+                attribute.value.base(),
+                Some(ir::Value::Expr {
+                    expr: ir::Expr::Number { .. } | ir::Expr::Int { .. }
+                })
+            )
         {
             found = true;
         }

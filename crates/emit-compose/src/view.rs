@@ -195,7 +195,7 @@ impl View<'_> {
                 if let Some(spacing) = element.attribute("spacing") {
                     arguments.push(format!(
                         "verticalArrangement = Arrangement.spacedBy({})",
-                        self.value(spacing)
+                        self.length(spacing)
                     ));
                 }
                 arguments.extend(modifier.clone());
@@ -227,7 +227,7 @@ impl View<'_> {
                 if let Some(spacing) = element.attribute("spacing") {
                     arguments.push(format!(
                         "verticalArrangement = Arrangement.spacedBy({})",
-                        self.value(spacing)
+                        self.length(spacing)
                     ));
                 }
                 Self::call_open(w, "Column", &arguments);
@@ -362,7 +362,7 @@ impl View<'_> {
             };
             arguments.push(format!(
                 "{axis}Arrangement = Arrangement.spacedBy({})",
-                self.value(spacing)
+                self.length(spacing)
             ));
         }
         if let Some(align) = element.attribute("align") {
@@ -610,6 +610,23 @@ impl View<'_> {
             .map(|(class, value)| format!("{} = {}", class.as_str(), self.one(value)))
             .collect();
         format!("weftWidth.pick({})", arguments.join(", "))
+    }
+
+    /// One attribute's value where Kotlin wants a length. A token already names a `Dp`; a plain
+    /// number written in the source is points, and Compose will not take a bare number for one.
+    fn length(&self, attribute: &Attribute) -> String {
+        let rendered = self.value(attribute);
+        let plain = matches!(
+            attribute.value.base(),
+            Some(Value::Expr {
+                expr: Expr::Number { .. } | Expr::Int { .. }
+            })
+        );
+        if plain {
+            format!("{rendered}.dp")
+        } else {
+            rendered
+        }
     }
 
     /// One value, whatever kind it is.

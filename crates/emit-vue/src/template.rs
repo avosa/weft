@@ -283,7 +283,7 @@ impl Template<'_> {
                     style.push(format!(
                         "'{}': {}",
                         css_property(&attribute.name),
-                        Self::value(attribute)
+                        Self::length(attribute)
                     ));
                 }
                 (true, "type" | "text-style") => {
@@ -452,6 +452,18 @@ impl Template<'_> {
         format!("weftPick({{ {} }}, weftWidth)", arms.join(", "))
     }
 
+    /// One attribute's value where CSS wants a length. A token already names one; a plain number
+    /// written in the source is points, and CSS reads a bare number as nothing.
+    fn length(attribute: &Attribute) -> String {
+        let rendered = Self::value(attribute);
+        if is_plain_number(attribute) {
+            // A number the source wrote out is a length CSS can read as written.
+            format!("'{rendered}px'")
+        } else {
+            rendered
+        }
+    }
+
     /// One value, whatever kind it is.
     fn one(value: &Value) -> String {
         match value {
@@ -525,6 +537,17 @@ fn tag_of(primitive: Primitive) -> &'static str {
 /// The class a primitive carries, which the generated stylesheet styles once.
 fn class_of(primitive: Primitive) -> String {
     format!("weft-{}", primitive.name().to_lowercase())
+}
+
+/// Whether an attribute was written as a plain number, which in CSS is a length in nothing at
+/// all until it is told what the number counts.
+fn is_plain_number(attribute: &Attribute) -> bool {
+    matches!(
+        attribute.value.base(),
+        Some(Value::Expr {
+            expr: Expr::Number { .. } | Expr::Int { .. }
+        })
+    )
 }
 
 /// The CSS property a Weft attribute maps to.
