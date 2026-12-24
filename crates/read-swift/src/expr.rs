@@ -146,6 +146,19 @@ fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, D
         .map(|values| values.children_of("value_argument"))
         .unwrap_or_default();
 
+    // `keys[0]` is a call whose suffix is written in square brackets: one item out of a list,
+    // which every language spells the same way.
+    if let Some(suffix) = node.child_of("call_suffix")
+        && suffix.text().trim_start().starts_with('[')
+        && let Some(index) = arguments.first()
+    {
+        return Ok(Expr::Index {
+            list: Box::new(read(target, scope, path)?),
+            index: Box::new(read(*index, scope, path)?),
+            span: node.span(),
+        });
+    }
+
     if target.kind() == "navigation_expression"
         && let Some(suffix) = target.child_of("navigation_suffix")
         && let Some(name) = suffix.find("simple_identifier")

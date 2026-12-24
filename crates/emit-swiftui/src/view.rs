@@ -223,7 +223,14 @@ impl View<'_> {
                 self.container(w, element, &format!("ScrollView{axis} {{"), "}", modifiers);
             }
             // The children a caller passed, which `SwiftUI` takes as a view-building property.
-            Primitive::Slot => Self::leaf(w, "content", modifiers),
+            Primitive::Slot => {
+                // A slot the caller fills once per item takes that item's place with it.
+                let call = element.attribute("index").map_or_else(
+                    || "content".to_owned(),
+                    |index| format!("content({})", self.value(index)),
+                );
+                Self::leaf(w, &call, modifiers);
+            }
             Primitive::Spacer => Self::leaf(w, "Spacer()", modifiers),
             Primitive::Divider => Self::leaf(w, "Divider()", modifiers),
         }
@@ -349,7 +356,7 @@ impl View<'_> {
                 }
                 // Already written into the element's own call, or riding with another attribute.
                 "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
-                | "border-width" => {}
+                | "index" | "border-width" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"

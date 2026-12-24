@@ -259,6 +259,22 @@ impl Component {
         found
     }
 
+    /// Whether the children a caller passes are drawn once per item rather than once: a mosaic
+    /// of pictures fills the same slot for each tile, and each platform spells that as a block
+    /// taking the item's place in the row.
+    pub fn content_takes_index(&self) -> bool {
+        let mut found = false;
+        self.body.visit(&mut |node| {
+            if let crate::Node::Element { element } = node
+                && element.kind.primitive() == Some(crate::Primitive::Slot)
+                && element.attribute("index").is_some()
+            {
+                found = true;
+            }
+        });
+        found
+    }
+
     /// Every prop and piece of state that already holds text, by name. A value that is text does
     /// not need a template around it to be drawn as text.
     pub fn text_names(&self) -> Vec<String> {

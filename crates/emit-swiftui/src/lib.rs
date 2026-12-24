@@ -142,7 +142,12 @@ impl SwiftUi {
         }
         if component.takes_content() {
             // The children a caller passes, built the way every `SwiftUI` container takes them.
-            w.line("@ViewBuilder var content: Content");
+            // A slot drawn once per item is handed which item it is drawing.
+            if component.content_takes_index() {
+                w.line("@ViewBuilder var content: (Int) -> Content");
+            } else {
+                w.line("@ViewBuilder var content: Content");
+            }
         }
     }
 
@@ -184,11 +189,14 @@ impl SwiftUi {
             format!("extension {name} where Content == EmptyView {{"),
             "}",
             |w| {
+                // A slot drawn once per item still takes the item, and draws nothing with it.
+                let empty = if component.content_takes_index() {
+                    "{ _ in EmptyView() }"
+                } else {
+                    "{ EmptyView() }"
+                };
                 w.block(format!("init({}) {{", parameters.join(", ")), "}", |w| {
-                    w.line(format!(
-                        "self.init({}) {{ EmptyView() }}",
-                        arguments.join(", ")
-                    ));
+                    w.line(format!("self.init({}) {empty}", arguments.join(", ")));
                 });
             },
         );
@@ -275,7 +283,12 @@ impl SwiftUi {
                         // A component that takes children is generic over them, so a preview with
                         // none has nothing to infer from: it passes an empty view.
                         if component.takes_content() {
-                            w.line(format!("{}({arguments}) {{ EmptyView() }}", component.name));
+                            let empty = if component.content_takes_index() {
+                                "{ _ in EmptyView() }"
+                            } else {
+                                "{ EmptyView() }"
+                            };
+                            w.line(format!("{}({arguments}) {empty}", component.name));
                         } else {
                             w.line(format!("{}({arguments})", component.name));
                         }

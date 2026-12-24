@@ -178,6 +178,32 @@ impl Template<'_> {
 
     /// Write one element, its attributes and its children.
     fn element(&self, w: &mut Writer, element: &Element, extra: &[Written]) {
+        // A `<slot>` is a place, not a box: it takes no style of its own, so anything said about
+        // how the children sit is said by a box around it.
+        if element.kind.primitive() == Some(Primitive::Slot) {
+            let (styles, _) = Self::styled(element);
+            if !styles.is_empty() {
+                let mut inner = element.clone();
+                inner
+                    .attributes
+                    .retain(|a| a.name == "index" || a.name == "slot");
+                let mut box_element = Element::new(element.kind.clone(), element.span);
+                box_element.kind = ir::ElementKind::Primitive {
+                    primitive: Primitive::VStack,
+                };
+                box_element.attributes = element
+                    .attributes
+                    .iter()
+                    .filter(|a| a.name != "index" && a.name != "slot")
+                    .cloned()
+                    .collect();
+                box_element.children = vec![Node::Element {
+                    element: Box::new(inner),
+                }];
+                self.element(w, &box_element, extra);
+                return;
+            }
+        }
         let (tag, own) = self.open(element);
         // A directive reads first, as Vue's own style guide has it. An element can be handed a
         // class from outside and carry one of its own; HTML has one class attribute, so the two
@@ -270,6 +296,13 @@ impl Template<'_> {
             if primitive != Primitive::Slot {
                 attributes.push(Written::plain("class", class_of(primitive)));
             }
+            // A slot the caller fills once per item names that item, which is how Vue hands a
+            // value to the template filling it.
+            if primitive == Primitive::Slot
+                && let Some(index) = element.attribute("index")
+            {
+                attributes.push(Written::bound("index", Self::value(index)));
+            }
             if primitive == Primitive::Button {
                 attributes.push(Written::plain("type", "button"));
                 if let Some(handler) = element.handler("tap") {
@@ -337,7 +370,7 @@ impl Template<'_> {
         for attribute in &element.attributes {
             match (is_primitive, attribute.name.as_str()) {
                 // Nothing of their own: a slot is the arm's, and a width rides with its colour.
-                (_, "slot" | "key" | "border-width") => {}
+                (_, "slot" | "key" | "index" | "border-width") => {}
 
                 (
                     true,

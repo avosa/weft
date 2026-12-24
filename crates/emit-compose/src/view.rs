@@ -208,12 +208,28 @@ impl View<'_> {
                 w.line("}");
             }
             Primitive::Button => {
+                // A control is whatever it draws, as it is on the reference platform. Material's
+                // own `Button` would paint a filled pill, its elevation and its padding behind
+                // the arrangement, so a box that answers a tap is the honest spelling, with the
+                // ripple left off because no other client has one.
                 let action = element
                     .handler("tap")
                     .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
-                let mut arguments = vec![format!("onClick = {action}")];
-                arguments.extend(modifier.clone());
-                Self::call_open(w, "Button", &arguments);
+                let mut parts = modifier.clone();
+                let clickable = format!(
+                    ".clickable(interactionSource = remember {{ MutableInteractionSource() }}, \
+                     indication = null, onClick = {action})"
+                );
+                match parts
+                    .iter()
+                    .position(|part| part.starts_with("modifier = "))
+                {
+                    Some(at) => parts[at].push_str(&clickable),
+                    None => parts.push(format!("modifier = Modifier{clickable}")),
+                }
+                let mut arguments = parts;
+                arguments.push("contentAlignment = Alignment.Center".to_owned());
+                Self::call_open(w, "Box", &arguments);
                 w.indented(|w| {
                     for child in &element.children {
                         self.inside().node(w, child, false);
@@ -242,74 +258,58 @@ impl View<'_> {
     }
 
     /// A primitive that draws no view tree inside it.
+    /// A run of text, with everything said about how it reads.
+    fn text(&self, w: &mut Writer, element: &Element, modifier: &[String]) {
+        let content = element
+            .children
+            .iter()
+            .find_map(|child| match child {
+                Node::Text { parts, .. } => Some(text_literal(parts, self.optionals, self.texts)),
+                _ => None,
+            })
+            .unwrap_or_else(|| quoted(""));
+        let mut arguments = vec![content];
+        if let Some(style) = element
+            .attribute("type")
+            .or(element.attribute("text-style"))
+        {
+            arguments.push(format!("style = {}", self.value(style)));
+        }
+        if let Some(color) = element
+            .attribute("foreground")
+            .or(element.attribute("color"))
+        {
+            arguments.push(format!("color = {}", self.value(color)));
+        }
+        if let Some(weight) = element.attribute("weight") {
+            arguments.push(format!(
+                "fontWeight = FontWeight.{}",
+                compose_weight(&keyword_of(weight))
+            ));
+        }
+        if let Some(limit) = element.attribute("line-limit") {
+            arguments.push(format!("maxLines = {}", self.value(limit)));
+            arguments.push("overflow = TextOverflow.Ellipsis".to_owned());
+        }
+        // How the lines of a paragraph sit against each other, which Compose names on the text
+        // rather than on the box around it.
+        if let Some(align) = element.attribute("align") {
+            arguments.push(format!(
+                "textAlign = TextAlign.{}",
+                match keyword_of(align).as_str() {
+                    "leading" => "Start".to_owned(),
+                    "trailing" => "End".to_owned(),
+                    other => pascal_word(other),
+                }
+            ));
+        }
+        arguments.extend(modifier.to_vec());
+        Self::call(w, "Text", &arguments);
+    }
+
     fn leaf(&self, w: &mut Writer, element: &Element, primitive: Primitive, modifier: &[String]) {
         match primitive {
-            Primitive::Text => {
-                let content = element
-                    .children
-                    .iter()
-                    .find_map(|child| match child {
-                        Node::Text { parts, .. } => {
-                            Some(text_literal(parts, self.optionals, self.texts))
-                        }
-                        _ => None,
-                    })
-                    .unwrap_or_else(|| quoted(""));
-                let mut arguments = vec![content];
-                if let Some(style) = element
-                    .attribute("type")
-                    .or(element.attribute("text-style"))
-                {
-                    arguments.push(format!("style = {}", self.value(style)));
-                }
-                if let Some(color) = element
-                    .attribute("foreground")
-                    .or(element.attribute("color"))
-                {
-                    arguments.push(format!("color = {}", self.value(color)));
-                }
-                if let Some(weight) = element.attribute("weight") {
-                    arguments.push(format!(
-                        "fontWeight = FontWeight.{}",
-                        compose_weight(&keyword_of(weight))
-                    ));
-                }
-                if let Some(limit) = element.attribute("line-limit") {
-                    arguments.push(format!("maxLines = {}", self.value(limit)));
-                    arguments.push("overflow = TextOverflow.Ellipsis".to_owned());
-                }
-                // How the lines of a paragraph sit against each other, which Compose names on
-                // the text rather than on the box around it.
-                // A stack with nothing said about its alignment centres its children across the axis it
-                // does not run along, because that is what the reference platform does and a component
-                // must not sit differently on one client than another.
-                if element.attribute("align").is_none() {
-                    match primitive {
-                        Primitive::VStack => {
-                            arguments.push(
-                                "horizontalAlignment = Alignment.CenterHorizontally".to_owned(),
-                            );
-                        }
-                        Primitive::HStack => {
-                            arguments
-                                .push("verticalAlignment = Alignment.CenterVertically".to_owned());
-                        }
-                        _ => {}
-                    }
-                }
-                if let Some(align) = element.attribute("align") {
-                    arguments.push(format!(
-                        "textAlign = TextAlign.{}",
-                        match keyword_of(align).as_str() {
-                            "leading" => "Start".to_owned(),
-                            "trailing" => "End".to_owned(),
-                            other => pascal_word(other),
-                        }
-                    ));
-                }
-                arguments.extend(modifier.to_vec());
-                Self::call(w, "Text", &arguments);
-            }
+            Primitive::Text => self.text(w, element, modifier),
             Primitive::Image => {
                 let mut arguments = Vec::new();
                 if let Some(url) = element.attribute("url") {
@@ -342,7 +342,14 @@ impl View<'_> {
                 }
             }
             // The children a caller passed, which Compose takes as a composable parameter.
-            Primitive::Slot => w.line("content()"),
+            Primitive::Slot => {
+                // A slot the caller fills once per item takes that item's place with it.
+                let call = element.attribute("index").map_or_else(
+                    || "content()".to_owned(),
+                    |index| format!("content({})", self.value(index)),
+                );
+                w.line(call);
+            }
             Primitive::Divider => Self::call(w, "HorizontalDivider", modifier),
             // Only a leaf reaches here; the containers are written above.
             _ => {}

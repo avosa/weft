@@ -19,6 +19,13 @@ fun rememberScrollState(): ScrollState = ScrollState()
 
 fun Modifier.verticalScroll(state: ScrollState): Modifier = this
 
+// A control is a box that answers a tap, with no ripple, because no other client has one.
+fun Modifier.clickable(
+    interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
+    indication: Any? = null,
+    onClick: () -> Unit,
+): Modifier = this
+
 class Painter
 
 @Composable

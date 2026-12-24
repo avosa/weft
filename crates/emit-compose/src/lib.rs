@@ -130,7 +130,12 @@ impl Compose {
         out.push("modifier: Modifier = Modifier".to_owned());
         // The children a caller passes go last, so a call site writes them as a trailing block.
         if component.takes_content() {
-            out.push("content: @Composable () -> Unit = {}".to_owned());
+            // A slot drawn once per item is handed which item it is drawing.
+            if component.content_takes_index() {
+                out.push("content: @Composable (Int) -> Unit = {}".to_owned());
+            } else {
+                out.push("content: @Composable () -> Unit = {}".to_owned());
+            }
         }
         out
     }
@@ -401,8 +406,12 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         add("androidx.compose.material3.Text");
     }
     if holds(component, Primitive::Button) {
-        add("androidx.compose.material3.Button");
+        add("androidx.compose.foundation.clickable");
+        add("androidx.compose.foundation.interaction.MutableInteractionSource");
+        add("androidx.compose.foundation.layout.Box");
         add("androidx.compose.foundation.layout.sizeIn");
+        add("androidx.compose.runtime.remember");
+        add("androidx.compose.ui.Alignment");
         add("androidx.compose.ui.unit.dp");
     }
     if holds(component, Primitive::Spacer) {

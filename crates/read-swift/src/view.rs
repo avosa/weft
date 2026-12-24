@@ -393,6 +393,15 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // An unlabelled argument to a `Slot` is which item the caller is drawing, so the
+            // same slot can be filled once per picture in a mosaic.
+            None if name == "Slot" => {
+                element.attributes.push(Attribute {
+                    name: "index".to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
+            }
             // An unlabelled first argument to `Text` is its content.
             None if name == "Text" => {
                 element.children.push(IrNode::Text {
