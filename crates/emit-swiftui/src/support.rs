@@ -505,19 +505,20 @@ fn window_width_reader(w: &mut Writer) {
             );
             w.blank();
             w.comment("/// ", "The width of the window this process is showing.");
+            w.comment("/// ", "");
+            w.comment(
+                "/// ",
+                "The window's own width, never the screen's. An iPad in Split View hands an app a \
+                 fraction of the screen, and a component told the whole of it would draw a desk \
+                 arrangement in half a window — which is the one place a width class has to be \
+                 right. The same window the safe-area insets are read from, for the same reason.",
+            );
             w.block("static var windowWidth: CGFloat {", "}", |w| {
                 w.line("#if canImport(UIKit)");
-                w.block(
-                    "for scene in UIApplication.shared.connectedScenes {",
-                    "}",
-                    |w| {
-                        w.block("if let window = scene as? UIWindowScene {", "}", |w| {
-                            w.line("return window.screen.bounds.width");
-                        });
-                    },
-                );
-                w.line("#endif");
+                w.line("return weftKeyWindow?.bounds.width ?? 0");
+                w.line("#else");
                 w.line("return 0");
+                w.line("#endif");
             });
         },
     );

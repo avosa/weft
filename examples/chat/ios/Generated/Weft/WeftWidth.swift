@@ -99,15 +99,17 @@ public struct WeftWindowWidthReader<Content: View>: View {
     }
 
     /// The width of the window this process is showing.
+    /// 
+    /// The window's own width, never the screen's. An iPad in Split View hands an app a
+    /// fraction of the screen, and a component told the whole of it would draw a desk
+    /// arrangement in half a window — which is the one place a width class has to be right. The
+    /// same window the safe-area insets are read from, for the same reason.
     static var windowWidth: CGFloat {
         #if canImport(UIKit)
-        for scene in UIApplication.shared.connectedScenes {
-            if let window = scene as? UIWindowScene {
-                return window.screen.bounds.width
-            }
-        }
-        #endif
+        return weftKeyWindow?.bounds.width ?? 0
+        #else
         return 0
+        #endif
     }
 }
 
