@@ -1,0 +1,8 @@
+# The components a baseline component may call that this project does not define: the shapes a
+# real application supplies. The conformance corpus leans on one, which is the point of it —
+# calling a host's own component has to read the same in all three languages.
+[Welcome]
+kind = "platform"
+ios = "Welcome"
+android = "com.baseline.ui.Welcome"
+web = "@baseline/ui/Welcome.vue"

@@ -1,0 +1,33 @@
+{
+  "$description": "The dark appearance. Only what differs from the base.",
+  "color": {
+    "$type": "color",
+    "surface": {
+      "$value": "#000000"
+    },
+    "surfaceRaised": {
+      "$value": "#1c1c1e"
+    },
+    "ink": {
+      "$value": "#f2f2f7"
+    },
+    "inkMuted": {
+      "$value": "#98989f"
+    },
+    "separator": {
+      "$value": "#54545899"
+    },
+    "accent": {
+      "$value": "#0a84ff"
+    },
+    "onAccent": {
+      "$value": "#ffffff"
+    },
+    "unread": {
+      "$value": "{color.accent}"
+    },
+    "border": {
+      "$value": "#2b2d36"
+    }
+  }
+}

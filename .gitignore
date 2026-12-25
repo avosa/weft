@@ -23,6 +23,8 @@
 !/CHANGELOG.md
 !/CONTRIBUTING.md
 !/CODE_OF_CONDUCT.md
+!/baseline/
+!/baseline/**
 !/conformance/
 !/conformance/**
 !/snapshots/
