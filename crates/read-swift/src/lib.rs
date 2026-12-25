@@ -498,15 +498,3 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
         _ => return None,
     })
 }
-
-#[cfg(test)]
-mod keyword_probe {
-    #[test]
-    fn an_empty_list_is_a_default() {
-        let source = std::fs::read_to_string("/tmp/kw/Empty.ui.swift").unwrap();
-        let mut report = diag::Report::default();
-        let out = super::read(std::path::Path::new("Empty.ui.swift"), &source, &mut report);
-        println!("{}", report.render(diag::Color::Never, false));
-        assert!(out.is_some() && !report.has_errors());
-    }
-}
