@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 fun Roster(
     names: List<String>,
     total: Double,
-    onPick: (String) -> Unit = {},
+    onPick: (String) -> Unit = { _ -> },
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -40,7 +40,7 @@ fun Roster(
         modifier = modifier.background(WeftColor.surface),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
     ) {
-        if (total == 0) {
+        if (total == 0.0) {
             Text("None yet", style = WeftType.body, color = WeftColor.inkMuted)
         } else {
             Text("$total", style = WeftType.headline, color = WeftColor.ink)

@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Two independent conditions, and one condition made of several operators.
 struct Conditions: View {
-    let count: Double
+    let count: Int
     var note: String?
     let live: Bool
 
@@ -30,35 +30,35 @@ struct Conditions: View {
 // phone fails here before it fails on a tablet.
 #if DEBUG
 #Preview("Conditions compact light", traits: .fixedLayout(width: 390, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.light)
 }
 #Preview("Conditions compact dark", traits: .fixedLayout(width: 390, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.dark)
 }
 #Preview("Conditions medium light", traits: .fixedLayout(width: 744, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.light)
 }
 #Preview("Conditions medium dark", traits: .fixedLayout(width: 744, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.dark)
 }
 #Preview("Conditions expanded light", traits: .fixedLayout(width: 1024, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.light)
 }
 #Preview("Conditions expanded dark", traits: .fixedLayout(width: 1024, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.dark)
 }
 #Preview("Conditions large light", traits: .fixedLayout(width: 1366, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.light)
 }
 #Preview("Conditions large dark", traits: .fixedLayout(width: 1366, height: 800)) {
-    Conditions(count: 1, live: true)
+    Conditions(count: 3, live: true)
         .preferredColorScheme(.dark)
 }
 #endif

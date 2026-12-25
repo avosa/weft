@@ -145,14 +145,10 @@ impl SwiftUi {
                 .map(|param| swift_type(&param.ty))
                 .collect();
             w.line(format!(
-                "var {}: ({}) -> Void = {{{}}}",
+                "var {}: ({}) -> Void = {}",
                 callback_name(&event.name),
                 parameters.join(", "),
-                if event.params.is_empty() {
-                    ""
-                } else {
-                    " _ in "
-                }
+                ignoring(event.params.len())
             ));
         }
         let slots = component.slot_names();
@@ -200,13 +196,9 @@ impl SwiftUi {
                 .collect();
             let name = callback_name(&event.name);
             parameters.push(format!(
-                "{name}: @escaping ({}) -> Void = {{{}}}",
+                "{name}: @escaping ({}) -> Void = {}",
                 types.join(", "),
-                if event.params.is_empty() {
-                    ""
-                } else {
-                    " _ in "
-                }
+                ignoring(event.params.len())
             ));
             arguments.push(format!("{name}: {name}"));
         }
@@ -403,6 +395,18 @@ fn imported_modules(component: &Component, context: &Context<'_>) -> Vec<String>
 /// The closure a declared event becomes, named for what it does.
 pub fn callback_name(event: &str) -> String {
     lower_camel(&format!("on{}", upper_camel(event)))
+}
+
+/// A closure that does nothing with however many arguments it is handed.
+///
+/// Swift holds a closure to its arity, so `{ _ in }` is a closure of one argument and nothing else:
+/// an event carrying two needs both ignored by name.
+fn ignoring(arity: usize) -> String {
+    if arity == 0 {
+        return "{}".to_owned();
+    }
+    let ignored: Vec<&str> = std::iter::repeat_n("_", arity).collect();
+    format!("{{ {} in }}", ignored.join(", "))
 }
 
 /// The generic a named slot stands behind: `mark` fills a `Mark`, which is how a reader of the

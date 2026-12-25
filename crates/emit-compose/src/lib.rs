@@ -123,10 +123,13 @@ impl Compose {
                 .iter()
                 .map(|param| kotlin_type(&param.ty))
                 .collect();
+            // A lambda of no arguments is `{}`; one that takes arguments has to name them, even
+            // to ignore them, or Kotlin reads `{}` as a lambda of the wrong shape.
             out.push(format!(
-                "{}: ({}) -> Unit = {{}}",
+                "{}: ({}) -> Unit = {}",
                 callback_name(&event.name),
-                parameters.join(", ")
+                parameters.join(", "),
+                ignoring(event.params.len())
             ));
         }
         // Every composable takes a modifier, because positioning one is the caller's to do and
@@ -296,14 +299,8 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     if literal_length(component) {
         add("androidx.compose.ui.unit.dp");
     }
-    if uses_semantics(component) {
-        add("androidx.compose.ui.semantics.semantics");
-        if labels_anything(component) {
-            add("androidx.compose.ui.semantics.contentDescription");
-        }
-        if hides_anything(component) {
-            add("androidx.compose.ui.semantics.clearAndSetSemantics");
-        }
+    for name in semantics_imports(component) {
+        add(name);
     }
     // Every composable Weft writes takes a modifier, because positioning one is the caller's to
     // do, so the type is always named.
@@ -460,6 +457,11 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         add("androidx.compose.foundation.layout.Spacer");
         add("androidx.compose.foundation.layout.Arrangement");
     }
+    // How far apart a paragraph's lines sit, and how far apart its letters do, are text units
+    // rather than dimensions: Compose spells them `sp`, which scales with the reader's own type.
+    if mentions(component, "line-spacing") || mentions(component, "tracking") {
+        add("androidx.compose.ui.unit.sp");
+    }
     if holds(component, Primitive::Divider) {
         add("androidx.compose.material3.HorizontalDivider");
     }
@@ -471,16 +473,9 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
             add(name);
         }
     }
-    if holds(component, ir::Primitive::Scroll) {
-        add("androidx.compose.foundation.rememberScrollState");
-        add(if scrolls_across(component) {
-            "androidx.compose.foundation.horizontalScroll"
-        } else {
-            "androidx.compose.foundation.verticalScroll"
-        });
-    }
-    if mentions(component, "spacing") {
-        add("androidx.compose.foundation.layout.Arrangement");
+
+    for name in scroll_imports(component) {
+        add(name);
     }
     // The same word reaches Compose as two different types: a box aligns its children with
     // Alignment, a paragraph aligns its lines with TextAlign.
@@ -612,6 +607,61 @@ fn aligns(component: &Component, text: bool) -> bool {
 }
 
 /// Whether anything is given an accessibility label.
+/// What a scroll, and the way its children are arranged, need imported.
+fn scroll_imports(component: &Component) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    if holds(component, ir::Primitive::Scroll) {
+        out.push("androidx.compose.foundation.rememberScrollState");
+        out.push(if scrolls_across(component) {
+            "androidx.compose.foundation.horizontalScroll"
+        } else {
+            "androidx.compose.foundation.verticalScroll"
+        });
+    }
+    if mentions(component, "spacing") || mentions(component, "anchor") {
+        out.push("androidx.compose.foundation.layout.Arrangement");
+    }
+    // A scroll that follows its newest line rides its own state to the end as content arrives.
+    if mentions(component, "anchor") {
+        out.push("androidx.compose.runtime.LaunchedEffect");
+        out.push("androidx.compose.ui.Alignment");
+    }
+    out
+}
+
+/// What the semantics a component states need imported, which is one per kind of statement.
+fn semantics_imports(component: &Component) -> Vec<&'static str> {
+    if !uses_semantics(component) {
+        return Vec::new();
+    }
+    let mut out = vec!["androidx.compose.ui.semantics.semantics"];
+    if labels_anything(component) {
+        out.push("androidx.compose.ui.semantics.contentDescription");
+    }
+    if hides_anything(component) {
+        out.push("androidx.compose.ui.semantics.clearAndSetSemantics");
+    }
+    // A hint says what activating the element does, which Compose carries as the label on the
+    // click action rather than as a property of its own.
+    if hints_anything(component) {
+        out.push("androidx.compose.ui.semantics.onClick");
+    }
+    out
+}
+
+/// Whether anything says what activating it does, which Compose spells as a click action.
+fn hints_anything(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.a11y.hint.is_some()
+        {
+            found = true;
+        }
+    });
+    found
+}
+
 fn labels_anything(component: &Component) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {
@@ -730,6 +780,15 @@ pub fn callback_name(event: &str) -> String {
     lower_camel(&format!("on{}", upper_camel(event)))
 }
 
+/// A lambda that does nothing with however many arguments it is handed.
+pub fn ignoring(arity: usize) -> String {
+    if arity == 0 {
+        return "{}".to_owned();
+    }
+    let ignored: Vec<&str> = std::iter::repeat_n("_", arity).collect();
+    format!("{{ {} -> }}", ignored.join(", "))
+}
+
 /// A Weft type as Kotlin.
 pub fn kotlin_type(ty: &Type) -> String {
     match ty {
@@ -783,6 +842,6 @@ fn placeholder(ty: &Type) -> String {
             ir::TokenKind::Typography => "WeftType.body".to_owned(),
             _ => "0.dp".to_owned(),
         },
-        Type::Callback { .. } => "{}".to_owned(),
+        Type::Callback { params } => ignoring(params.len()),
     }
 }

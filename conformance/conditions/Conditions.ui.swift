@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Two independent conditions, and one condition made of several operators.
 struct Conditions: WeftComponent {
-  let count: Double
+  let count: Int
   let note: String?
   let live: Bool
 

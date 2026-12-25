@@ -7,7 +7,7 @@ struct Signature: WeftComponent {
   }
 
   let title: String
-  let count: Double
+  let count: Int
   let ratio: Double
   let live: Bool
   let names: [String]

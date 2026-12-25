@@ -5,21 +5,31 @@ import { readdir, readFile, mkdir, writeFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 
-const generated = resolve(import.meta.dir, '../../examples/chat/web/app/components/weft')
+// Two sets: the example application, and the regression baseline, which holds every component the
+// conformance suite does — the whole of what this compiler can write. Pinning the baseline's bytes
+// proves they do not drift; compiling them proves they were valid Vue in the first place.
+const sets = [
+  ['the example', resolve(import.meta.dir, '../../examples/chat/web/app/components/weft')],
+  ['the regression baseline', resolve(import.meta.dir, '../../baseline/generated/web')],
+] as const
 const work = resolve(import.meta.dir, '.work')
 
-const files = (await readdir(generated)).filter((name) => name.endsWith('.vue')).sort()
-if (files.length === 0) {
-  console.error('verify-web: no generated components found')
-  process.exit(1)
+const found: { set: string; directory: string; name: string }[] = []
+for (const [set, directory] of sets) {
+  const names = (await readdir(directory)).filter((name) => name.endsWith('.vue')).sort()
+  if (names.length === 0) {
+    console.error(`verify-web: no generated components in ${set}`)
+    process.exit(1)
+  }
+  for (const name of names) found.push({ set, directory, name })
 }
 
 await rm(work, { recursive: true, force: true })
 await mkdir(work, { recursive: true })
 
 let failed = false
-for (const name of files) {
-  const source = await readFile(join(generated, name), 'utf8')
+for (const { set, directory, name } of found) {
+  const source = await readFile(join(directory, name), 'utf8')
   const { descriptor, errors } = parse(source, { filename: name })
   if (errors.length > 0) {
     failed = true
@@ -47,7 +57,7 @@ for (const name of files) {
       continue
     }
     // The compiled script is type-checked below, with the host's own stand-in models.
-    await writeFile(join(work, `${id}.ts`), script.content)
+    await writeFile(join(work, `${set.replace(/\W+/g, '_')}_${id}.ts`), script.content)
   } catch (error) {
     failed = true
     console.error(`${name}: ${error instanceof Error ? error.message : String(error)}`)
@@ -56,4 +66,7 @@ for (const name of files) {
 
 if (failed) process.exit(1)
 
-console.log(`verify-web: ${files.length} components compiled by Vue's own compiler`)
+for (const [set] of sets) {
+  const count = found.filter((one) => one.set === set).length
+  console.log(`verify-web: ${count} components of ${set} compiled by Vue's own compiler`)
+}

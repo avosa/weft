@@ -9,15 +9,26 @@ import androidx.compose.ui.unit.Dp
 
 fun Modifier.background(color: Color): Modifier = this
 
+// A token whose value is a gradient reaches Compose as a Brush rather than a Color.
+fun Modifier.background(brush: androidx.compose.ui.graphics.Brush): Modifier = this
+
 @Composable
 fun isSystemInDarkTheme(): Boolean = false
 
-class ScrollState
+class ScrollState {
+    val maxValue: Int = 0
+
+    suspend fun scrollTo(value: Int): Float = 0f
+
+    suspend fun animateScrollTo(value: Int): Unit = Unit
+}
 
 @Composable
 fun rememberScrollState(): ScrollState = ScrollState()
 
 fun Modifier.verticalScroll(state: ScrollState): Modifier = this
+
+fun Modifier.horizontalScroll(state: ScrollState): Modifier = this
 
 // A control is a box that answers a tap, with no ripple, because no other client has one.
 fun Modifier.clickable(

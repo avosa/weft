@@ -230,13 +230,7 @@ impl View<'_> {
                 );
                 self.container(w, element, &head, "}", modifiers);
             }
-            Primitive::Scroll => {
-                let axis = element
-                    .attribute("axis")
-                    .map(|a| format!("(.{})", keyword_of(a)))
-                    .unwrap_or_default();
-                self.container(w, element, &format!("ScrollView{axis} {{"), "}", modifiers);
-            }
+            Primitive::Scroll => self.scroll(w, element, modifiers),
             // The children a caller passed, which `SwiftUI` takes as a view-building property.
             Primitive::Slot => {
                 // A slot the caller fills once per item takes that item's place with it, and a
@@ -254,6 +248,22 @@ impl View<'_> {
             Primitive::Spacer => Self::leaf(w, "Spacer()", modifiers),
             Primitive::Divider => Self::leaf(w, "Divider()", modifiers),
         }
+    }
+
+    /// A scroll, and where it opens.
+    ///
+    /// At the top it stays where the reader left it; at the bottom it opens on the newest line and
+    /// follows it as more arrive, which is what a live room's lane is.
+    fn scroll(&self, w: &mut Writer, element: &Element, modifiers: &[String]) {
+        let axis = element
+            .attribute("axis")
+            .map(|a| format!("(.{})", keyword_of(a)))
+            .unwrap_or_default();
+        let mut modifiers = modifiers.to_vec();
+        if let Some(anchor) = element.attribute("anchor") {
+            modifiers.push(format!(".defaultScrollAnchor(.{})", keyword_of(anchor)));
+        }
+        self.container(w, element, &format!("ScrollView{axis} {{"), "}", &modifiers);
     }
 
     /// A registered component or an extern, in whatever it was declared as on iOS.
@@ -377,8 +387,8 @@ impl View<'_> {
                 // Already written into the element's own call, or riding with another attribute.
                 // Said in the call rather than as a modifier, or said by something else: the
                 // value a motion follows rides with the motion itself.
-                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
-                | "index" | "columns" | "border-width" | "motion-value" => {}
+                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "anchor" | "key"
+                | "slot" | "index" | "columns" | "border-width" | "motion-value" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"

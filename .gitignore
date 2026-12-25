@@ -71,3 +71,7 @@ GLASS_LEDGER.md
 target/
 **/target/
 .DS_Store
+
+# The intermediate representation, written by `weft build --ir` for a person to read. It is a
+# debugging aid, not an input and not an output anybody checks.
+/baseline/weft/ir/

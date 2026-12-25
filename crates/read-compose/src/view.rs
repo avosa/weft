@@ -24,6 +24,45 @@ pub struct View<'a> {
 }
 
 impl View<'_> {
+    /// An arrangement, which says a gap and — where a scroll holds its content at the far end —
+    /// that the scroll opens on its newest line. A grid states the same gap on both axes, so the
+    /// second one says nothing new.
+    fn arrangement(
+        &self,
+        element: &mut Element,
+        value: Node<'_>,
+        span: diag::Span,
+    ) -> Result<(), Diagnostic> {
+        let text = value.text();
+        if [
+            "Arrangement.Bottom",
+            "Arrangement.End",
+            "Alignment.Bottom",
+            "Alignment.End",
+        ]
+        .iter()
+        .any(|held| text.contains(held))
+        {
+            element.attributes.push(Attribute {
+                name: "anchor".to_owned(),
+                value: Responsive::uniform(Value::Keyword {
+                    keyword: "bottom".to_owned(),
+                }),
+                span,
+            });
+        }
+        if let Some(spacing) = value.find("value_argument")
+            && element.attribute("spacing").is_none()
+        {
+            element.attributes.push(Attribute {
+                name: "spacing".to_owned(),
+                value: self.responsive(spacing)?,
+                span,
+            });
+        }
+        Ok(())
+    }
+
     /// Read every statement in a block as one node.
     pub fn block(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
         let mut nodes = Vec::new();
@@ -398,16 +437,12 @@ impl View<'_> {
                 });
             }
             // A grid states the same gap on both axes, so the second one says nothing new.
+            //
+            // Content held at the far end — `Arrangement.Bottom`, or the second argument of a
+            // `spacedBy` — is a scroll that opens on its newest line and follows it. Which is
+            // what a live room's lane is, and the one thing an arrangement says that is not a gap.
             Some("verticalArrangement" | "horizontalArrangement") => {
-                if let Some(spacing) = value.find("value_argument")
-                    && element.attribute("spacing").is_none()
-                {
-                    element.attributes.push(Attribute {
-                        name: "spacing".to_owned(),
-                        value: self.responsive(spacing)?,
-                        span: node.span(),
-                    });
-                }
+                self.arrangement(element, value, node.span())?;
             }
             // An alignment and an image's fit are names from a fixed set. Kotlin spells each as
             // a member of its own enum, and the member is the name.

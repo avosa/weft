@@ -57,6 +57,15 @@
   overflow-y: hidden;
 }
 
+.weft-scroll-newest {
+  justify-content: flex-end;
+  overflow-anchor: auto;
+}
+
+.weft-scroll-across.weft-scroll-newest {
+  justify-content: flex-end;
+}
+
 .weft-text {
   display: block;
   min-width: 0;

@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,7 +48,7 @@ fun Gallery(
 ) {
     WeftWidthReader { weftWidth ->
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
+            modifier = modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
         ) {
             Row(
@@ -57,7 +58,7 @@ fun Gallery(
                 WeftImage(
                     url = url,
                     contentDescription = null,
-                    fit = WeftFit.Cover,
+                    fit = WeftFit.Fill,
                     modifier = Modifier
                         .aspectRatio(1.78f)
                         .clip(RoundedCornerShape(WeftRadius.md))

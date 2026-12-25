@@ -166,8 +166,11 @@ fn view(out: &mut Writer, element: &Element) {
         arguments.push(text(parts));
     }
     for attribute in &element.attributes {
-        // Which way a scroll goes rides in its call without a label, the way SwiftUI writes it.
-        if attribute.name == "axis" && element.kind.primitive() == Some(ir::Primitive::Scroll) {
+        // Which way a scroll goes rides in its call without a label, the way SwiftUI writes it,
+        // and so does the name of a slot: `Slot("mark")` is what a person writes.
+        if (attribute.name == "axis" && element.kind.primitive() == Some(ir::Primitive::Scroll))
+            || (attribute.name == "name" && element.kind.primitive() == Some(ir::Primitive::Slot))
+        {
             arguments.push(written(&attribute.value));
         } else if let Some(label) = argument_label(&attribute.name) {
             arguments.push(format!("{label}: {}", written(&attribute.value)));
@@ -263,6 +266,14 @@ fn modifiers(element: &Element) -> Vec<String> {
             || attribute.name == "slot"
             || attribute.name == "axis"
         {
+            continue;
+        }
+        // Where a scroll opens is a modifier of its own, named as `SwiftUI` names it.
+        if attribute.name == "anchor" {
+            out.push(format!(
+                ".defaultScrollAnchor({})",
+                written(&attribute.value)
+            ));
             continue;
         }
         if let Some(Value::Width { width }) = attribute.value.base() {

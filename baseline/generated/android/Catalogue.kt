@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Catalogue(
     names: List<String>,
-    onPick: (String) -> Unit = {},
+    onPick: (String) -> Unit = { _ -> },
     modifier: Modifier = Modifier,
 ) {
     LazyVerticalGrid(

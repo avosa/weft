@@ -1,7 +1,7 @@
 /** Two independent conditions, and one condition made of several operators. */
 @Composable
 fun Conditions(
-    count: Double,
+    count: Int,
     note: String?,
     live: Boolean,
 ) {

@@ -291,29 +291,7 @@ impl View<'_> {
                 });
                 w.line("}");
             }
-            Primitive::Scroll => {
-                // Which way it scrolls names both the modifier and the side spacing falls on.
-                let across = element
-                    .attribute("axis")
-                    .is_some_and(|axis| format!("{axis:?}").contains("horizontal"));
-                let way = if across { "horizontal" } else { "vertical" };
-                let mut arguments = vec![format!(
-                    "modifier = Modifier.{way}Scroll(rememberScrollState())"
-                )];
-                if let Some(spacing) = element.attribute("spacing") {
-                    arguments.push(format!(
-                        "{way}Arrangement = Arrangement.spacedBy({})",
-                        self.length(spacing)
-                    ));
-                }
-                Self::call_open(w, "Column", &arguments);
-                w.indented(|w| {
-                    for child in &element.children {
-                        self.inside().node(w, child, false);
-                    }
-                });
-                w.line("}");
-            }
+            Primitive::Scroll => self.scroll(w, element),
         }
     }
 
@@ -441,6 +419,53 @@ impl View<'_> {
                     .map(|attribute| format!("{argument} = {}", self.length(attribute)))
             })
             .collect()
+    }
+
+    /// A scroll, which Compose spells as a stack that scrolls.
+    /// A scroll, which Compose spells as a stack that scrolls.
+    fn scroll(&self, w: &mut Writer, element: &Element) {
+        // Which way it scrolls names both the modifier and the side spacing falls on.
+        let across = element
+            .attribute("axis")
+            .is_some_and(|axis| format!("{axis:?}").contains("horizontal"));
+        let way = if across { "horizontal" } else { "vertical" };
+        // A scroll that opens on its newest line holds its content at the far end and rides the
+        // state to the end as the content grows. The state is named for that: nothing else needs
+        // it, so nothing else is given it.
+        let far = element.attribute("anchor").is_some();
+        let state = if far {
+            w.line("val weftScroll = rememberScrollState()");
+            w.line("LaunchedEffect(weftScroll.maxValue) {");
+            w.indented(|w| w.line("weftScroll.scrollTo(weftScroll.maxValue)"));
+            w.line("}");
+            "weftScroll".to_owned()
+        } else {
+            "rememberScrollState()".to_owned()
+        };
+        // Positioning a component is the caller's to do, so at a component's root the scroll is
+        // hung off the modifier it was handed rather than off a fresh one.
+        let base = if self.root { "modifier" } else { "Modifier" };
+        let mut arguments = vec![format!("modifier = {base}.{way}Scroll({state})")];
+        let held = if across { "End" } else { "Bottom" };
+        match (element.attribute("spacing"), far) {
+            (Some(spacing), true) => arguments.push(format!(
+                "{way}Arrangement = Arrangement.spacedBy({}, Alignment.{held})",
+                self.length(spacing)
+            )),
+            (Some(spacing), false) => arguments.push(format!(
+                "{way}Arrangement = Arrangement.spacedBy({})",
+                self.length(spacing)
+            )),
+            (None, true) => arguments.push(format!("{way}Arrangement = Arrangement.{held}")),
+            (None, false) => {}
+        }
+        Self::call_open(w, "Column", &arguments);
+        w.indented(|w| {
+            for child in &element.children {
+                self.inside().node(w, child, false);
+            }
+        });
+        w.line("}");
     }
 
     /// A column, a row or a box, with the arrangement its spacing asks for.

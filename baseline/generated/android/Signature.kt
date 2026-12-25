@@ -26,14 +26,14 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun Signature(
     title: String,
-    count: Double,
+    count: Int,
     ratio: Double,
     live: Boolean,
     names: List<String>,
     size: String,
     note: String? = null,
     compact: Boolean = false,
-    onPick: (String, Double) -> Unit = {},
+    onPick: (String, Double) -> Unit = { _, _ -> },
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -74,7 +74,7 @@ fun Signature(
 @Composable
 private fun SignatureCompactLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 
@@ -82,7 +82,7 @@ private fun SignatureCompactLightPreview() {
 @Composable
 private fun SignatureCompactDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 
@@ -90,7 +90,7 @@ private fun SignatureCompactDarkPreview() {
 @Composable
 private fun SignatureMediumLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 
@@ -98,7 +98,7 @@ private fun SignatureMediumLightPreview() {
 @Composable
 private fun SignatureMediumDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 
@@ -106,7 +106,7 @@ private fun SignatureMediumDarkPreview() {
 @Composable
 private fun SignatureExpandedLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 
@@ -114,7 +114,7 @@ private fun SignatureExpandedLightPreview() {
 @Composable
 private fun SignatureExpandedDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 
@@ -122,7 +122,7 @@ private fun SignatureExpandedDarkPreview() {
 @Composable
 private fun SignatureLargeLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 
@@ -130,7 +130,7 @@ private fun SignatureLargeLightPreview() {
 @Composable
 private fun SignatureLargeDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 1.0, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
     }
 }
 

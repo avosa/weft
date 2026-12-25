@@ -95,6 +95,22 @@ fn containers(w: &mut Writer) {
     });
     w.line("}");
     w.blank();
+
+    // A scroll that opens on its newest line. The content sits at the far end, and the browser's
+    // own anchoring keeps the view there as more arrives — which is what it does by default, and
+    // what this says out loud rather than leaving to a default somebody may have turned off.
+    w.line(".weft-scroll-newest {");
+    w.indented(|w| {
+        w.line("justify-content: flex-end;");
+        w.line("overflow-anchor: auto;");
+    });
+    w.line("}");
+    w.blank();
+
+    w.line(".weft-scroll-across.weft-scroll-newest {");
+    w.indented(|w| w.line("justify-content: flex-end;"));
+    w.line("}");
+    w.blank();
 }
 
 /// Text, and the line limit a component sets on it.

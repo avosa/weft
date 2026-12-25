@@ -15,7 +15,7 @@ import androidx.compose.ui.tooling.preview.Preview
 /** Two independent conditions, and one condition made of several operators. */
 @Composable
 fun Conditions(
-    count: Double,
+    count: Int,
     live: Boolean,
     note: String? = null,
     modifier: Modifier = Modifier,
@@ -36,7 +36,7 @@ fun Conditions(
 @Composable
 private fun ConditionsCompactLightPreview() {
     WeftTheme(dark = false) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 
@@ -44,7 +44,7 @@ private fun ConditionsCompactLightPreview() {
 @Composable
 private fun ConditionsCompactDarkPreview() {
     WeftTheme(dark = true) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 
@@ -52,7 +52,7 @@ private fun ConditionsCompactDarkPreview() {
 @Composable
 private fun ConditionsMediumLightPreview() {
     WeftTheme(dark = false) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 
@@ -60,7 +60,7 @@ private fun ConditionsMediumLightPreview() {
 @Composable
 private fun ConditionsMediumDarkPreview() {
     WeftTheme(dark = true) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 
@@ -68,7 +68,7 @@ private fun ConditionsMediumDarkPreview() {
 @Composable
 private fun ConditionsExpandedLightPreview() {
     WeftTheme(dark = false) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 
@@ -76,7 +76,7 @@ private fun ConditionsExpandedLightPreview() {
 @Composable
 private fun ConditionsExpandedDarkPreview() {
     WeftTheme(dark = true) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 
@@ -84,7 +84,7 @@ private fun ConditionsExpandedDarkPreview() {
 @Composable
 private fun ConditionsLargeLightPreview() {
     WeftTheme(dark = false) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 
@@ -92,7 +92,7 @@ private fun ConditionsLargeLightPreview() {
 @Composable
 private fun ConditionsLargeDarkPreview() {
     WeftTheme(dark = true) {
-        Conditions(count = 1.0, live = true)
+        Conditions(count = 3, live = true)
     }
 }
 

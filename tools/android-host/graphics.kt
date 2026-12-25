@@ -3,3 +3,21 @@
 package androidx.compose.ui.graphics
 
 data class Color(val argb: Long)
+
+/**
+ * A gradient. Weft writes one for a token whose value is a gradient, so the stand-in carries the
+ * two constructors the emitter uses and nothing more.
+ */
+class Brush {
+    companion object {
+        fun linearGradient(vararg stops: Pair<Float, Color>): Brush = Brush()
+
+        fun linearGradient(
+            vararg stops: Pair<Float, Color>,
+            start: androidx.compose.ui.geometry.Offset,
+            end: androidx.compose.ui.geometry.Offset,
+        ): Brush = Brush()
+
+        fun radialGradient(vararg stops: Pair<Float, Color>): Brush = Brush()
+    }
+}

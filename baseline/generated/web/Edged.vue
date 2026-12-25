@@ -10,7 +10,7 @@ const props = defineProps<{
 </script>
 
 <template>
-  <div class="weft-edged weft-vstack" :style="{ 'padding-top': var(--weft-safe-top), 'padding-bottom': var(--weft-safe-bottom) }">
+  <div class="weft-edged weft-vstack" :style="{ 'padding-top': 'var(--weft-safe-top)', 'padding-bottom': 'var(--weft-safe-bottom)' }">
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
       {{ props.said }}
     </span>

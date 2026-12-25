@@ -559,25 +559,16 @@ impl View<'_> {
             // starts it. Arrangement over time is still arrangement, so every platform writes
             // its own form of exactly this.
             "weftMotion" => self.motion(element, modifier)?,
-            // What a line is allowed to do: how many of them there may be, how far apart they
-            // sit, and how far apart their letters do. The last two ride a type token where a
-            // token says them; these are for the places a component needs its own, which a token
-            // cannot carry because it belongs to a whole family of text.
-            said @ ("lineLimit" | "lineSpacing" | "tracking") => {
-                let name = match said {
-                    "lineLimit" => "line-limit",
-                    "lineSpacing" => "line-spacing",
-                    _ => "tracking",
-                };
+            // A modifier whose whole meaning is one attribute of the same shape: what a line may
+            // do (how many there are, how far apart they sit, how far apart their letters do),
+            // where a scroll opens, and how solid the thing is.
+            said @ ("lineLimit"
+            | "lineSpacing"
+            | "tracking"
+            | "defaultScrollAnchor"
+            | "opacity") => {
                 element.attributes.push(Attribute {
-                    name: name.to_owned(),
-                    value: value(self)?,
-                    span: modifier.span,
-                });
-            }
-            "opacity" => {
-                element.attributes.push(Attribute {
-                    name: "opacity".to_owned(),
+                    name: plain_name(said).to_owned(),
                     value: value(self)?,
                     span: modifier.span,
                 });
@@ -1127,5 +1118,16 @@ fn padding_edge(edge: &str) -> &str {
         "trailing" => "trailing",
         "bottom" => "bottom",
         other => other,
+    }
+}
+
+/// The Weft name a plainly-named `SwiftUI` modifier carries: one attribute, same shape, no work.
+fn plain_name(said: &str) -> &'static str {
+    match said {
+        "lineLimit" => "line-limit",
+        "lineSpacing" => "line-spacing",
+        "tracking" => "tracking",
+        "defaultScrollAnchor" => "anchor",
+        _ => "opacity",
     }
 }

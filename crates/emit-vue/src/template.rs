@@ -308,6 +308,10 @@ impl Template<'_> {
                 {
                     class.push_str(" weft-scroll-across");
                 }
+                // A scroll that opens on its newest line and follows it.
+                if primitive == Primitive::Scroll && element.attribute("anchor").is_some() {
+                    class.push_str(" weft-scroll-newest");
+                }
                 attributes.push(Written::plain("class", class));
             }
             // A slot the caller fills once per item names that item, which is how Vue hands a
@@ -417,7 +421,7 @@ impl Template<'_> {
                 // Nothing of their own: a slot is the arm's, a width rides with its colour, and
                 // which way a scroll goes is already the class it carries.
                 (_, "slot" | "key" | "index" | "border-width" | "motion-value")
-                | (true, "axis") => {}
+                | (true, "axis" | "anchor") => {}
 
                 (
                     true,

@@ -976,7 +976,7 @@ fn as_u32(value: usize) -> u32 {
 }
 
 /// The attributes whose value is a name from a fixed set rather than a run of text.
-const NAMED: &[&str] = &["weight", "align", "fit", "axis", "tone"];
+const NAMED: &[&str] = &["weight", "align", "fit", "axis", "tone", "anchor"];
 
 /// One value in a named position, with every string in it read as a name.
 fn named_value(value: Value) -> Value {

@@ -222,7 +222,13 @@ fn view(out: &mut Writer, element: &Element) {
         } else {
             "vertical"
         };
-        chain.insert(0, format!(".{way}Scroll(rememberScrollState())"));
+        let state = if element.attribute("anchor").is_some() {
+            "weftScroll"
+        } else {
+            "rememberScrollState()"
+        };
+        chain.insert(0, format!(".{way}Scroll({state})"));
+        // The chain hangs off the modifier a caller handed in, which the reader strips back off.
     }
     if !chain.is_empty() {
         arguments.push(format!("modifier = Modifier{}", chain.join("")));
@@ -288,6 +294,18 @@ fn named_arguments(element: &Element) -> Vec<String> {
     let row = element.kind.primitive() == Some(Primitive::HStack) || across;
     let mut out = Vec::new();
     for attribute in &element.attributes {
+        // Where a scroll opens is said by the arrangement that holds its content at the far end,
+        // which is how Compose says it, so it rides with the spacing rather than alone.
+        if attribute.name == "anchor" {
+            if element.attribute("spacing").is_none() {
+                out.push(format!(
+                    "{}Arrangement = Arrangement.{}",
+                    if row { "horizontal" } else { "vertical" },
+                    if row { "End" } else { "Bottom" }
+                ));
+            }
+            continue;
+        }
         if modifier_name(&attribute.name).is_some()
             || attribute.name == "slot"
             || attribute.name == "axis"
@@ -305,7 +323,14 @@ fn named_arguments(element: &Element) -> Vec<String> {
                 } else {
                     "verticalArrangement"
                 };
-                format!("{axis} = Arrangement.spacedBy({written})")
+                // A scroll that opens on its newest line holds its content at the far end, which
+                // Compose says as the second argument of the spacing it already has.
+                if element.attribute("anchor").is_some() {
+                    let held = if row { "End" } else { "Bottom" };
+                    format!("{axis} = Arrangement.spacedBy({written}, Alignment.{held})")
+                } else {
+                    format!("{axis} = Arrangement.spacedBy({written})")
+                }
             }
             "align" => {
                 let axis = if row {
