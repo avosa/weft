@@ -6,18 +6,42 @@ import SwiftUI
 /// The palette, light and dark, from the reference platform's design.
 public enum WeftColor {
     /// Links and primary actions
-    public static let accent: Color = Color(light: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1), dark: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1))
+    public static let accent: Color = Color(
+        light: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1),
+        dark: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1)
+    )
     /// Body text
-    public static let ink: Color = Color(light: Color(.sRGB, red: 0.1098, green: 0.1098, blue: 0.1176, opacity: 1), dark: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.9686, opacity: 1))
+    public static let ink: Color = Color(
+        light: Color(.sRGB, red: 0.1098, green: 0.1098, blue: 0.1176, opacity: 1),
+        dark: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.9686, opacity: 1)
+    )
     /// Timestamps and captions
-    public static let inkMuted: Color = Color(light: Color(.sRGB, red: 0.4235, green: 0.4235, blue: 0.4392, opacity: 1), dark: Color(.sRGB, red: 0.5961, green: 0.5961, blue: 0.6235, opacity: 1))
-    public static let onAccent: Color = Color(light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1), dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1))
-    public static let separator: Color = Color(light: Color(.sRGB, red: 0.2353, green: 0.2353, blue: 0.2627, opacity: 0.251), dark: Color(.sRGB, red: 0.3294, green: 0.3294, blue: 0.3451, opacity: 0.6))
+    public static let inkMuted: Color = Color(
+        light: Color(.sRGB, red: 0.4235, green: 0.4235, blue: 0.4392, opacity: 1),
+        dark: Color(.sRGB, red: 0.5961, green: 0.5961, blue: 0.6235, opacity: 1)
+    )
+    public static let onAccent: Color = Color(
+        light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),
+        dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1)
+    )
+    public static let separator: Color = Color(
+        light: Color(.sRGB, red: 0.2353, green: 0.2353, blue: 0.2627, opacity: 0.251),
+        dark: Color(.sRGB, red: 0.3294, green: 0.3294, blue: 0.3451, opacity: 0.6)
+    )
     /// Behind everything
-    public static let surface: Color = Color(light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1), dark: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1))
+    public static let surface: Color = Color(
+        light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),
+        dark: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
+    )
     /// Cards and rows
-    public static let surfaceRaised: Color = Color(light: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.9686, opacity: 1), dark: Color(.sRGB, red: 0.1098, green: 0.1098, blue: 0.1176, opacity: 1))
-    public static let unread: Color = Color(light: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1), dark: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1))
+    public static let surfaceRaised: Color = Color(
+        light: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.9686, opacity: 1),
+        dark: Color(.sRGB, red: 0.1098, green: 0.1098, blue: 0.1176, opacity: 1)
+    )
+    public static let unread: Color = Color(
+        light: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1),
+        dark: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1)
+    )
 }
 
 public enum WeftSpace {

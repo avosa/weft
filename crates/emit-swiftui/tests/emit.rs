@@ -279,7 +279,7 @@ fn the_support_files_carry_the_tokens_and_the_width_reader() {
     let tokens = &files[0].text;
     assert!(tokens.contains("public enum WeftColor {"), "{tokens}");
     assert!(
-        tokens.contains("public static let surface: Color = Color(light:"),
+        tokens.contains("public static let surface: Color = Color("),
         "{tokens}"
     );
     assert!(
@@ -311,11 +311,11 @@ fn every_colour_carries_both_appearances() {
     let files = support(false);
     let tokens = &files[0].text;
     assert!(
-        tokens.contains("Color(light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1)"),
+        tokens.contains("light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),"),
         "{tokens}"
     );
     assert!(
-        tokens.contains("dark: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1))"),
+        tokens.contains("dark: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)"),
         "{tokens}"
     );
 }
