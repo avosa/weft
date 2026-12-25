@@ -56,7 +56,7 @@ fn member(
         let Some(value) = literal(WidthClass::Compact) else {
             return;
         };
-        declare(
+        crate::wrap::declare(
             w,
             &format!("public static let {name}: {swift_type} = "),
             &value,
@@ -74,67 +74,6 @@ fn member(
         w.line(format!("weftWidth.pick({})", arguments.join(", ")));
     });
     w.line("}");
-}
-
-/// One declaration, written on one line where it reads on one, and one argument to a line where
-/// it does not. Generated source is read and linted like anything else in the app.
-fn declare(w: &mut Writer, head: &str, value: &str) {
-    wide(w, head, value, "");
-}
-
-/// How wide a generated line is allowed to run before it is broken apart.
-const WIDE: usize = 120;
-
-/// One value, broken open as many times as it takes for each line to read. A call becomes its name
-/// and one argument a line; a list becomes its bracket and one element a line.
-fn wide(w: &mut Writer, head: &str, value: &str, suffix: &str) {
-    if w.depth() * 4 + head.len() + value.len() + suffix.len() <= WIDE {
-        w.line(format!("{head}{value}{suffix}"));
-        return;
-    }
-    let Some((open, close, parts)) = parts_of(value) else {
-        w.line(format!("{head}{value}{suffix}"));
-        return;
-    };
-    w.line(format!("{head}{open}"));
-    w.indented(|w| {
-        let last = parts.len() - 1;
-        for (at, part) in parts.iter().enumerate() {
-            wide(w, "", part, if at == last { "" } else { "," });
-        }
-    });
-    w.line(format!("{close}{suffix}"));
-}
-
-/// What a value opens with, what it closes with, and the parts between, split where the brackets
-/// are even. Nothing where there is only one part, which would read no better broken open.
-fn parts_of(value: &str) -> Option<(String, String, Vec<String>)> {
-    let at = value.find(['(', '['])?;
-    let bracket = value.as_bytes()[at];
-    let closing = if bracket == b'(' { ')' } else { ']' };
-    if !value.ends_with(closing) {
-        return None;
-    }
-    let inner = &value[at + 1..value.len() - 1];
-    let mut out = Vec::new();
-    let mut depth = 0usize;
-    let mut start = 0usize;
-    for (where_, c) in inner.char_indices() {
-        match c {
-            '(' | '[' => depth += 1,
-            ')' | ']' => depth = depth.saturating_sub(1),
-            ',' if depth == 0 => {
-                out.push(inner[start..where_].trim().to_owned());
-                start = where_ + 1;
-            }
-            _ => {}
-        }
-    }
-    out.push(inner[start..].trim().to_owned());
-    if out.len() < 2 {
-        return None;
-    }
-    Some((value[..=at].to_owned(), closing.to_string(), out))
 }
 
 /// Colours, each one a pair, because every colour is reasoned about in light and dark.

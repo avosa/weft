@@ -313,7 +313,7 @@ impl View<'_> {
         close: &str,
         modifiers: &[String],
     ) {
-        w.line(head);
+        crate::wrap::call(w, head);
         w.indented(|w| {
             for child in &element.children {
                 // A `Text`'s own content is written into the call, not as a child view.
@@ -338,10 +338,10 @@ impl View<'_> {
     /// Write an element with no children, then its modifiers.
     fn leaf(w: &mut Writer, head: &str, modifiers: &[String]) {
         if modifiers.is_empty() {
-            w.line(head);
+            crate::wrap::call(w, head);
             return;
         }
-        w.line(head);
+        crate::wrap::call(w, head);
         w.indented(|w| {
             for modifier in modifiers {
                 w.line(modifier);

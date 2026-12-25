@@ -7,6 +7,7 @@
 mod expr;
 mod support;
 mod view;
+mod wrap;
 
 use emit::{Writer, header, lower_camel, upper_camel};
 use ir::{Component, Node, Prop, Target, Type};
@@ -196,9 +197,13 @@ impl SwiftUi {
                 } else {
                     "{ EmptyView() }"
                 };
-                w.block(format!("init({}) {{", parameters.join(", ")), "}", |w| {
-                    w.line(format!("self.init({}) {empty}", arguments.join(", ")));
+                // A component with many props runs past what any of these apps lint at, so the
+                // signature and the call it forwards take one parameter to a line.
+                wrap::parameters(w, "init(", &parameters, ") {");
+                w.indented(|w| {
+                    wrap::parameters(w, "self.init(", &arguments, &format!(") {empty}"));
                 });
+                w.line("}");
             },
         );
     }
