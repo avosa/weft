@@ -43,6 +43,15 @@ pub fn run(root: &Path, color: Color, once: bool) -> ExitCode {
     report::done("");
 
     let mut seen = look(&project, &registry);
+    // One session, held open for as long as the watch runs: a save re-reads the files whose bytes
+    // actually moved and checks what that change could have reached, rather than reading the whole
+    // project again every quarter of a second.
+    let mut session = {
+        let mut report = Report::new();
+        let opened = session::Session::open(root, &mut report);
+        report::print(&report, color);
+        opened
+    };
     generate(root, color);
 
     if once {
@@ -59,6 +68,20 @@ pub fn run(root: &Path, color: Color, once: bool) -> ExitCode {
             report::done(&line);
         }
         seen = now;
+        if let Some(open) = session.as_mut() {
+            let mut report = Report::new();
+            let pass = open.refresh(&mut report);
+            report::print(&report, color);
+            if !pass.moved {
+                report::done("  nothing the targets would write differently");
+                report::done("");
+                continue;
+            }
+            report::done(&format!(
+                "  {}",
+                pass.changed.iter().cloned().collect::<Vec<_>>().join(", ")
+            ));
+        }
         generate(root, color);
     }
 }
