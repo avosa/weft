@@ -294,9 +294,9 @@ impl SwiftUi {
                             } else {
                                 "{ EmptyView() }"
                             };
-                            w.line(format!("{}({arguments}) {empty}", component.name));
+                            wrap::call(w, &format!("{}({arguments}) {empty}", component.name));
                         } else {
-                            w.line(format!("{}({arguments})", component.name));
+                            wrap::call(w, &format!("{}({arguments})", component.name));
                         }
                         w.indented(|w| w.line(format!(".preferredColorScheme(.{scheme})")));
                     });
@@ -312,7 +312,7 @@ impl SwiftUi {
                         w.block("Group {", "}", |w| {
                             for class in ir::WidthClass::REQUIRED {
                                 for scheme in ["light", "dark"] {
-                                    w.line(format!("{}({arguments})", component.name));
+                                    wrap::call(w, &format!("{}({arguments})", component.name));
                                     w.indented(|w| {
                                         w.line(format!(
                                             ".previewLayout(.fixed(width: {}, height: 800))",

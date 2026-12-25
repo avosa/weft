@@ -88,7 +88,13 @@ pub(crate) fn call(w: &mut Writer, text: &str) {
         w.line(text);
         return;
     }
-    let (Some(open), Some(close)) = (text.find('('), text.rfind(')')) else {
+    let Some(open) = text.find('(') else {
+        w.line(text);
+        return;
+    };
+    // The bracket that closes this call, not the last one in the line: what follows the call can
+    // carry brackets of its own, as a trailing closure does.
+    let Some(close) = closing(text, open) else {
         w.line(text);
         return;
     };
@@ -123,4 +129,22 @@ fn split(inner: &str) -> Option<Vec<String>> {
     }
     out.push(inner[start..].trim().to_owned());
     if out.len() < 2 { None } else { Some(out) }
+}
+
+/// Where the bracket opened at this index closes, counting the ones between.
+fn closing(text: &str, open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (at, c) in text.char_indices().skip(open) {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(at);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
