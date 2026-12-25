@@ -432,11 +432,7 @@ pub fn swift_type(ty: &Type) -> String {
             "String".to_owned()
         }
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Color => "Color".to_owned(),
-            ir::TokenKind::Typography => "WeftTextStyle".to_owned(),
-            _ => "CGFloat".to_owned(),
-        },
+        Type::Token { kind } => kind.in_swift().to_owned(),
         Type::List { of } => format!("[{}]", swift_type(of)),
         Type::Optional { of } => format!("{}?", swift_type(of)),
         Type::Callback { params } => {

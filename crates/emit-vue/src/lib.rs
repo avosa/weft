@@ -299,10 +299,11 @@ pub fn ts_type(ty: &Type) -> String {
             .collect::<Vec<_>>()
             .join(" | "),
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Number => "number".to_owned(),
-            _ => "string".to_owned(),
-        },
+        // A design token has a type of its own on every platform and none in TypeScript, where a
+        // colour and a word are both a string. Each kind is named, the way a whole number is
+        // named `Whole`: it is a string to the browser and a colour to a phone, and without the
+        // name a colour prop read back as a word and lost its token default.
+        Type::Token { kind } => kind.written().to_owned(),
         Type::List { of } => format!("{}[]", ts_type(of)),
         Type::Optional { of } => format!("{} | undefined", ts_type(of)),
         Type::Callback { params } => {

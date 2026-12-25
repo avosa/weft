@@ -819,11 +819,7 @@ pub fn kotlin_type(ty: &Type) -> String {
         Type::Number => "Double".to_owned(),
         Type::Bool => "Boolean".to_owned(),
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Color => "Color".to_owned(),
-            ir::TokenKind::Typography => "TextStyle".to_owned(),
-            _ => "Dp".to_owned(),
-        },
+        Type::Token { kind } => kind.in_kotlin().to_owned(),
         Type::List { of } => format!("List<{}>", kotlin_type(of)),
         Type::Optional { of } => format!("{}?", kotlin_type(of)),
         Type::Callback { params } => {

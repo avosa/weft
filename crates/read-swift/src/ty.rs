@@ -55,6 +55,21 @@ fn user(node: Node<'_>) -> Result<Type, String> {
         "WeftTextStyle" => Type::Token {
             kind: ir::TokenKind::Typography,
         },
+        // Every other kind is a measurement or a fill underneath, so each is declared under a
+        // name of its own rather than the `CGFloat` they share. Reading the bare type back would
+        // turn a `Length` prop into a plain number.
+        "WeftLength" => Type::Token {
+            kind: ir::TokenKind::Dimension,
+        },
+        "WeftCorner" => Type::Token {
+            kind: ir::TokenKind::Radius,
+        },
+        "WeftDuration" => Type::Token {
+            kind: ir::TokenKind::Duration,
+        },
+        "WeftGradient" => Type::Token {
+            kind: ir::TokenKind::Gradient,
+        },
         // `Array<T>` and `[T]` are the same list; the brackets are an `array_type`.
         "Array" => {
             let inner = node

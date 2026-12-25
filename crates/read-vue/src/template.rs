@@ -400,6 +400,11 @@ impl<'a> Parser<'a> {
         let kind = self.element_kind(tag)?;
         let mut element = Element::new(kind, tag.span);
         element.children = children;
+        // A bare `<template>` outside `<Adaptive>` is Vue's own transparent wrapper, which is
+        // what a group of children with no arrangement is written as. It stays a fragment rather
+        // than becoming an element: an element here arranges what the component only grouped.
+        let grouping = self.adaptive == 0
+            && matches!(&element.kind, ElementKind::Component { name } if name == "template");
 
         let mut condition: Option<(String, Option<Expr>, Span)> = None;
         let mut each: Option<(String, Option<String>, Expr, Span)> = None;
@@ -437,7 +442,17 @@ impl<'a> Parser<'a> {
             }
         }
 
-        let mut node = Node::element(element);
+        let mut node = if grouping {
+            match element.children.len() {
+                1 => element.children[0].clone(),
+                _ => Node::Fragment {
+                    children: element.children,
+                    span: tag.span,
+                },
+            }
+        } else {
+            Node::element(element)
+        };
 
         if let Some((item, index, list, span)) = each {
             let key = key.unwrap_or_else(|| Expr::bound(item.clone(), Binding::LoopItem, span));

@@ -176,10 +176,12 @@ fn node(out: &mut Writer, node: &Node) {
 fn with_directives(out: &mut Writer, node: &Node, directives: &[String]) {
     match node {
         Node::Element { element } => tag(out, element, directives),
-        // Anything that is not one element is wrapped, because a directive rides on a tag.
+        // Anything that is not one element is wrapped, because a directive rides on a tag. A
+        // `<template>` is Vue's own transparent wrapper: a `VStack` here would have arranged what
+        // the component only grouped, so a conditional holding two things came back as a column.
         other => out.block(
-            format!("<VStack {}>", directives.join(" ")),
-            "</VStack>",
+            format!("<template {}>", directives.join(" ")),
+            "</template>",
             |out| self::node(out, other),
         ),
     }
@@ -339,10 +341,10 @@ fn ts_type(ty: &Type) -> String {
             .collect::<Vec<_>>()
             .join(" | "),
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Number => "number".to_owned(),
-            _ => "string".to_owned(),
-        },
+        // A design token has a type of its own on every platform and none in TypeScript, where a
+        // colour and a word are both a string. Each kind is named, so a component transferred to
+        // Vue and back keeps the colour its prop takes rather than reading back as a word.
+        Type::Token { kind } => kind.written().to_owned(),
         Type::List { of } => format!("{}[]", ts_type(of)),
         Type::Optional { of } => format!("{} | undefined", ts_type(of)),
         Type::Callback { params } => {

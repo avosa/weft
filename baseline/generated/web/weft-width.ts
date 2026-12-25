@@ -14,6 +14,17 @@ export type WeftWidthClass = (typeof weftWidthClasses)[number]
  *  means, and a phone gets an `Int` rather than a `Double`. */
 export type Whole = number
 
+/** A design token, by the kind it is. Every native platform has a type for each of
+ *  these and TypeScript has none — a colour and a word are both a string — so a
+ *  component written here says which it means, and the colour a prop takes keeps its
+ *  token default on a phone instead of reading back as a word. */
+export type Colour = string
+export type Length = string
+export type TypeStyle = string
+export type Corner = string
+export type Duration = string
+export type Gradient = string
+
 /** The smallest width, in CSS pixels, that falls in each class. */
 export const weftWidthBreakpoints: Record<WeftWidthClass, number> = {
   compact: 0,

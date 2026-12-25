@@ -131,7 +131,7 @@ fn navigation(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<E
 }
 
 /// The token group a generated object name stands for.
-fn token_group(name: &str) -> Option<TokenKind> {
+pub(crate) fn token_group(name: &str) -> Option<TokenKind> {
     let suffix = name.strip_prefix("Weft")?;
     TokenKind::ALL
         .into_iter()

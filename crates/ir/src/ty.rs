@@ -29,6 +29,56 @@ pub enum TokenKind {
 }
 
 impl TokenKind {
+    /// The name this kind is written under where a language has no type for it.
+    ///
+    /// Every native platform has a type for each of these and TypeScript has none — a colour and
+    /// a word are both a string — so a component authored in Vue says which it means, the way a
+    /// whole number says `Whole`. Without the name a colour prop read back as a word and lost the
+    /// token it defaulted to.
+    pub const fn written(self) -> &'static str {
+        match self {
+            Self::Color => "Colour",
+            Self::Dimension => "Length",
+            Self::Typography => "TypeStyle",
+            Self::Radius => "Corner",
+            Self::Duration => "Duration",
+            Self::Number => "number",
+            Self::Gradient => "Gradient",
+        }
+    }
+
+    /// The Swift type this kind is declared as.
+    ///
+    /// `SwiftUI` has a type for a colour and Weft writes one for a text style; the rest are a
+    /// measurement or a fill, and each gets a name of its own rather than the `CGFloat` they all
+    /// are underneath. One spelling per kind is what lets a prop read back as the kind it was: a
+    /// `Length` declared as a bare `CGFloat` came back a plain number.
+    pub const fn in_swift(self) -> &'static str {
+        match self {
+            Self::Color => "Color",
+            Self::Typography => "WeftTextStyle",
+            Self::Dimension => "WeftLength",
+            Self::Radius => "WeftCorner",
+            Self::Duration => "WeftDuration",
+            Self::Gradient => "WeftGradient",
+            Self::Number => "Double",
+        }
+    }
+
+    /// The Kotlin type this kind is declared as.
+    pub const fn in_kotlin(self) -> &'static str {
+        match self {
+            Self::Color => "Color",
+            Self::Typography => "TextStyle",
+            Self::Dimension => "Dp",
+            Self::Radius => "WeftCorner",
+            Self::Duration => "WeftDuration",
+            Self::Gradient => "WeftGradient",
+            Self::Number => "Double",
+        }
+    }
+}
+impl TokenKind {
     /// Every group, in the order documentation lists them.
     pub const ALL: [TokenKind; 7] = [
         TokenKind::Color,

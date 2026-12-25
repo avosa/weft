@@ -478,10 +478,7 @@ fn swift_type(ty: &Type) -> String {
         Type::Number => "Double".to_owned(),
         Type::Bool => "Bool".to_owned(),
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Number => "Double".to_owned(),
-            _ => "String".to_owned(),
-        },
+        Type::Token { kind } => kind.in_swift().to_owned(),
         Type::List { of } => format!("[{}]", swift_type(of)),
         Type::Optional { of } => format!("{}?", swift_type(of)),
         Type::Callback { params } => {

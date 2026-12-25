@@ -495,6 +495,15 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
                 .collect(),
             span,
         },
+        // A default is often a token — `tone: Color = WeftColor.accent`. It is read back as the
+        // same token reference, or the prop comes back with no default at all.
+        other if other.contains('.') && other.starts_with("Weft") => {
+            let (group, rest) = other.split_once('.')?;
+            Expr::Token {
+                token: ir::TokenRef::new(expr::token_group(group)?, rest.to_owned()),
+                span,
+            }
+        }
         other => {
             if let Ok(value) = other.parse::<i64>() {
                 Expr::Int { value, span }
