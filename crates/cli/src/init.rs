@@ -122,6 +122,7 @@ fn find_xcode(root: &Path) -> Option<PathBuf> {
 pub fn configure(found: &Found, name: &str) -> Config {
     let mut config = Config {
         project: config::ProjectPaths {
+            language: String::new(),
             name: name.to_owned(),
             components: vec![PathBuf::from("weft/components")],
             adapters: PathBuf::from("weft/adapters"),

@@ -7,7 +7,7 @@ struct Shell: WeftComponent {
 
   var body: some View {
     VStack(spacing: WeftSpace.md) {
-      Greeting(name: title, onGreet: { onPicked() })
+      Welcome(name: title, onGreet: { onPicked() })
       Text("below")
         .weftType(WeftType.body)
         .foregroundStyle(WeftColor.inkMuted)

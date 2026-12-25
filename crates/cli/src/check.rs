@@ -80,6 +80,28 @@ pub fn load(root: &Path, diagnostics: &mut Report) -> Option<Project> {
     // read: the props and events it declares are what the use is held to.
     let all = read.clone();
 
+    // Two files declaring one component is a question with no answer: whichever is read last
+    // would win silently, and the build would write a different one from run to run. A project
+    // that authors in several languages says which one it authors in.
+    for (at, component) in all.iter().enumerate() {
+        let Some(twin) = all[..at].iter().find(|other| other.name == component.name) else {
+            continue;
+        };
+        diagnostics.push(
+            diag::Diagnostic::error(diag::Code::DuplicateDeclaration)
+                .message(format!(
+                    "`{}` is declared in two files: {} and {}",
+                    component.name,
+                    twin.source.display(),
+                    component.source.display()
+                ))
+                .at(&component.source, diag::Span::ZERO, "declared again here")
+                .help(
+                    "rename one of them, or name the language this project authors in with                      `language` under `[project]`",
+                ),
+        );
+    }
+
     diagnostics.extend(pass::cycles(&all));
 
     let mut components = Vec::new();
@@ -146,6 +168,17 @@ pub fn sources(project: &config::Project, registry: &Registry) -> Vec<PathBuf> {
         walk(&project.path(directory), registry, &mut found);
     }
     found.sort();
+    // A project that authors in one language reads that language alone, so a directory holding
+    // the same component in several of them is not ambiguous.
+    let language = &project.config.project.language;
+    if !language.is_empty() {
+        found.retain(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| registry.reader_for(name))
+                .is_some_and(|reader| reader.language().as_str() == language)
+        });
+    }
     found
 }
 

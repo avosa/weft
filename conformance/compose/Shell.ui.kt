@@ -5,7 +5,7 @@ fun Shell(
     onPicked: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.md)) {
-        Greeting(name = title, onGreet = { onPicked() })
+        Welcome(name = title, onGreet = { onPicked() })
         Text("below", style = WeftType.body, color = WeftColor.inkMuted)
     }
 }
