@@ -434,12 +434,18 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
-            // An unlabelled argument to a `Slot` is which item the caller is drawing, so the
-            // same slot can be filled once per picture in a mosaic.
+            // An unlabelled argument to a `Slot` either names it or says which item the caller is
+            // drawing: a name tells two different slots apart, and a number lets one slot be
+            // filled once per picture in a mosaic.
             None if name == "Slot" => {
+                let value = self.responsive(value)?;
+                let named = matches!(
+                    value.base().and_then(ir::Value::expr),
+                    Some(ir::Expr::Text { .. })
+                );
                 element.attributes.push(Attribute {
-                    name: "index".to_owned(),
-                    value: self.responsive(value)?,
+                    name: if named { "name" } else { "index" }.to_owned(),
+                    value,
                     span: node.span(),
                 });
             }

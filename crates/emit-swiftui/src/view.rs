@@ -239,11 +239,16 @@ impl View<'_> {
             }
             // The children a caller passed, which `SwiftUI` takes as a view-building property.
             Primitive::Slot => {
-                // A slot the caller fills once per item takes that item's place with it.
-                let call = element.attribute("index").map_or_else(
-                    || "content".to_owned(),
-                    |index| format!("content({})", self.value(index)),
-                );
+                // A slot the caller fills once per item takes that item's place with it, and a
+                // slot with a name is its own property, filled on its own at the call site.
+                let call = if let Some(name) = element.slot_name() {
+                    format!("{name}()")
+                } else {
+                    element.attribute("index").map_or_else(
+                        || "content".to_owned(),
+                        |index| format!("content({})", self.value(index)),
+                    )
+                };
                 Self::leaf(w, &call, modifiers);
             }
             Primitive::Spacer => Self::leaf(w, "Spacer()", modifiers),

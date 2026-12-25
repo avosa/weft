@@ -65,7 +65,20 @@ impl Emitter for SwiftUi {
         }
         // A component that draws a caller's children is generic over whatever they pass, which is
         // how every container in `SwiftUI` is written.
-        let head = if component.takes_content() {
+        let slots = component.slot_names();
+        let head = if !slots.is_empty() {
+            // Each named slot is generic over whatever the caller puts in it, so one slot holding
+            // a label and another holding a button stay two different types.
+            let parameters: Vec<String> = slots
+                .iter()
+                .map(|name| format!("{}: View", generic_of(name)))
+                .collect();
+            format!(
+                "struct {}<{}>: View {{",
+                component.name,
+                parameters.join(", ")
+            )
+        } else if component.takes_content() {
             format!("struct {}<Content: View>: View {{", component.name)
         } else {
             format!("struct {}: View {{", component.name)
@@ -142,7 +155,17 @@ impl SwiftUi {
                 }
             ));
         }
-        if component.takes_content() {
+        let slots = component.slot_names();
+        if !slots.is_empty() {
+            // One property per named slot, each built the way every `SwiftUI` container takes its
+            // children.
+            for name in &slots {
+                w.line(format!(
+                    "@ViewBuilder var {name}: () -> {}",
+                    generic_of(name)
+                ));
+            }
+        } else if component.takes_content() {
             // The children a caller passes, built the way every `SwiftUI` container takes them.
             // A slot drawn once per item is handed which item it is drawing.
             if component.content_takes_index() {
@@ -187,25 +210,37 @@ impl SwiftUi {
             ));
             arguments.push(format!("{name}: {name}"));
         }
-        w.block(
-            format!("extension {name} where Content == EmptyView {{"),
-            "}",
-            |w| {
-                // A slot drawn once per item still takes the item, and draws nothing with it.
-                let empty = if component.content_takes_index() {
-                    "{ _ in EmptyView() }"
-                } else {
-                    "{ EmptyView() }"
-                };
-                // A component with many props runs past what any of these apps lint at, so the
-                // signature and the call it forwards take one parameter to a line.
-                wrap::parameters(w, "init(", &parameters, ") {");
-                w.indented(|w| {
-                    wrap::parameters(w, "self.init(", &arguments, &format!(") {empty}"));
-                });
-                w.line("}");
-            },
-        );
+        let slots = component.slot_names();
+        let bound = if slots.is_empty() {
+            "Content == EmptyView".to_owned()
+        } else {
+            slots
+                .iter()
+                .map(|slot| format!("{} == EmptyView", generic_of(slot)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        // A slot drawn once per item still takes the item, and draws nothing with it; a named
+        // slot is filled by name, so every one of them is handed an empty view by name too.
+        let tail = if !slots.is_empty() {
+            String::from(")")
+        } else if component.content_takes_index() {
+            String::from(") { _ in EmptyView() }")
+        } else {
+            String::from(") { EmptyView() }")
+        };
+        for slot in &slots {
+            arguments.push(format!("{slot}: {{ EmptyView() }}"));
+        }
+        w.block(format!("extension {name} where {bound} {{"), "}", |w| {
+            // A component with many props runs past what any of these apps lint at, so the
+            // signature and the call it forwards take one parameter to a line.
+            wrap::parameters(w, "init(", &parameters, ") {");
+            w.indented(|w| {
+                wrap::parameters(w, "self.init(", &arguments, &tail);
+            });
+            w.line("}");
+        });
     }
 
     /// Local state and derived values.
@@ -289,12 +324,20 @@ impl SwiftUi {
                         // A component that takes children is generic over them, so a preview with
                         // none has nothing to infer from: it passes an empty view.
                         if component.takes_content() {
-                            let empty = if component.content_takes_index() {
-                                "{ _ in EmptyView() }"
+                            let slots = component.slot_names();
+                            let empty = if slots.is_empty() {
+                                if component.content_takes_index() {
+                                    "{ _ in EmptyView() }".to_owned()
+                                } else {
+                                    "{ EmptyView() }".to_owned()
+                                }
                             } else {
-                                "{ EmptyView() }"
+                                String::new()
                             };
-                            wrap::call(w, &format!("{}({arguments}) {empty}", component.name));
+                            wrap::call(
+                                w,
+                                format!("{}({arguments}) {empty}", component.name).trim_end(),
+                            );
                         } else {
                             wrap::call(w, &format!("{}({arguments})", component.name));
                         }
@@ -360,6 +403,16 @@ fn imported_modules(component: &Component, context: &Context<'_>) -> Vec<String>
 /// The closure a declared event becomes, named for what it does.
 pub fn callback_name(event: &str) -> String {
     lower_camel(&format!("on{}", upper_camel(event)))
+}
+
+/// The generic a named slot stands behind: `mark` fills a `Mark`, which is how a reader of the
+/// signature knows which block goes where.
+fn generic_of(slot: &str) -> String {
+    let mut chars = slot.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().collect::<String>() + chars.as_str())
+        .unwrap_or_default()
 }
 
 /// A Weft type as Swift.

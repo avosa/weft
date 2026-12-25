@@ -191,7 +191,7 @@ impl Template<'_> {
                 let mut inner = element.clone();
                 inner
                     .attributes
-                    .retain(|a| a.name == "index" || a.name == "slot");
+                    .retain(|a| a.name == "index" || a.name == "slot" || a.name == "name");
                 let mut box_element = Element::new(element.kind.clone(), element.span);
                 box_element.kind = ir::ElementKind::Primitive {
                     primitive: Primitive::VStack,
@@ -317,6 +317,13 @@ impl Template<'_> {
             {
                 attributes.push(Written::bound("index", Self::value(index)));
             }
+            // A named slot is a named slot in Vue too, which is what the whole idea is borrowed
+            // from: `<template #mark>` fills it at the call site.
+            if primitive == Primitive::Slot
+                && let Some(name) = element.slot_name()
+            {
+                attributes.push(Written::plain("name", name));
+            }
             if primitive == Primitive::Button {
                 attributes.push(Written::plain("type", "button"));
                 if let Some(handler) = element.handler("tap") {
@@ -375,13 +382,37 @@ impl Template<'_> {
     }
 
     /// Every style entry an element's attributes ask for, and the plain attributes among them.
+    /// A hairline as one CSS property: one plain string where both the width and the colour are
+    /// fixed, and a template only where something in it actually changes.
+    fn bordered(element: &Element, attribute: &Attribute) -> String {
+        let width = element
+            .attribute("border-width")
+            .map_or_else(|| "1".to_owned(), Self::value);
+        let colour = Self::value(attribute);
+        if width.chars().all(|c| c.is_ascii_digit())
+            && colour.starts_with('\'')
+            && colour.ends_with('\'')
+        {
+            format!("'border': '{width}px solid {}'", colour.trim_matches('\''))
+        } else {
+            format!("'border': `${{{width}}}px solid ${{{colour}}}`")
+        }
+    }
+
     fn styled(element: &Element) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
         // A stack aligns its children across the cross axis; a paragraph aligns its own lines.
         let is_text = element.kind.primitive() == Some(Primitive::Text);
         let mut style: Vec<String> = Vec::new();
-        for attribute in &element.attributes {
+        // A slot's name is the slot's own, written where the element is opened; nothing further
+        // is said about it here.
+        let is_slot = element.kind.primitive() == Some(Primitive::Slot);
+        for attribute in element
+            .attributes
+            .iter()
+            .filter(|attribute| !(is_slot && attribute.name == "name"))
+        {
             match (is_primitive, attribute.name.as_str()) {
                 // Nothing of their own: a slot is the arm's, a width rides with its colour, and
                 // which way a scroll goes is already the class it carries.
@@ -440,23 +471,7 @@ impl Template<'_> {
                     attributes.push(Written::plain("v-show", Self::value(attribute)));
                 }
                 // A hairline, in the colour it is given; the width rides with it.
-                (true, "border") => {
-                    let width = element
-                        .attribute("border-width")
-                        .map_or_else(|| "1".to_owned(), Self::value);
-                    let colour = Self::value(attribute);
-                    // One plain string where both parts are fixed, and a template only where
-                    // something in it actually changes.
-                    let fixed = width.chars().all(|c| c.is_ascii_digit())
-                        && colour.starts_with('\'')
-                        && colour.ends_with('\'');
-                    if fixed {
-                        let colour = colour.trim_matches('\'');
-                        style.push(format!("'border': '{width}px solid {colour}'"));
-                    } else {
-                        style.push(format!("'border': `${{{width}}}px solid ${{{colour}}}`"));
-                    }
-                }
+                (true, "border") => style.push(Self::bordered(element, attribute)),
                 (true, "align") if is_text => {
                     let value = match Self::literal_text(attribute).as_deref() {
                         Some("leading") => "'left'".to_owned(),

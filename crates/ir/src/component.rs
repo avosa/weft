@@ -259,6 +259,25 @@ impl Component {
         found
     }
 
+    /// The slots this component draws by name, in the order they first appear.
+    ///
+    /// A component with named slots takes one block per name rather than one block: a row that
+    /// draws a mark beside a name and a button at its end wants each filled separately, and a
+    /// caller that had to tell them apart by number would read as a puzzle.
+    pub fn slot_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        self.body.visit(&mut |node| {
+            if let crate::Node::Element { element } = node
+                && element.kind.primitive() == Some(crate::Primitive::Slot)
+                && let Some(name) = element.slot_name()
+                && !names.iter().any(|known| known == name)
+            {
+                names.push(name.to_owned());
+            }
+        });
+        names
+    }
+
     /// Whether the children a caller passes are drawn once per item rather than once: a mosaic
     /// of pictures fills the same slot for each tile, and each platform spells that as a block
     /// taking the item's place in the row.

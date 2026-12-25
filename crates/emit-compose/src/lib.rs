@@ -133,7 +133,14 @@ impl Compose {
         // Compose has no other way to say it.
         out.push("modifier: Modifier = Modifier".to_owned());
         // The children a caller passes go last, so a call site writes them as a trailing block.
-        if component.takes_content() {
+        let slots = component.slot_names();
+        if !slots.is_empty() {
+            // One block per named slot, so the last of them is still a trailing block and the
+            // rest are filled by name.
+            for name in &slots {
+                out.push(format!("{name}: @Composable () -> Unit = {{}}"));
+            }
+        } else if component.takes_content() {
             // A slot drawn once per item is handed which item it is drawing.
             if component.content_takes_index() {
                 out.push("content: @Composable (Int) -> Unit = {}".to_owned());

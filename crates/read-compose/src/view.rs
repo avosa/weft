@@ -19,6 +19,8 @@ pub struct View<'a> {
     pub path: &'a std::path::Path,
     /// The names the body may read.
     pub scope: &'a Scope,
+    /// The slots the composable declares, which the body draws by calling them.
+    pub slots: &'a [String],
 }
 
 impl View<'_> {
@@ -193,6 +195,7 @@ impl View<'_> {
         let inner = View {
             path: self.path,
             scope: &scope,
+            slots: self.slots,
         };
         let body = lambda
             .child_of("block")
@@ -322,11 +325,29 @@ impl View<'_> {
             return self.moved(node, call, lambda);
         }
 
+        // A call to a declared slot is that slot being drawn. It reads as a component call until
+        // the signature is consulted, which is the only thing that can tell them apart.
+        let named_slot = self.slots.iter().any(|slot| slot == &name);
         let kind = match primitive_of(&name) {
             Some(primitive) => ElementKind::Primitive { primitive },
+            None if named_slot => ElementKind::Primitive {
+                primitive: Primitive::Slot,
+            },
             None => ElementKind::Component { name: name.clone() },
         };
         let mut element = Element::new(kind, node.span());
+        if named_slot {
+            element.attributes.push(ir::Attribute::uniform(
+                "name",
+                ir::Value::Expr {
+                    expr: ir::Expr::Text {
+                        value: name.clone(),
+                        span: node.span(),
+                    },
+                },
+                node.span(),
+            ));
+        }
 
         let arguments: Vec<Node<'_>> = call
             .child_of("value_arguments")

@@ -413,17 +413,34 @@ impl View<'_> {
             }
             // The children a caller passed, which Compose takes as a composable parameter.
             Primitive::Slot => {
-                // A slot the caller fills once per item takes that item's place with it.
-                let call = element.attribute("index").map_or_else(
-                    || "content()".to_owned(),
-                    |index| format!("content({})", self.value(index)),
-                );
+                // A slot the caller fills once per item takes that item's place with it, and a
+                // slot with a name is its own block, filled on its own at the call site.
+                let call = if let Some(name) = element.slot_name() {
+                    format!("{name}()")
+                } else {
+                    element.attribute("index").map_or_else(
+                        || "content()".to_owned(),
+                        |index| format!("content({})", self.value(index)),
+                    )
+                };
                 w.line(call);
             }
             Primitive::Divider => Self::call(w, "HorizontalDivider", modifier),
             // Only a leaf reaches here; the containers are written above.
             _ => {}
         }
+    }
+
+    /// The padding arguments a component asked for, among the sides given.
+    fn padded(&self, element: &Element, sides: &[(&str, &str)]) -> Vec<String> {
+        sides
+            .iter()
+            .filter_map(|(name, argument)| {
+                element
+                    .attribute(name)
+                    .map(|attribute| format!("{argument} = {}", self.length(attribute)))
+            })
+            .collect()
     }
 
     /// A column, a row or a box, with the arrangement its spacing asks for.
@@ -605,24 +622,26 @@ impl View<'_> {
             parts.push(format!(".padding({})", self.length(padding)));
         }
         // One side, or a pair of them. Compose names each as an argument of the one modifier, so
-        // every side a component asks for goes in together.
-        let sides: Vec<String> = [
-            ("padding-x", "horizontal"),
-            ("padding-y", "vertical"),
-            ("padding-top", "top"),
-            ("padding-bottom", "bottom"),
-            ("padding-leading", "start"),
-            ("padding-trailing", "end"),
-        ]
-        .iter()
-        .filter_map(|(name, argument)| {
-            element
-                .attribute(name)
-                .map(|attribute| format!("{argument} = {}", self.length(attribute)))
-        })
-        .collect();
-        if !sides.is_empty() {
-            parts.push(format!(".padding({})", sides.join(", ")));
+        // every side a component asks for goes in together — but an axis and a single side are
+        // two different overloads, and there is none that takes both, so a component asking for
+        // each gets a modifier for each. Padding composes either way, which is what lets it.
+        let axes: Vec<String> = self.padded(
+            element,
+            &[("padding-x", "horizontal"), ("padding-y", "vertical")],
+        );
+        let sides: Vec<String> = self.padded(
+            element,
+            &[
+                ("padding-top", "top"),
+                ("padding-bottom", "bottom"),
+                ("padding-leading", "start"),
+                ("padding-trailing", "end"),
+            ],
+        );
+        for group in [&axes, &sides] {
+            if !group.is_empty() {
+                parts.push(format!(".padding({})", group.join(", ")));
+            }
         }
         if let Some(background) = element.attribute("background") {
             parts.push(format!(".background({})", self.value(background)));
