@@ -237,7 +237,9 @@ fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, D
 /// The call a Kotlin spelling stands for.
 fn builtin_of(name: &str) -> Option<Builtin> {
     Some(match name {
-        "size" => Builtin::Count,
+        // Kotlin spells a count two ways and Weft writes the one that reads both a string and a
+        // collection. Both are read back, because a component written by hand says either.
+        "size" | "length" | "count" => Builtin::Count,
         "isEmpty" => Builtin::IsEmpty,
         "trim" => Builtin::Trim,
         "uppercase" => Builtin::Uppercase,
