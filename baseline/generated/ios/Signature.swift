@@ -6,18 +6,18 @@ import SwiftUI
 
 struct Signature: View {
     let title: String
-    let count: Double
+    let count: Int
     let ratio: Double
     let live: Bool
     let names: [String]
     var note: String?
     let size: String
     var compact: Bool = false
-    var onPick: (String, Double) -> Void = { _ in }
+    var onPick: (String, Double) -> Void = { _, _ in }
     var onClose: () -> Void = {}
     @State private var expanded = false
 
-    private var total: Double {
+    private var total: Int {
         count + names.count
     }
 
@@ -63,35 +63,35 @@ struct Signature: View {
 // phone fails here before it fails on a tablet.
 #if DEBUG
 #Preview("Signature compact light", traits: .fixedLayout(width: 390, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.light)
 }
 #Preview("Signature compact dark", traits: .fixedLayout(width: 390, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.dark)
 }
 #Preview("Signature medium light", traits: .fixedLayout(width: 744, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.light)
 }
 #Preview("Signature medium dark", traits: .fixedLayout(width: 744, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.dark)
 }
 #Preview("Signature expanded light", traits: .fixedLayout(width: 1024, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.light)
 }
 #Preview("Signature expanded dark", traits: .fixedLayout(width: 1024, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.dark)
 }
 #Preview("Signature large light", traits: .fixedLayout(width: 1366, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.light)
 }
 #Preview("Signature large dark", traits: .fixedLayout(width: 1366, height: 800)) {
-    Signature(title: "Preview", count: 1, ratio: 1, live: true, names: [], size: "small")
+    Signature(title: "Preview", count: 3, ratio: 1, live: true, names: [], size: "small")
         .preferredColorScheme(.dark)
 }
 #endif

@@ -42,6 +42,12 @@ pub fn write(component: &Component) -> String {
         out.line(") {");
     }
     out.indented(|out| {
+        // A component that reads the same at every width says so, because the rule that holds
+        // every other component to a layout per width class has to be answerable. Kotlin has no
+        // place for a property on a function, so it is the body's first line.
+        if component.fixed_layout {
+            out.line("val weftFixedLayout = true");
+        }
         for state in &component.state {
             out.line(format!(
                 "var {} by remember {{ mutableStateOf({}) }}",
@@ -222,7 +228,13 @@ fn view(out: &mut Writer, element: &Element) {
         } else {
             "vertical"
         };
-        chain.insert(0, format!(".{way}Scroll(rememberScrollState())"));
+        let state = if element.attribute("anchor").is_some() {
+            "weftScroll"
+        } else {
+            "rememberScrollState()"
+        };
+        chain.insert(0, format!(".{way}Scroll({state})"));
+        // The chain hangs off the modifier a caller handed in, which the reader strips back off.
     }
     if !chain.is_empty() {
         arguments.push(format!("modifier = Modifier{}", chain.join("")));
@@ -288,6 +300,18 @@ fn named_arguments(element: &Element) -> Vec<String> {
     let row = element.kind.primitive() == Some(Primitive::HStack) || across;
     let mut out = Vec::new();
     for attribute in &element.attributes {
+        // Where a scroll opens is said by the arrangement that holds its content at the far end,
+        // which is how Compose says it, so it rides with the spacing rather than alone.
+        if attribute.name == "anchor" {
+            if element.attribute("spacing").is_none() {
+                out.push(format!(
+                    "{}Arrangement = Arrangement.{}",
+                    if row { "horizontal" } else { "vertical" },
+                    if row { "End" } else { "Bottom" }
+                ));
+            }
+            continue;
+        }
         if modifier_name(&attribute.name).is_some()
             || attribute.name == "slot"
             || attribute.name == "axis"
@@ -305,7 +329,14 @@ fn named_arguments(element: &Element) -> Vec<String> {
                 } else {
                     "verticalArrangement"
                 };
-                format!("{axis} = Arrangement.spacedBy({written})")
+                // A scroll that opens on its newest line holds its content at the far end, which
+                // Compose says as the second argument of the spacing it already has.
+                if element.attribute("anchor").is_some() {
+                    let held = if row { "End" } else { "Bottom" };
+                    format!("{axis} = Arrangement.spacedBy({written}, Alignment.{held})")
+                } else {
+                    format!("{axis} = Arrangement.spacedBy({written})")
+                }
             }
             "align" => {
                 let axis = if row {
@@ -394,6 +425,10 @@ fn modifier_name(name: &str) -> Option<&'static str> {
         "border-width" => Some("border-width"),
         "background" => Some("background"),
         "opacity" => Some("alpha"),
+        "rotation" => Some("rotate"),
+        // Both axes ride one modifier, and so do the three parts of a shadow.
+        "nudge-x" | "nudge-y" => Some("offset"),
+        "shadow" | "shadow-radius" => Some("shadow"),
         "radius" => Some("clip"),
         "aspect" => Some("aspectRatio"),
         "width" => Some("width"),
@@ -410,6 +445,13 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             continue;
         };
         if modifier == "border-width" {
+            continue;
+        }
+        // Both axes of a nudge ride one modifier, and so do the three parts of a shadow, so each
+        // is written once by the part that comes first.
+        if (attribute.name == "nudge-y" && element.attribute("nudge-x").is_some())
+            || attribute.name == "shadow-radius" && element.attribute("shadow").is_some()
+        {
             continue;
         }
         let Some(value) = attribute.value.base() else {
@@ -435,6 +477,38 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             "clip" => format!(".clip(RoundedCornerShape({written}))"),
             // Compose takes a fraction as a Float, and a bare number there is a Double.
             "alpha" => format!(".alpha({written}f)"),
+            // Turned once and left there, which Compose spells as a fraction of a turn's degrees.
+            "rotate" => format!(".rotate({written}f)"),
+            "offset" => {
+                let at = |name: &str| {
+                    element
+                        .attribute(name)
+                        .map_or_else(|| "0".to_owned(), |found| self::written(&found.value))
+                };
+                format!(
+                    ".offset(x = {}.dp, y = {}.dp)",
+                    at("nudge-x"),
+                    at("nudge-y")
+                )
+            }
+            // Compose takes how far a shadow spreads as an elevation and tints the lights it casts.
+            "shadow" => {
+                let at = |name: &str, fallback: &str| {
+                    element
+                        .attribute(name)
+                        .map_or_else(|| fallback.to_owned(), |found| self::written(&found.value))
+                };
+                let shape = element.attribute("radius").map_or_else(
+                    || "RectangleShape".to_owned(),
+                    |radius| format!("RoundedCornerShape({})", self::written(&radius.value)),
+                );
+                let spread = at("shadow-radius", "0");
+                let colour = at("shadow", "WeftColor.ink");
+                format!(
+                    ".shadow(elevation = {spread}.dp, shape = {shape}, \
+                     ambientColor = {colour}, spotColor = {colour})"
+                )
+            }
             // Compose puts the width first and the colour second.
             "border" => format!(".border({}.dp, {written})", border_width(element)),
             side if side.starts_with("padding-") => {

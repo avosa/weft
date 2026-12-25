@@ -12,6 +12,10 @@ struct WeftPlugin: BuildToolPlugin {
         // SwiftPM sandboxes a prebuild command's writes to the directory it owns, so the build is
         // told to write there and that directory is declared as the output.
         let output = context.pluginWorkDirectoryURL.appending(path: "Weft")
+        // Which target writes Swift is the compiler's to say, not this plugin's to assume. A
+        // package built where Weft cannot be run at plan time keeps the target Weft has always
+        // written Swift for, which is what `weftInstall` then provides.
+        let swiftTarget = describedSwiftTarget(binary: binary, root: root) ?? "ios"
 
         return [
             .prebuildCommand(
@@ -20,12 +24,33 @@ struct WeftPlugin: BuildToolPlugin {
                 arguments: [
                     "--root", root.path(),
                     "build",
-                    "--target", "ios",
+                    "--target", swiftTarget,
                     "--out", output.path(),
                 ],
                 outputFilesDirectory: output
             )
         ]
+    }
+
+    /// The target this build writes Swift for, read from the one build description.
+    ///
+    /// Asked of the compiler rather than guessed: a project that writes Swift for a target of its
+    /// own — a package for another Apple platform, say — is described, and this reads it.
+    private func describedSwiftTarget(binary: URL, root: URL) -> String? {
+        let process = Process()
+        process.executableURL = binary
+        process.arguments = ["--root", root.path(), "project", "describe", "--json"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let said = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0,
+              let parsed = try? JSONSerialization.jsonObject(with: said) as? [String: Any],
+              let targets = parsed["targets"] as? [[String: Any]]
+        else { return nil }
+        return targets.first { $0["extension"] as? String == "swift" }?["id"] as? String
     }
 
     /// The directory holding weft.config, searching the package and every parent.

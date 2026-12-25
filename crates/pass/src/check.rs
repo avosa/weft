@@ -7,8 +7,8 @@ use std::path::Path;
 
 use diag::{Code, Diagnostic, Span};
 use ir::{
-    Action, BinaryOp, Binding, Component, Element, ElementKind, Expr, Node, Primitive, TextPart,
-    Value, Width,
+    Action, BinaryOp, Binding, Builtin, Component, Element, ElementKind, Expr, Node, Primitive,
+    TextPart, Value, Width,
 };
 
 use crate::adapter::Adapters;
@@ -54,6 +54,11 @@ pub fn check(
     };
 
     checker.check_state(component);
+    // A derived value's own expression is checked too: it is where the arithmetic lives, and a
+    // mixed one there reaches every platform exactly as a mixed one in the tree would.
+    for computed in &component.computed {
+        checker.check_number_comparisons(&computed.expr);
+    }
     give_computed_types(component);
     checker.resolve_tree(&mut component.body, &mut Vec::new());
     checker.check_tree(&component.body, None);
@@ -222,6 +227,7 @@ impl Checker<'_> {
         });
 
         self.check_enum_comparisons(expr);
+        self.check_number_comparisons(expr);
 
         for (name, span) in unknown {
             let mut candidates: Vec<&str> = self.declared.iter().map(String::as_str).collect();
@@ -293,6 +299,114 @@ impl Checker<'_> {
                 None => diagnostic.help(format!("it holds {}", cases.join(" or "))),
             };
             self.diagnostics.push(diagnostic);
+        }
+    }
+
+    /// A fractional value and a whole one in the same expression.
+    ///
+    /// Swift widens a literal where it can and refuses two named values of different kinds; Kotlin
+    /// refuses both. Weft picks neither platform's rule: the expression is asked to say which
+    /// number it means, because a conversion invented here is a conversion nobody wrote.
+    fn check_number_comparisons(&mut self, expr: &Expr) {
+        let mut wrong: Vec<(String, String, Span)> = Vec::new();
+        expr.visit(&mut |inner| {
+            let Expr::Binary {
+                left, right, span, ..
+            } = inner
+            else {
+                return;
+            };
+            let (left, right) = (self.number_kind(left), self.number_kind(right));
+            if let (Some(one), Some(other)) = (left, right)
+                && one.0 != other.0
+            {
+                let (fractional, whole) = if one.0 == Kind::Fractional {
+                    (one.1, other.1)
+                } else {
+                    (other.1, one.1)
+                };
+                wrong.push((fractional, whole, *span));
+            }
+        });
+
+        for (fractional, whole, span) in wrong {
+            self.diagnostics.push(
+                Diagnostic::error(Code::WholeAgainstFractional)
+                    .message(format!(
+                        "`{fractional}` holds a fractional value and `{whole}` holds a whole one"
+                    ))
+                    .at(self.path(), span, "written here")
+                    .help(
+                        "give both the same kind of number: write a whole literal with its point, \
+                         or declare the value as the kind it is used as",
+                    ),
+            );
+        }
+    }
+
+    /// Which kind of number an expression is, where that can be known, and how to name it.
+    ///
+    /// Only what is certain: a literal, or a value whose type the component declared. Anything
+    /// else — a call, a token, a conditional — is left alone rather than guessed at.
+    fn number_kind(&self, expr: &Expr) -> Option<(Kind, String)> {
+        match expr {
+            Expr::Int { value, .. } => Some((Kind::Whole, value.to_string())),
+            Expr::Number { value, .. } => Some((Kind::Fractional, value.to_string())),
+            // A collection's length is a whole number on every platform.
+            Expr::Call {
+                builtin: Builtin::Count,
+                receiver,
+                ..
+            } => Some((
+                Kind::Whole,
+                match receiver.as_ref() {
+                    Expr::Ref { name, .. } => format!("{name}.count"),
+                    _ => "a count".to_owned(),
+                },
+            )),
+            Expr::Ref { name, path, .. } if path.is_empty() => self
+                .types
+                .iter()
+                .find(|(known, _)| known == name)
+                .and_then(|(_, ty)| match ty {
+                    ir::Type::Int => Some((Kind::Whole, name.clone())),
+                    ir::Type::Number => Some((Kind::Fractional, name.clone())),
+                    _ => None,
+                }),
+            _ => None,
+        }
+    }
+
+    /// A property whose value is a name holds one from a fixed set.
+    ///
+    /// Each platform writes the name as a member of its own enumeration, so a name outside the set
+    /// compiles into a member that does not exist: the native compiler catches it, in generated
+    /// code nobody wrote, a long way from the line that caused it. It is caught here instead.
+    fn check_keywords(&mut self, element: &Element) {
+        for attribute in &element.attributes {
+            let Some(allowed) = keywords_for(&attribute.name) else {
+                continue;
+            };
+            for (_, value) in attribute.value.entries() {
+                let Value::Keyword { keyword } = value else {
+                    continue;
+                };
+                let plain = keyword.to_lowercase().replace(['-', '_'], "");
+                if allowed
+                    .iter()
+                    .any(|known| known.to_lowercase().replace(['-', '_'], "") == plain)
+                {
+                    continue;
+                }
+                let mut diagnostic = Diagnostic::error(Code::KeywordUnknown)
+                    .message(format!("`{}` does not hold `{keyword}`", attribute.name))
+                    .at(self.path(), attribute.span, "written here");
+                diagnostic = match diag::closest(keyword, allowed.iter().copied()) {
+                    Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                    None => diagnostic.help(format!("it holds {}", allowed.join(", "))),
+                };
+                self.diagnostics.push(diagnostic);
+            }
         }
     }
 
@@ -450,6 +564,7 @@ impl Checker<'_> {
 
     /// Check one element: what it is, what it takes, and what it tells a screen reader.
     fn check_element(&mut self, element: &Element, parent: Option<Primitive>) {
+        self.check_keywords(element);
         match &element.kind {
             ElementKind::Component { name } if name != "template" => {
                 // A name is either another component in the project or an adapter the app writes.
@@ -921,4 +1036,48 @@ fn uses(component: &Component, names: &[&str]) -> Vec<String> {
         }
     });
     found
+}
+
+/// Which kind of number a value is: one a platform counts with, or one it measures with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A whole number, which every platform spells as an integer.
+    Whole,
+    /// A fractional one, which every platform spells as a double.
+    Fractional,
+}
+
+/// Every name a property holds, where the property holds a fixed set of them.
+///
+/// A property that is not here takes a value rather than a name, or takes a name whose set is the
+/// app's own — a prop of its own fixed cases, which `check_enum_comparisons` holds instead.
+fn keywords_for(name: &str) -> Option<&'static [&'static str]> {
+    Some(match name {
+        "fit" => &["fill", "fit"],
+        "axis" => &["horizontal", "vertical"],
+        "anchor" => &["top", "bottom", "leading", "trailing"],
+        "weight" => &[
+            "thin",
+            "ultraLight",
+            "light",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "heavy",
+            "black",
+        ],
+        "align" => &[
+            "leading",
+            "trailing",
+            "center",
+            "top",
+            "bottom",
+            "topLeading",
+            "topTrailing",
+            "bottomLeading",
+            "bottomTrailing",
+        ],
+        _ => return None,
+    })
 }

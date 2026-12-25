@@ -73,41 +73,49 @@ class WeftPlugin : Plugin<Project> {
         val root = extension.root.map { it.asFile }.orElse(project.provider { findRoot(project) })
         val binary = extension.binary.orElse(root.map { findBinary(it) })
 
+        // One question to the compiler, answered once at configuration time: what this project
+        // reads, and where this target writes. Nothing below works either out for itself.
+        val described = project.provider { Description.read(binary.get(), root.get()) }
+
         val task = project.tasks.register("weftGenerate", WeftGenerate::class.java) {
             group = "weft"
             description = "Generates Jetpack Compose from the shared Weft components."
             this.root.set(root.map { it.absolutePath })
             this.binary.set(binary)
-            // Every Weft source, the tokens and the adapters: a change in any of them changes
-            // what is generated.
+            // Exactly what Weft reads, named by the compiler. A tree over the whole root would
+            // track the generated output as an input of itself, and the task would never be up to
+            // date; a guess at the extensions would miss a language the compiler learns next.
             sources.from(
-                // Exactly what Weft reads, in the directories weft.config names: a tree over the
-                // whole root would track the generated output as an input of itself, and the task
-                // would never be up to date.
-                root.map { directory ->
-                    project.files(
-                        File(directory, "weft.config"),
-                        *componentDirectories(directory)
-                            .map { source ->
-                                project.fileTree(source) {
-                                    include("**/*.ui.vue", "**/*.ui.swift", "**/*.ui.kt")
-                                }
-                            }
-                            .toTypedArray(),
-                        project.fileTree(directory) {
-                            include("tokens*.json", "adapters/*.toml")
-                        },
-                    )
+                project.provider {
+                    val facts = described.orNull
+                    if (facts == null) {
+                        // No Weft to ask yet. `weftInstall` fixes that; until it runs, the task
+                        // watches what Weft has always placed by default.
+                        project.files(
+                            File(root.get(), "weft.config"),
+                            project.fileTree(root.get()) {
+                                include("weft/components/**", "tokens*.json", "adapters/*.toml")
+                            },
+                        )
+                    } else {
+                        project.files(
+                            *facts.watched.filter { it.isFile }.toTypedArray(),
+                            *facts.componentDirectories
+                                .map { project.fileTree(it) }
+                                .toTypedArray(),
+                        )
+                    }
                 }
             )
             this.output.set(
                 extension.output.orElse(
                     // Where the generated source lands is relative to the project weft.config
                     // belongs to, which is not always the module being built.
-                    root.map { directory ->
-                        project.layout.projectDirectory.dir(
-                            File(directory, outputDirectory(directory)).absolutePath
-                        )
+                    project.provider {
+                        val facts = described.orNull
+                        val directory = facts?.root ?: root.get()
+                        val out = facts?.output ?: "generated/android"
+                        project.layout.projectDirectory.dir(File(directory, out).absolutePath)
                     }
                 )
             )
@@ -136,47 +144,6 @@ class WeftPlugin : Plugin<Project> {
             "Weft: no weft.config in ${project.projectDir} or any parent directory. " +
                 "Run `weft init` at the root of your repository."
         )
-    }
-
-    /**
-     * Where weft.config says this target's generated source goes.
-     *
-     * Weft's own fallback is `generated/<target>`, and this matches it, so a project that places
-     * nothing still has one answer rather than two.
-     */
-    private fun outputDirectory(root: File): String {
-        val config = File(root, "weft.config")
-        if (!config.isFile) return "generated/android"
-        var inOutput = false
-        for (line in config.readLines()) {
-            val trimmed = line.trim()
-            if (trimmed.startsWith("[")) {
-                inOutput = trimmed == "[output]"
-                continue
-            }
-            if (!inOutput) continue
-            val match = Regex("""^android\s*=\s*"([^"]+)"""").find(trimmed) ?: continue
-            return match.groupValues[1]
-        }
-        return "generated/android"
-    }
-
-    /**
-     * The directories weft.config says hold components, so a change to one re-runs the task and a
-     * change to anything else does not. A project that names none keeps Weft's own default.
-     */
-    private fun componentDirectories(root: File): List<File> {
-        val config = File(root, "weft.config")
-        val fallback = listOf(File(root, "weft/components"))
-        if (!config.isFile) return fallback
-        for (line in config.readLines()) {
-            val match = Regex("""^\s*components\s*=\s*\[(.*)]""").find(line) ?: continue
-            val named = Regex(""""([^"]+)"""").findAll(match.groupValues[1])
-                .map { File(root, it.groupValues[1]) }
-                .toList()
-            if (named.isNotEmpty()) return named
-        }
-        return fallback
     }
 
     /** The binary to run: the WEFT variable, the project-local toolchain, then PATH. */

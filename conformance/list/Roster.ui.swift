@@ -8,7 +8,7 @@ struct Roster: WeftComponent {
 
   var body: some View {
     VStack(spacing: WeftSpace.sm) {
-      if total == 0 {
+      if total == 0.0 {
         Text("None yet")
           .weftType(WeftType.body)
           .foregroundStyle(WeftColor.inkMuted)

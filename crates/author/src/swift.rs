@@ -86,6 +86,12 @@ fn members(out: &mut Writer, component: &Component) {
             |out| out.line(expression(&computed.expr, SWIFT)),
         );
     }
+    // A component that reads the same at every width says so, because the rule that holds every
+    // other component to a layout per width class has to be answerable.
+    if component.fixed_layout {
+        out.blank();
+        out.line("static let weftFixedLayout = true");
+    }
 }
 
 /// One node of the view tree.
@@ -166,8 +172,11 @@ fn view(out: &mut Writer, element: &Element) {
         arguments.push(text(parts));
     }
     for attribute in &element.attributes {
-        // Which way a scroll goes rides in its call without a label, the way SwiftUI writes it.
-        if attribute.name == "axis" && element.kind.primitive() == Some(ir::Primitive::Scroll) {
+        // Which way a scroll goes rides in its call without a label, the way SwiftUI writes it,
+        // and so does the name of a slot: `Slot("mark")` is what a person writes.
+        if (attribute.name == "axis" && element.kind.primitive() == Some(ir::Primitive::Scroll))
+            || (attribute.name == "name" && element.kind.primitive() == Some(ir::Primitive::Slot))
+        {
             arguments.push(written(&attribute.value));
         } else if let Some(label) = argument_label(&attribute.name) {
             arguments.push(format!("{label}: {}", written(&attribute.value)));
@@ -265,6 +274,14 @@ fn modifiers(element: &Element) -> Vec<String> {
         {
             continue;
         }
+        // Where a scroll opens is a modifier of its own, named as `SwiftUI` names it.
+        if attribute.name == "anchor" {
+            out.push(format!(
+                ".defaultScrollAnchor({})",
+                written(&attribute.value)
+            ));
+            continue;
+        }
         if let Some(Value::Width { width }) = attribute.value.base() {
             out.push(if attribute.name == "height" {
                 frame_height(width)
@@ -300,12 +317,19 @@ fn modifiers(element: &Element) -> Vec<String> {
             "line-spacing" => format!(".lineSpacing({written})"),
             "tracking" => format!(".tracking({written})"),
             "opacity" => format!(".opacity({written})"),
+            "rotation" => format!(".weftTurn({written})"),
+            // Both axes ride one modifier, so whichever comes first writes the whole of it.
+            "nudge-x" => nudged(element),
+            "nudge-y" if element.attribute("nudge-x").is_none() => nudged(element),
+
+            "shadow" => shadowed(element),
             "aspect" => format!(".aspectRatio({written}, contentMode: .fill)"),
             "radius" => format!(".clipShape(.rect(cornerRadius: {written}))"),
             "border" => format!(".weftBorder({written}, width: {})", border_width(element)),
             // The width rides with the colour it draws, and the value a motion follows rides
             // with the motion itself.
-            "border-width" | "motion-value" => String::new(),
+            // Each of these rides with the attribute it belongs to, so none is written twice.
+            "border-width" | "motion-value" | "shadow-radius" | "nudge-y" => String::new(),
             other => format!(".{}({written})", emit::lower_camel(other)),
         });
     }
@@ -477,4 +501,28 @@ fn swift_edge(name: &str) -> &'static str {
         "padding-y" => "vertical",
         _ => "horizontal",
     }
+}
+
+/// How far something sits from where the layout put it, written once for both axes.
+fn nudged(element: &Element) -> String {
+    let at = |name: &str| {
+        element
+            .attribute(name)
+            .map_or_else(|| "0".to_owned(), |found| written(&found.value))
+    };
+    format!(".weftNudge(x: {}, y: {})", at("nudge-x"), at("nudge-y"))
+}
+
+/// The depth under something, written as the one modifier that carries all of it.
+fn shadowed(element: &Element) -> String {
+    let at = |name: &str, fallback: &str| {
+        element
+            .attribute(name)
+            .map_or_else(|| fallback.to_owned(), |found| written(&found.value))
+    };
+    format!(
+        ".weftShadow(color: {}, radius: {})",
+        at("shadow", "WeftColor.ink"),
+        at("shadow-radius", "0")
+    )
 }

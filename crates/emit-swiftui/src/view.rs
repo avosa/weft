@@ -230,25 +230,73 @@ impl View<'_> {
                 );
                 self.container(w, element, &head, "}", modifiers);
             }
-            Primitive::Scroll => {
-                let axis = element
-                    .attribute("axis")
-                    .map(|a| format!("(.{})", keyword_of(a)))
-                    .unwrap_or_default();
-                self.container(w, element, &format!("ScrollView{axis} {{"), "}", modifiers);
-            }
+            Primitive::Scroll => self.scroll(w, element, modifiers),
             // The children a caller passed, which `SwiftUI` takes as a view-building property.
             Primitive::Slot => {
-                // A slot the caller fills once per item takes that item's place with it.
-                let call = element.attribute("index").map_or_else(
-                    || "content".to_owned(),
-                    |index| format!("content({})", self.value(index)),
-                );
+                // A slot the caller fills once per item takes that item's place with it, and a
+                // slot with a name is its own property, filled on its own at the call site.
+                let call = if let Some(name) = element.slot_name() {
+                    format!("{name}()")
+                } else {
+                    element.attribute("index").map_or_else(
+                        || "content".to_owned(),
+                        |index| format!("content({})", self.value(index)),
+                    )
+                };
                 Self::leaf(w, &call, modifiers);
             }
             Primitive::Spacer => Self::leaf(w, "Spacer()", modifiers),
             Primitive::Divider => Self::leaf(w, "Divider()", modifiers),
         }
+    }
+
+    /// One of the three ways something is placed where the layout did not put it, or given depth.
+    fn placed(&self, element: &Element, attribute: &ir::Attribute) -> String {
+        match attribute.name.as_str() {
+            "rotation" => format!(".rotationEffect(.degrees({}))", self.value(attribute)),
+            "shadow" => self.shadowed(element, attribute),
+            _ => self.nudged(element),
+        }
+    }
+
+    /// How far something sits from where the layout put it, on both axes at once.
+    fn nudged(&self, element: &Element) -> String {
+        let at = |name: &str| {
+            element
+                .attribute(name)
+                .map_or_else(|| "0".to_owned(), |found| self.value(found))
+        };
+        format!(".offset(x: {}, y: {})", at("nudge-x"), at("nudge-y"))
+    }
+
+    /// The depth under something: a colour, how far it spreads, and how far down it falls.
+    fn shadowed(&self, element: &Element, colour: &ir::Attribute) -> String {
+        let at = |name: &str, fallback: &str| {
+            element
+                .attribute(name)
+                .map_or_else(|| fallback.to_owned(), |found| self.value(found))
+        };
+        format!(
+            ".shadow(color: {}, radius: {})",
+            self.value(colour),
+            at("shadow-radius", "0")
+        )
+    }
+
+    /// A scroll, and where it opens.
+    ///
+    /// At the top it stays where the reader left it; at the bottom it opens on the newest line and
+    /// follows it as more arrive, which is what a live room's lane is.
+    fn scroll(&self, w: &mut Writer, element: &Element, modifiers: &[String]) {
+        let axis = element
+            .attribute("axis")
+            .map(|a| format!("(.{})", keyword_of(a)))
+            .unwrap_or_default();
+        let mut modifiers = modifiers.to_vec();
+        if let Some(anchor) = element.attribute("anchor") {
+            modifiers.push(format!(".defaultScrollAnchor(.{})", keyword_of(anchor)));
+        }
+        self.container(w, element, &format!("ScrollView{axis} {{"), "}", &modifiers);
     }
 
     /// A registered component or an extern, in whatever it was declared as on iOS.
@@ -372,8 +420,9 @@ impl View<'_> {
                 // Already written into the element's own call, or riding with another attribute.
                 // Said in the call rather than as a modifier, or said by something else: the
                 // value a motion follows rides with the motion itself.
-                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
-                | "index" | "columns" | "border-width" | "motion-value" => {}
+                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "anchor" | "key"
+                | "slot" | "index" | "columns" | "border-width" | "motion-value"
+                | "shadow-radius" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
@@ -420,6 +469,14 @@ impl View<'_> {
                     ));
                 }
                 "opacity" => out.push(format!(".opacity({})", self.value(attribute))),
+                // Where it is drawn relative to where the layout put it, and the depth under it.
+                // Both axes of a nudge ride one modifier, so the first of them writes it.
+                // The second axis of a nudge says nothing: the first already wrote both.
+                "nudge-y" if element.attribute("nudge-x").is_some() => {}
+                "rotation" | "nudge-x" | "nudge-y" | "shadow" => {
+                    out.push(self.placed(element, attribute));
+                }
+
                 // What moves when something changes. The value rides with it, because SwiftUI
                 // animates a change rather than a view.
                 "motion" => {

@@ -5,6 +5,13 @@ package androidx.compose.ui.unit
 data class Dp(val value: Float) : Comparable<Dp> {
     override fun compareTo(other: Dp): Int = value.compareTo(other.value)
 
+    // A nudge goes either way, so a length does too.
+    operator fun unaryMinus(): Dp = Dp(-value)
+
+    operator fun plus(other: Dp): Dp = Dp(value + other.value)
+
+    operator fun minus(other: Dp): Dp = Dp(value - other.value)
+
     companion object {
         val Unspecified = Dp(Float.NaN)
     }

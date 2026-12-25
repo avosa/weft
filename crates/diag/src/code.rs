@@ -167,6 +167,16 @@ codes! {
          anything else is a comparison that is always false on every platform.\n\nThe message \
          names the cases it does hold.";
 
+    WholeAgainstFractional = 310, "a fractional value and a whole one in one expression",
+        "Swift reads `amount == 0` against a fractional value by widening the literal, and Kotlin          reads the same line as a type error. Rather than pick one platform's rule and quietly          apply it to the other, Weft asks for the comparison to say which number it means.\n\nWrite          the literal as the fractional it stands for: `0.0` rather than `0`.";
+
+    KeywordUnknown = 311, "this is not one of the names this property holds",
+        "A property whose value is a name holds one from a fixed set, and each platform writes it \
+         as a member of its own enumeration. A name outside the set compiles into a member that \
+         does not exist — which the native compiler would catch, in generated code nobody wrote, \
+         long after the line that caused it.\n\nThe message names every word the property \
+         holds.";
+
     // Tokens and adapters.
     UnknownToken = 400, "no token has this name",
         "Token names come from the DTCG file named in `[design] tokens`. The message suggests the \

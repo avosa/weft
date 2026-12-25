@@ -32,6 +32,12 @@ pub struct Options {
     ///
     /// A build tool that sandboxes its writes, as `SwiftPM` does, hands a directory it owns.
     pub out: Option<PathBuf>,
+    /// Generate only these components, rather than every one the project holds.
+    ///
+    /// A development server knows which sources moved, so it asks for those. Empty means every
+    /// component, which is what a plain `weft build` asks for. A target's support files are
+    /// written either way: they name every component, so any change can reach them.
+    pub changed: std::collections::BTreeSet<String>,
 }
 
 impl Options {
@@ -55,6 +61,14 @@ pub struct Written {
 }
 
 impl Written {
+    /// Take in what another target wrote, so one build reports the whole of it.
+    fn absorb(&mut self, other: Self) {
+        self.created.extend(other.created);
+        self.changed.extend(other.changed);
+        self.unchanged.extend(other.unchanged);
+        self.detached.extend(other.detached);
+    }
+
     /// Whether anything would be written or rewritten.
     pub fn is_stale(&self) -> bool {
         !self.created.is_empty() || !self.changed.is_empty()
@@ -159,58 +173,21 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
     let mut written = Written::default();
     let mut failures = Report::new();
 
-    for target in targets {
-        let Some(emitter) = loaded.registry.emitter(target) else {
-            continue;
-        };
-        let directory = output_for(loaded, target, options);
-
-        let support = SupportContext {
-            config: &loaded.weft.config,
-            tokens: &loaded.tokens,
-            adapters: &loaded.adapters,
-            components: &loaded.components,
-            weft_version: crate::WEFT_VERSION,
-        };
-        match emitter.emit_support(&support) {
-            Ok(files) => place(
-                &directory,
-                &files,
-                options,
-                &owned,
-                &mut written,
-                &mut failures,
-            ),
-            Err(problems) => failures.extend(problems),
-        }
-
-        for component in &loaded.components {
-            let siblings: Vec<ir::Component> = loaded
-                .components
-                .iter()
-                .filter(|other| other.name != component.name)
-                .cloned()
-                .collect();
-            let context = Context {
-                component,
-                config: &loaded.weft.config,
-                tokens: &loaded.tokens,
-                adapters: &loaded.adapters,
-                siblings: &siblings,
-                weft_version: crate::WEFT_VERSION,
-            };
-            match emitter.emit(&context) {
-                Ok(files) => place(
-                    &directory,
-                    &files,
-                    options,
-                    &owned,
-                    &mut written,
-                    &mut failures,
-                ),
-                Err(problems) => failures.extend(problems),
-            }
-        }
+    // Targets share nothing: each reads the same components and writes into its own directory, so
+    // each gets a thread and the results are joined in the order the project lists them.
+    let outcomes: Vec<(Written, Report)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = targets
+            .iter()
+            .map(|target| scope.spawn(|| one_target(loaded, target, options, &owned)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap_or_default())
+            .collect()
+    });
+    for (one, problems) in outcomes {
+        written.absorb(one);
+        failures.absorb(problems);
     }
 
     if options.write_ir {
@@ -218,6 +195,7 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
         let files: Vec<Generated> = loaded
             .components
             .iter()
+            .filter(|component| wanted(options, &component.name))
             .map(|component| {
                 Generated::new(
                     format!("{}.ir.json", component.name),
@@ -235,6 +213,75 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
         );
     }
 
+    (written, failures)
+}
+
+/// Whether this build was asked for the component of this name.
+fn wanted(options: &Options, name: &str) -> bool {
+    options.changed.is_empty() || options.changed.contains(name)
+}
+
+/// Everything one target writes: its support files, and a file per component asked for.
+fn one_target(
+    loaded: &check::Project,
+    target: &Target,
+    options: &Options,
+    owned: &Owned<'_>,
+) -> (Written, Report) {
+    let mut written = Written::default();
+    let mut failures = Report::new();
+    let Some(emitter) = loaded.registry.emitter(target) else {
+        return (written, failures);
+    };
+    let directory = output_for(loaded, target, options);
+
+    let support = SupportContext {
+        config: &loaded.weft.config,
+        tokens: &loaded.tokens,
+        adapters: &loaded.adapters,
+        components: &loaded.components,
+        weft_version: crate::WEFT_VERSION,
+    };
+    match emitter.emit_support(&support) {
+        Ok(files) => place(
+            &directory,
+            &files,
+            options,
+            owned,
+            &mut written,
+            &mut failures,
+        ),
+        Err(problems) => failures.extend(problems),
+    }
+
+    // A component is held to its siblings' props and events, so every component is a sibling of
+    // the one being written even when this build writes only some of them.
+    let siblings = loaded.components.as_slice();
+    for component in loaded
+        .components
+        .iter()
+        .filter(|one| wanted(options, &one.name))
+    {
+        let context = Context {
+            component,
+            config: &loaded.weft.config,
+            tokens: &loaded.tokens,
+            adapters: &loaded.adapters,
+            siblings,
+            weft_version: crate::WEFT_VERSION,
+        };
+        match emitter.emit(&context) {
+            Ok(files) => place(
+                &directory,
+                &files,
+                options,
+                owned,
+                &mut written,
+                &mut failures,
+            ),
+            Err(problems) => failures.extend(problems),
+        }
+    }
     (written, failures)
 }
 
@@ -315,11 +362,87 @@ fn place(
             );
             continue;
         }
-        if let Err(error) = std::fs::write(&path, &file.text) {
+        if let Err(error) = write_atomically(&path, &file.text) {
             failures.push(
                 diag::Diagnostic::error(diag::Code::ConfigInvalid)
                     .message(format!("{} could not be written: {error}", path.display())),
             );
         }
+    }
+}
+
+/// Write a file by writing a neighbour and renaming it over the original.
+///
+/// A build that is killed halfway through a write would otherwise leave half a file behind, which
+/// the next compile reads as a source and the compiler it feeds reads as a syntax error. A rename
+/// within one directory is atomic on every file system these apps are built on, so a reader sees
+/// either the file that was there or the whole new one.
+fn write_atomically(path: &Path, text: &str) -> std::io::Result<()> {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return std::fs::write(path, text);
+    };
+    let neighbour = path.with_file_name(format!(".{name}.weft-writing"));
+    std::fs::write(&neighbour, text)?;
+    match std::fs::rename(&neighbour, path) {
+        Ok(()) => Ok(()),
+        Err(error) => {
+            let _ = std::fs::remove_file(&neighbour);
+            Err(error)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A directory of this test's own, named so two runs never share one.
+    fn root_for(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "weft-build-{name}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a temporary directory");
+        dir
+    }
+
+    /// A reader of a half-written file reads a syntax error, so nothing half-written is ever
+    /// under the name a reader looks at.
+    #[test]
+    fn a_write_leaves_no_neighbour_behind() {
+        let root = root_for("atomic");
+        let path = root.join("Card.swift");
+        write_atomically(&path, "struct Card {}").expect("the file is written");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("it is there"),
+            "struct Card {}"
+        );
+        write_atomically(&path, "struct Card { let said: String }").expect("and written again");
+        assert_eq!(
+            std::fs::read_to_string(&path).expect("it is still there"),
+            "struct Card { let said: String }"
+        );
+        let left: Vec<String> = std::fs::read_dir(&root)
+            .expect("the directory is readable")
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains("weft-writing"))
+            .collect();
+        assert!(left.is_empty(), "a neighbour was left behind: {left:?}");
+    }
+
+    /// A build narrowed to nothing is a build of everything, which is what `weft build` asks for.
+    #[test]
+    fn narrowing_to_nothing_asks_for_everything() {
+        let everything = Options::default();
+        assert!(wanted(&everything, "Card"));
+        let only_other = Options {
+            changed: ["Panel".to_owned()].into_iter().collect(),
+            ..Options::default()
+        };
+        assert!(!wanted(&only_other, "Card"));
+        assert!(wanted(&only_other, "Panel"));
     }
 }

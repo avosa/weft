@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
   title: string
-  count: number
+  count: Whole
   ratio: number
   live: boolean
   names: string[]

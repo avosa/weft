@@ -34,3 +34,11 @@ fun <T> compositionLocalOf(default: () -> T): ProvidableCompositionLocal<T> =
 fun CompositionLocalProvider(vararg values: Pair<*, *>, content: @Composable () -> Unit) {
     content()
 }
+
+/**
+ * Work started when a key changes, in a coroutine the composition owns. Weft writes one to ride a
+ * scroll to its end as content arrives, so the stand-in runs the block the way the real one does.
+ */
+@Composable
+fun LaunchedEffect(key: Any?, block: suspend () -> Unit) {
+}

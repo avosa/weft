@@ -191,7 +191,7 @@ impl Template<'_> {
                 let mut inner = element.clone();
                 inner
                     .attributes
-                    .retain(|a| a.name == "index" || a.name == "slot");
+                    .retain(|a| a.name == "index" || a.name == "slot" || a.name == "name");
                 let mut box_element = Element::new(element.kind.clone(), element.span);
                 box_element.kind = ir::ElementKind::Primitive {
                     primitive: Primitive::VStack,
@@ -308,6 +308,10 @@ impl Template<'_> {
                 {
                     class.push_str(" weft-scroll-across");
                 }
+                // A scroll that opens on its newest line and follows it.
+                if primitive == Primitive::Scroll && element.attribute("anchor").is_some() {
+                    class.push_str(" weft-scroll-newest");
+                }
                 attributes.push(Written::plain("class", class));
             }
             // A slot the caller fills once per item names that item, which is how Vue hands a
@@ -316,6 +320,13 @@ impl Template<'_> {
                 && let Some(index) = element.attribute("index")
             {
                 attributes.push(Written::bound("index", Self::value(index)));
+            }
+            // A named slot is a named slot in Vue too, which is what the whole idea is borrowed
+            // from: `<template #mark>` fills it at the call site.
+            if primitive == Primitive::Slot
+                && let Some(name) = element.slot_name()
+            {
+                attributes.push(Written::plain("name", name));
             }
             if primitive == Primitive::Button {
                 attributes.push(Written::plain("type", "button"));
@@ -375,18 +386,118 @@ impl Template<'_> {
     }
 
     /// Every style entry an element's attributes ask for, and the plain attributes among them.
+    /// One property of how text is set, named after itself.
+    fn typeset(attribute: &Attribute) -> String {
+        match attribute.name.as_str() {
+            "weight" => format!("'font-weight': {}", css_weight(attribute)),
+            "columns" => format!("'--weft-columns': {}", Self::value(attribute)),
+            "line-spacing" | "tracking" => Self::spaced(attribute),
+            _ => format!("'font': {}", Self::value(attribute)),
+        }
+    }
+
+    /// A turn and a nudge as one transform, which is how the browser takes both.
+    fn transformed(element: &Element) -> String {
+        let mut pieces: Vec<Piece> = Vec::new();
+        if element.attribute("nudge-x").is_some() || element.attribute("nudge-y").is_some() {
+            pieces.push(Piece::Fixed("translate(".to_owned()));
+            pieces.push(Self::length_piece(element, "nudge-x"));
+            pieces.push(Piece::Fixed("px, ".to_owned()));
+            pieces.push(Self::length_piece(element, "nudge-y"));
+            pieces.push(Piece::Fixed("px)".to_owned()));
+        }
+        if element.attribute("rotation").is_some() {
+            if !pieces.is_empty() {
+                pieces.push(Piece::Fixed(" ".to_owned()));
+            }
+            pieces.push(Piece::Fixed("rotate(".to_owned()));
+            pieces.push(Self::length_piece(element, "rotation"));
+            pieces.push(Piece::Fixed("deg)".to_owned()));
+        }
+        Self::joined("transform", &pieces)
+    }
+
+    /// The depth under something, as the one property the browser takes it as.
+    fn shadowed(element: &Element, colour: &Attribute) -> String {
+        // Where a shadow falls is each platform's own: the browser's own convention is straight
+        // down from the thing, which is what no offset and a spread says.
+        let pieces = vec![
+            Piece::Fixed("0 0 ".to_owned()),
+            Self::length_piece(element, "shadow-radius"),
+            Piece::Fixed("px ".to_owned()),
+            Piece::written(Self::value(colour)),
+        ];
+        Self::joined("box-shadow", &pieces)
+    }
+
+    /// One part of a built property: the value where the element carries it, and zero where not.
+    fn length_piece(element: &Element, name: &str) -> Piece {
+        element.attribute(name).map_or_else(
+            || Piece::Fixed("0".to_owned()),
+            |found| Piece::written(Self::value(found)),
+        )
+    }
+
+    /// One property built from several parts, as a plain string where every part is fixed.
+    ///
+    /// A template around values that never change is work the browser repeats on every render for
+    /// one answer, so it is only written where something in it actually changes.
+    fn joined(property: &str, pieces: &[Piece]) -> String {
+        if pieces.iter().all(Piece::is_fixed) {
+            let built: String = pieces.iter().map(Piece::plain).collect();
+            return format!("'{property}': '{built}'");
+        }
+        let built: String = pieces
+            .iter()
+            .map(|piece| match piece {
+                Piece::Fixed(text) => text.clone(),
+                Piece::Changing(written) => format!("${{{written}}}"),
+            })
+            .collect();
+        format!("'{property}': `{built}`")
+    }
+
+    /// A hairline as one CSS property: one plain string where both the width and the colour are
+    /// fixed, and a template only where something in it actually changes.
+    fn bordered(element: &Element, attribute: &Attribute) -> String {
+        let width = element
+            .attribute("border-width")
+            .map_or_else(|| "1".to_owned(), Self::value);
+        let colour = Self::value(attribute);
+        if width.chars().all(|c| c.is_ascii_digit())
+            && colour.starts_with('\'')
+            && colour.ends_with('\'')
+        {
+            format!("'border': '{width}px solid {}'", colour.trim_matches('\''))
+        } else {
+            format!("'border': `${{{width}}}px solid ${{{colour}}}`")
+        }
+    }
+
     fn styled(element: &Element) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
         // A stack aligns its children across the cross axis; a paragraph aligns its own lines.
         let is_text = element.kind.primitive() == Some(Primitive::Text);
         let mut style: Vec<String> = Vec::new();
-        for attribute in &element.attributes {
+        // One transform carries a turn and a nudge together, so it is written once.
+        let mut said_transform = false;
+        // A slot's name is the slot's own, written where the element is opened; nothing further
+        // is said about it here.
+        let is_slot = element.kind.primitive() == Some(Primitive::Slot);
+        for attribute in element
+            .attributes
+            .iter()
+            .filter(|attribute| !(is_slot && attribute.name == "name"))
+        {
             match (is_primitive, attribute.name.as_str()) {
                 // Nothing of their own: a slot is the arm's, a width rides with its colour, and
                 // which way a scroll goes is already the class it carries.
-                (_, "slot" | "key" | "index" | "border-width" | "motion-value")
-                | (true, "axis") => {}
+                (
+                    _,
+                    "slot" | "key" | "index" | "border-width" | "motion-value" | "shadow-radius",
+                )
+                | (true, "axis" | "anchor") => {}
 
                 (
                     true,
@@ -400,18 +511,15 @@ impl Template<'_> {
                         Self::length(attribute)
                     ));
                 }
-                // One word heavier than its line, named as `SwiftUI` names weights.
-                (true, "weight") => style.push(format!("'font-weight': {}", css_weight(attribute))),
-                // A typography token is the font shorthand, so one property carries the whole
-                // style, and a grid's columns are read by the stylesheet's own rule.
-                (true, "type" | "text-style") => {
-                    style.push(format!("'font': {}", Self::value(attribute)));
+                // One word heavier than its line, the typography token that carries a whole style,
+                // the columns a grid's own rule reads, and how far apart a paragraph's lines and
+                // letters sit. Each is one property named after itself.
+                (
+                    true,
+                    "weight" | "type" | "text-style" | "columns" | "line-spacing" | "tracking",
+                ) => {
+                    style.push(Self::typeset(attribute));
                 }
-                (true, "columns") => {
-                    style.push(format!("'--weft-columns': {}", Self::value(attribute)));
-                }
-                // How far apart the lines of a paragraph sit, and how far apart its letters do.
-                (true, "line-spacing" | "tracking") => style.push(Self::spaced(attribute)),
                 // What moves when something changes: the browser moves every drawn property of
                 // its own accord once it is told how long to take. The value the motion follows
                 // is the natives' to key on; here the change itself is what the browser sees.
@@ -440,23 +548,18 @@ impl Template<'_> {
                     attributes.push(Written::plain("v-show", Self::value(attribute)));
                 }
                 // A hairline, in the colour it is given; the width rides with it.
-                (true, "border") => {
-                    let width = element
-                        .attribute("border-width")
-                        .map_or_else(|| "1".to_owned(), Self::value);
-                    let colour = Self::value(attribute);
-                    // One plain string where both parts are fixed, and a template only where
-                    // something in it actually changes.
-                    let fixed = width.chars().all(|c| c.is_ascii_digit())
-                        && colour.starts_with('\'')
-                        && colour.ends_with('\'');
-                    if fixed {
-                        let colour = colour.trim_matches('\'');
-                        style.push(format!("'border': '{width}px solid {colour}'"));
-                    } else {
-                        style.push(format!("'border': `${{{width}}}px solid ${{{colour}}}`"));
+                (true, "border") => style.push(Self::bordered(element, attribute)),
+                // Turned once and nudged from where the layout put it: one transform carries both,
+                // so whichever is written first says the whole of it and the rest say nothing.
+                (_, "rotation" | "nudge-x" | "nudge-y") => {
+                    if !said_transform {
+                        said_transform = true;
+                        style.push(Self::transformed(element));
                     }
                 }
+                // The depth under something, which rides with how far it spreads and falls.
+                (_, "shadow") => style.push(Self::shadowed(element, attribute)),
+
                 (true, "align") if is_text => {
                     let value = match Self::literal_text(attribute).as_deref() {
                         Some("leading") => "'left'".to_owned(),
@@ -844,4 +947,42 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+/// One part of a property built from several: either the same on every render, or not.
+enum Piece {
+    /// Text this compiler wrote, or a literal the component gave, which never changes.
+    Fixed(String),
+    /// An expression, which is a hole in a template.
+    Changing(String),
+}
+
+impl Piece {
+    /// A part as the expression compiler wrote it: a quoted literal is fixed, anything else is not.
+    fn written(value: String) -> Self {
+        let quoted = value.len() > 1
+            && value.starts_with('\'')
+            && value.ends_with('\'')
+            && !value[1..value.len() - 1].contains('\'');
+        if quoted {
+            Self::Fixed(value.trim_matches('\'').to_owned())
+        } else if value
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '-' || c == '.')
+        {
+            Self::Fixed(value)
+        } else {
+            Self::Changing(value)
+        }
+    }
+
+    fn is_fixed(&self) -> bool {
+        matches!(self, Self::Fixed(_))
+    }
+
+    fn plain(&self) -> &str {
+        match self {
+            Self::Fixed(text) | Self::Changing(text) => text,
+        }
+    }
 }

@@ -434,12 +434,18 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
-            // An unlabelled argument to a `Slot` is which item the caller is drawing, so the
-            // same slot can be filled once per picture in a mosaic.
+            // An unlabelled argument to a `Slot` either names it or says which item the caller is
+            // drawing: a name tells two different slots apart, and a number lets one slot be
+            // filled once per picture in a mosaic.
             None if name == "Slot" => {
+                let value = self.responsive(value)?;
+                let named = matches!(
+                    value.base().and_then(ir::Value::expr),
+                    Some(ir::Expr::Text { .. })
+                );
                 element.attributes.push(Attribute {
-                    name: "index".to_owned(),
-                    value: self.responsive(value)?,
+                    name: if named { "name" } else { "index" }.to_owned(),
+                    value,
                     span: node.span(),
                 });
             }
@@ -553,25 +559,16 @@ impl View<'_> {
             // starts it. Arrangement over time is still arrangement, so every platform writes
             // its own form of exactly this.
             "weftMotion" => self.motion(element, modifier)?,
-            // What a line is allowed to do: how many of them there may be, how far apart they
-            // sit, and how far apart their letters do. The last two ride a type token where a
-            // token says them; these are for the places a component needs its own, which a token
-            // cannot carry because it belongs to a whole family of text.
-            said @ ("lineLimit" | "lineSpacing" | "tracking") => {
-                let name = match said {
-                    "lineLimit" => "line-limit",
-                    "lineSpacing" => "line-spacing",
-                    _ => "tracking",
-                };
+            // A modifier whose whole meaning is one attribute of the same shape: what a line may
+            // do (how many there are, how far apart they sit, how far apart their letters do),
+            // where a scroll opens, how solid the thing is, and how far round it is turned.
+            said @ ("lineLimit"
+            | "lineSpacing"
+            | "tracking"
+            | "defaultScrollAnchor"
+            | "opacity") => {
                 element.attributes.push(Attribute {
-                    name: name.to_owned(),
-                    value: value(self)?,
-                    span: modifier.span,
-                });
-            }
-            "opacity" => {
-                element.attributes.push(Attribute {
-                    name: "opacity".to_owned(),
+                    name: plain_name(said).to_owned(),
                     value: value(self)?,
                     span: modifier.span,
                 });
@@ -587,6 +584,9 @@ impl View<'_> {
             }
             "clipShape" => self.radius(element, modifier)?,
             "weftBorder" => self.border(element, modifier)?,
+            "weftTurn" => self.turn(element, modifier)?,
+            "weftNudge" => self.nudge(element, modifier)?,
+            "weftShadow" => self.shadow(element, modifier)?,
             "frame" => self.frame(element, modifier)?,
             "accessibilityLabel" => {
                 element.a11y.label = Some(single(self)?);
@@ -606,7 +606,8 @@ impl View<'_> {
                     .at(self.path, modifier.span, "here")
                     .help(
                         "the modifiers are padding, background, foregroundStyle, weftType, \
-                         fontWeight, lineLimit, opacity, clipShape, weftBorder, frame, \
+                         fontWeight, lineLimit, opacity, clipShape, weftBorder, weftTurn, \
+                         weftNudge, weftShadow, frame, \
                          multilineTextAlignment, aspectRatio and the accessibility ones",
                     ));
             }
@@ -679,6 +680,67 @@ impl View<'_> {
             element.attributes.push(Attribute {
                 name: "border-width".to_owned(),
                 value: self.responsive(*width)?,
+                span: modifier.span,
+            });
+        }
+        Ok(())
+    }
+
+    /// How far round something is turned, in degrees clockwise.
+    ///
+    /// A decorative card fanned behind another is arrangement, not animation: it is turned once
+    /// and stays there, and every platform turns a view the same way.
+    fn turn(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        let degrees = modifier
+            .arguments
+            .first()
+            .copied()
+            .ok_or_else(|| self.needs(modifier.node, "an angle in degrees"))
+            .and_then(|node| self.responsive(node))?;
+        element.attributes.push(Attribute {
+            name: "rotation".to_owned(),
+            value: degrees,
+            span: modifier.span,
+        });
+        Ok(())
+    }
+
+    /// How far something sits from where the layout put it, which is how a fan is drawn.
+    fn nudge(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        for argument in &modifier.arguments {
+            let label = argument
+                .child_of("value_argument_label")
+                .map(|label| label.text().to_owned())
+                .unwrap_or_default();
+            let name = match label.as_str() {
+                "x" => "nudge-x",
+                "y" => "nudge-y",
+                _ => return Err(self.needs(*argument, "`x:` or `y:`")),
+            };
+            element.attributes.push(Attribute {
+                name: name.to_owned(),
+                value: self.responsive(*argument)?,
+                span: modifier.span,
+            });
+        }
+        Ok(())
+    }
+
+    /// The depth under something: a colour, how far it spreads, and how far down it falls.
+    fn shadow(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        for argument in &modifier.arguments {
+            let label = argument
+                .child_of("value_argument_label")
+                .map(|label| label.text().to_owned())
+                .unwrap_or_default();
+            let name = match label.as_str() {
+                "color" => "shadow",
+                "radius" => "shadow-radius",
+                _ => return Err(self.needs(*argument, "`color:` or `radius:`")),
+            };
+            element.attributes.push(Attribute {
+                name: name.to_owned(),
+                value: self.responsive(*argument)?,
                 span: modifier.span,
             });
         }
@@ -1121,5 +1183,16 @@ fn padding_edge(edge: &str) -> &str {
         "trailing" => "trailing",
         "bottom" => "bottom",
         other => other,
+    }
+}
+
+/// The Weft name a plainly-named `SwiftUI` modifier carries: one attribute, same shape, no work.
+fn plain_name(said: &str) -> &'static str {
+    match said {
+        "lineLimit" => "line-limit",
+        "lineSpacing" => "line-spacing",
+        "tracking" => "tracking",
+        "defaultScrollAnchor" => "anchor",
+        _ => "opacity",
     }
 }

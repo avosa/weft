@@ -240,7 +240,7 @@ fn a_loop_identifies_its_items_by_the_key_it_was_given() {
 #[test]
 fn a_conditional_becomes_an_if_in_the_view_builder() {
     let swift = emit(
-        "<script setup lang=\"ts\">\nconst props = defineProps<{ count: number }>()\n</script>\n\
+        "<script setup lang=\"ts\">\nconst props = defineProps<{ count: Whole }>()\n</script>\n\
          <template><VStack><Text v-if=\"count == 0\">None</Text><Text v-else>Some</Text></VStack></template>",
         false,
     );

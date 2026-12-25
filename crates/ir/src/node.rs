@@ -352,6 +352,17 @@ pub struct Element {
 }
 
 impl Element {
+    /// The name this slot is filled by, where it has one. A component whose slots are named takes
+    /// one block per name, so a caller never has to tell two different slots apart by number.
+    pub fn slot_name(&self) -> Option<&str> {
+        match self.attribute("name")?.value.base()? {
+            Value::Expr {
+                expr: Expr::Text { value, .. },
+            } => Some(value),
+            _ => None,
+        }
+    }
+
     /// An element of `kind` with nothing on it.
     pub fn new(kind: ElementKind, span: Span) -> Self {
         Self {

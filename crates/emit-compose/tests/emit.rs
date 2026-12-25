@@ -134,8 +134,10 @@ fn writes_a_composable_with_its_parameters_and_state() {
     assert!(kotlin.contains("fun Card("), "{kotlin}");
     assert!(kotlin.contains("title: String,"), "{kotlin}");
     assert!(kotlin.contains("count: Double,"), "{kotlin}");
+    // A lambda taking an argument names it, even to ignore it: Kotlin reads a bare `{}` as a
+    // lambda of no arguments, which is a different type.
     assert!(
-        kotlin.contains("onOpen: (String) -> Unit = {},"),
+        kotlin.contains("onOpen: (String) -> Unit = { _ -> },"),
         "{kotlin}"
     );
     assert!(

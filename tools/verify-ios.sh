@@ -47,3 +47,19 @@ xcrun --sdk iphonesimulator swiftc -typecheck \
     "$work"/*.swift
 
 echo "verify-ios: the generated SwiftUI compiles, previews included"
+
+# The regression baseline too, in its own typecheck: it holds every component the conformance
+# suite does, which is the whole of what this compiler can write. Pinning those bytes proves they
+# do not drift; typechecking them proves they were valid Swift in the first place.
+cargo run --quiet --bin weft -- --root baseline build > /dev/null 2>&1
+corpus="$(mktemp -d)"
+trap 'rm -rf "$work" "$corpus"' EXIT
+cp baseline/generated/ios/*.swift "$corpus/"
+cp tools/ios-host/baseline/*.swift "$corpus/"
+count="$(find "$corpus" -maxdepth 1 -name '*.swift' | wc -l | tr -d ' ')"
+echo "verify-ios: typechecking $count files of the regression baseline"
+xcrun --sdk iphonesimulator swiftc -typecheck \
+    -sdk "$sdk" -target "$target" -swift-version 6 -D DEBUG \
+    "$corpus"/*.swift
+
+echo "verify-ios: and every component the conformance suite holds compiles"

@@ -3,7 +3,7 @@ enum class Size { Small, Large }
 @Composable
 fun Signature(
     title: String,
-    count: Double,
+    count: Int,
     ratio: Double,
     live: Boolean,
     names: List<String>,

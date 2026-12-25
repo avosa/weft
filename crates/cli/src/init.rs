@@ -264,7 +264,7 @@ fn write(path: &Path, text: &str, written: &mut Vec<PathBuf>) -> Result<(), Stri
 }
 
 /// The sample a new project starts from: a token file, a dark layer, and one component.
-fn sample(config: &Config, language: &ir::Language) -> Vec<(PathBuf, String)> {
+pub fn sample(config: &Config, language: &ir::Language) -> Vec<(PathBuf, String)> {
     let component = config
         .project
         .components

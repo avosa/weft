@@ -296,7 +296,14 @@ impl Lowerer<'_> {
             },
             ast::Expression::NumericLiteral(value) => {
                 let span = self.at(value.span);
-                if value.value.fract() == 0.0 && value.value.abs() < 9e15 {
+                // JavaScript has one number type, so what the author wrote is the only thing that
+                // says which they meant: `0` is a whole number and `0.0` is a fractional one. The
+                // natives have two types and hold a comparison to them, so the distinction is kept.
+                let written_whole = !value.raw.as_ref().is_some_and(|raw| {
+                    let raw = raw.as_str();
+                    raw.contains('.') || raw.contains('e') || raw.contains('E')
+                });
+                if written_whole && value.value.fract() == 0.0 && value.value.abs() < 9e15 {
                     #[expect(
                         clippy::cast_possible_truncation,
                         reason = "guarded: the value is whole and inside the integer range"
@@ -360,10 +367,15 @@ impl Lowerer<'_> {
                         return Err(self.unsupported("the unary operators are `!` and `-`"));
                     }
                 };
+                let operand = self.expression(&unary.argument)?;
+                let span = self.at(unary.span);
+                if op == UnaryOp::Negate {
+                    return Ok(Expr::negated(operand, span));
+                }
                 Ok(Expr::Unary {
                     op,
-                    operand: Box::new(self.expression(&unary.argument)?),
-                    span: self.at(unary.span),
+                    operand: Box::new(operand),
+                    span,
                 })
             }
             ast::Expression::BinaryExpression(binary) => {

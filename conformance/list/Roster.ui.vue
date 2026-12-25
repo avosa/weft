@@ -6,7 +6,7 @@ const expanded = ref(false)
 
 <template>
   <VStack :spacing="space.sm" :background="color.surface">
-    <Text v-if="total == 0" :type="type.body" :foreground="color.inkMuted">None yet</Text>
+    <Text v-if="total == 0.0" :type="type.body" :foreground="color.inkMuted">None yet</Text>
     <Text v-else :type="type.headline" :foreground="color.ink">{{ total }}</Text>
     <List>
       <Button v-for="name in names" :key="name" :a11y-label="name" @tap="emit('pick', name)">

@@ -97,6 +97,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
     let reader = view::View {
         path,
         scope: &signature.scope,
+        slots: &signature.slots,
     };
     let tree = match reader.block(body) {
         Ok(tree) => tree,
@@ -231,6 +232,8 @@ struct Signature {
     computed: Vec<ir::Computed>,
     scope: Scope,
     fixed_layout: bool,
+    /// The slots this composable draws by name, in the order it declares them.
+    slots: Vec<String>,
 }
 
 /// Read every parameter, as the prop or event it stands for.
@@ -265,6 +268,12 @@ fn read_parameters(
         // `modifier` and `content` are what a composable takes to be positioned and to draw a
         // caller's children. The body says whether there is a slot; neither is a prop.
         if name.is_empty() || name == "modifier" || name == "content" {
+            continue;
+        }
+        // A parameter whose type is a composable block is a slot, not a prop and not an event:
+        // the caller puts views in it, and the body draws them by calling it.
+        if parameter.text().contains("@Composable") {
+            signature.slots.push(name.clone());
             continue;
         }
         let span = parameter.span();

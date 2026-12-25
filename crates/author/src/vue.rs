@@ -34,6 +34,11 @@ fn script(out: &mut Writer, component: &Component) {
             quoted(&import.module, TS)
         ));
     }
+    // A component that reads the same at every width says so, because the rule that holds every
+    // other component to a layout per width class has to be answerable.
+    if component.fixed_layout {
+        out.line("defineOptions({ fixedLayout: true })");
+    }
     if !component.props.is_empty() {
         let fields: Vec<String> = component
             .props

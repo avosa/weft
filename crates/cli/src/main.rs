@@ -3,10 +3,12 @@
 mod audit;
 mod build;
 mod check;
+mod describe;
 mod dev;
 mod doctor;
 mod import;
 mod init;
+mod integrate;
 mod lsp;
 mod manage;
 mod ownership;
@@ -126,6 +128,17 @@ enum Command {
         #[arg(long, value_name = "DIR")]
         out: Option<PathBuf>,
     },
+    /// Put Weft into an application that already exists, in one command.
+    Integrate {
+        /// Print every change without making any of them.
+        #[arg(long)]
+        plan: bool,
+    },
+    /// Describe the project: what it reads, what it writes, and who owns each generated file.
+    Project {
+        #[command(subcommand)]
+        command: ProjectCommand,
+    },
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
     /// Resolve the toolchain profile and pin it, for an upgrade of anything.
@@ -186,6 +199,17 @@ enum Command {
     },
 }
 
+/// What `weft project` can say about a project.
+#[derive(Subcommand)]
+enum ProjectCommand {
+    /// Write the one build description: inputs, components, targets, outputs and ownership.
+    Describe {
+        /// Write it as JSON, which is what a build tool reads.
+        #[arg(long)]
+        json: bool,
+    },
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let color: Color = cli.color.into();
@@ -225,8 +249,13 @@ fn main() -> ExitCode {
                 check,
                 only: targets,
                 out,
+                changed: std::collections::BTreeSet::new(),
             },
         ),
+        Command::Integrate { plan } => integrate::run(&root, color, plan),
+        Command::Project { command } => match command {
+            ProjectCommand::Describe { json } => describe::run(&root, color, json),
+        },
         Command::Doctor => doctor::run(&root, color),
         Command::Upgrade { write } => upgrade::run(&root, color, write),
         Command::Lsp => lsp::run(&root),

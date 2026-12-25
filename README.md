@@ -72,6 +72,14 @@ $ weft explain E0200
 ## Day one
 
 ```sh
+weft integrate --plan   # every change it would make to this repository, making none of them
+weft integrate          # find the apps, write the config, register the build plugins, build once
+```
+
+That is the whole of it on an application that already exists. One command at a time, where you
+would rather:
+
+```sh
 weft init     # look at the project, write one config file and a component to start from
               # `--language swift` or `--language compose` starts from a native component
 weft check    # read every component and run every rule
@@ -81,6 +89,19 @@ weft dev      # watch and regenerate
 
 Or let each build do it: a `SwiftPM` build-tool plugin, a Gradle task and a Vite plugin all wrap
 the same binary. See [plugins/](plugins/).
+
+### One build description
+
+Every one of those plugins asks the compiler what a project is, rather than working it out:
+
+```sh
+weft project describe --json
+```
+
+That is the only description — the files it reads, every component and what each leans on, every
+target with every file it writes and who owns each, and what this build of the compiler can read
+and write. A build tool that reads it needs nothing else, and one that knows anything else is one
+that will be wrong the first time the compiler learns something new.
 
 [docs/diagnostics.md](docs/diagnostics.md) lists every one.
 

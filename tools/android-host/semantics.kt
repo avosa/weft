@@ -27,3 +27,21 @@ fun Modifier.clearAndSetSemantics(properties: SemanticsPropertyReceiver.() -> Un
     SemanticsPropertyReceiver().properties()
     return this
 }
+
+/**
+ * What a tap on this does, said in words a screen reader announces. Compose takes the label and an
+ * action it may invoke itself; Weft writes the label and leaves the action to the control, so the
+ * stand-in takes both and keeps neither.
+ */
+fun SemanticsPropertyReceiver.onClick(
+    label: String? = null,
+    action: (() -> Boolean)? = null,
+): Unit = Unit
+
+/** What this is, as a role a screen reader names: a button, a heading, an image. */
+var SemanticsPropertyReceiver.role: Int
+    get() = 0
+    set(value) {}
+
+/** Whether this is the thing a reader should be taken to, and whether it is a heading. */
+fun SemanticsPropertyReceiver.heading(): Unit = Unit

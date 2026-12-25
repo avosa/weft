@@ -11,17 +11,52 @@ object Arrangement {
     class Spaced(val space: Dp)
 
     fun spacedBy(space: Dp): Spaced = Spaced(space)
+
+    // A scroll that opens on its newest line holds its content at the far end, which Compose says
+    // as the second argument of the spacing or as the arrangement itself.
+    fun spacedBy(space: Dp, alignment: Alignment): Spaced = Spaced(space)
+
+    val Top: Spaced = Spaced(Dp(0f))
+    val Bottom: Spaced = Spaced(Dp(0f))
+    val Start: Spaced = Spaced(Dp(0f))
+    val End: Spaced = Spaced(Dp(0f))
+    val Center: Spaced = Spaced(Dp(0f))
 }
 
 fun Modifier.padding(all: Dp): Modifier = this
 
+fun Modifier.padding(horizontal: Dp = Dp(0f), vertical: Dp = Dp(0f)): Modifier = this
+
+fun Modifier.padding(
+    start: Dp = Dp(0f),
+    top: Dp = Dp(0f),
+    end: Dp = Dp(0f),
+    bottom: Dp = Dp(0f),
+): Modifier = this
+
 fun Modifier.sizeIn(minWidth: Dp = Dp(0f), minHeight: Dp = Dp(0f)): Modifier = this
 
+fun Modifier.size(value: Dp): Modifier = this
+
 fun Modifier.fillMaxWidth(): Modifier = this
+
+fun Modifier.fillMaxWidth(fraction: Float): Modifier = this
+
+fun Modifier.fillMaxHeight(): Modifier = this
+
+fun Modifier.fillMaxHeight(fraction: Float): Modifier = this
+
+fun Modifier.fillMaxSize(): Modifier = this
 
 fun Modifier.width(value: Dp): Modifier = this
 
 fun Modifier.widthIn(max: Dp): Modifier = this
+
+fun Modifier.height(value: Dp): Modifier = this
+
+fun Modifier.heightIn(min: Dp = Dp(0f), max: Dp = Dp(Float.MAX_VALUE)): Modifier = this
+
+fun Modifier.aspectRatio(ratio: Float): Modifier = this
 
 // `weight` belongs to the row and column scopes in Compose, not to Modifier at large, which is
 // why nothing imports it.
@@ -102,3 +137,8 @@ class WeftPaddingValues {
 }
 
 fun WindowInsets.asPaddingValues(): WeftPaddingValues = WeftPaddingValues()
+
+/** How far something sits from where the layout put it. */
+fun Modifier.offset(value: Dp = Dp(0f)): Modifier = this
+
+fun Modifier.offset(x: Dp = Dp(0f), y: Dp = Dp(0f)): Modifier = this

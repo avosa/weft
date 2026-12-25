@@ -112,7 +112,17 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
     match expr {
         Expr::Text { value, .. } => quoted(value, dialect),
         Expr::Int { value, .. } => value.to_string(),
-        Expr::Number { value, .. } => number(*value),
+        // A fractional value keeps its point, in every dialect: it is the only thing that says
+        // the author meant a fractional rather than a whole number, and reading it back as a
+        // whole one would change what the component says.
+        Expr::Number { value, .. } => {
+            let text = number(*value);
+            if text.contains('.') {
+                text
+            } else {
+                format!("{text}.0")
+            }
+        }
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => dialect.nothing().to_owned(),
         Expr::Keyword { keyword, .. } => dialect.keyword(keyword),

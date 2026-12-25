@@ -19,9 +19,50 @@ pub struct View<'a> {
     pub path: &'a std::path::Path,
     /// The names the body may read.
     pub scope: &'a Scope,
+    /// The slots the composable declares, which the body draws by calling them.
+    pub slots: &'a [String],
 }
 
 impl View<'_> {
+    /// An arrangement, which says a gap and — where a scroll holds its content at the far end —
+    /// that the scroll opens on its newest line. A grid states the same gap on both axes, so the
+    /// second one says nothing new.
+    fn arrangement(
+        &self,
+        element: &mut Element,
+        value: Node<'_>,
+        span: diag::Span,
+    ) -> Result<(), Diagnostic> {
+        let text = value.text();
+        if [
+            "Arrangement.Bottom",
+            "Arrangement.End",
+            "Alignment.Bottom",
+            "Alignment.End",
+        ]
+        .iter()
+        .any(|held| text.contains(held))
+        {
+            element.attributes.push(Attribute {
+                name: "anchor".to_owned(),
+                value: Responsive::uniform(Value::Keyword {
+                    keyword: "bottom".to_owned(),
+                }),
+                span,
+            });
+        }
+        if let Some(spacing) = value.find("value_argument")
+            && element.attribute("spacing").is_none()
+        {
+            element.attributes.push(Attribute {
+                name: "spacing".to_owned(),
+                value: self.responsive(spacing)?,
+                span,
+            });
+        }
+        Ok(())
+    }
+
     /// Read every statement in a block as one node.
     pub fn block(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
         let mut nodes = Vec::new();
@@ -193,6 +234,7 @@ impl View<'_> {
         let inner = View {
             path: self.path,
             scope: &scope,
+            slots: self.slots,
         };
         let body = lambda
             .child_of("block")
@@ -322,11 +364,29 @@ impl View<'_> {
             return self.moved(node, call, lambda);
         }
 
+        // A call to a declared slot is that slot being drawn. It reads as a component call until
+        // the signature is consulted, which is the only thing that can tell them apart.
+        let named_slot = self.slots.iter().any(|slot| slot == &name);
         let kind = match primitive_of(&name) {
             Some(primitive) => ElementKind::Primitive { primitive },
+            None if named_slot => ElementKind::Primitive {
+                primitive: Primitive::Slot,
+            },
             None => ElementKind::Component { name: name.clone() },
         };
         let mut element = Element::new(kind, node.span());
+        if named_slot {
+            element.attributes.push(ir::Attribute::uniform(
+                "name",
+                ir::Value::Expr {
+                    expr: ir::Expr::Text {
+                        value: name.clone(),
+                        span: node.span(),
+                    },
+                },
+                node.span(),
+            ));
+        }
 
         let arguments: Vec<Node<'_>> = call
             .child_of("value_arguments")
@@ -377,16 +437,12 @@ impl View<'_> {
                 });
             }
             // A grid states the same gap on both axes, so the second one says nothing new.
+            //
+            // Content held at the far end — `Arrangement.Bottom`, or the second argument of a
+            // `spacedBy` — is a scroll that opens on its newest line and follows it. Which is
+            // what a live room's lane is, and the one thing an arrangement says that is not a gap.
             Some("verticalArrangement" | "horizontalArrangement") => {
-                if let Some(spacing) = value.find("value_argument")
-                    && element.attribute("spacing").is_none()
-                {
-                    element.attributes.push(Attribute {
-                        name: "spacing".to_owned(),
-                        value: self.responsive(spacing)?,
-                        span: node.span(),
-                    });
-                }
+                self.arrangement(element, value, node.span())?;
             }
             // An alignment and an image's fit are names from a fixed set. Kotlin spells each as
             // a member of its own enum, and the member is the name.
@@ -487,7 +543,7 @@ impl View<'_> {
                 {
                     self.padding_sides(element, &link)?;
                 }
-                "padding" | "background" | "alpha" | "clip" | "aspectRatio" => {
+                "padding" | "background" | "alpha" | "clip" | "aspectRatio" | "rotate" => {
                     self.valued(element, &link)?;
                 }
                 "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
@@ -509,6 +565,15 @@ impl View<'_> {
                         });
                     }
                 }
+                // How far something sits from where the layout put it, on either axis, and the
+                // depth under it. Compose takes how far a shadow spreads as an elevation and
+                // tints the lights it casts with, and Weft reads the tint back as the colour.
+                "offset" => self.labelled(element, &link, &[("x", "nudge-x"), ("y", "nudge-y")])?,
+                "shadow" => self.labelled(
+                    element,
+                    &link,
+                    &[("elevation", "shadow-radius"), ("ambientColor", "shadow")],
+                )?,
                 // A hairline: Compose puts the width first and the colour second.
                 "border" => {
                     if let Some(width) = link.arguments.first() {
@@ -529,13 +594,17 @@ impl View<'_> {
                 "semantics" => self.semantics(element, &link)?,
                 "clearAndSetSemantics" => element.a11y.hidden = true,
                 // The platform minimum, which every emitter writes itself.
-                "sizeIn" | "weight" => {}
+                // Said by the element rather than by a modifier: a control's minimum, a weight
+                // belonging to the row that holds it, and a spacer filling the box it is in,
+                // which is what Weft itself writes.
+                "sizeIn" | "weight" | "fillMaxSize" => {}
                 other => {
                     return Err(Diagnostic::error(Code::UnknownDirective)
                         .message(format!("`.{other}` is not a modifier Weft reads"))
                         .at(self.path, link.span, "here")
                         .help(
-                            "the modifiers are padding, background, clip, alpha, fillMaxWidth, \
+                            "the modifiers are padding, background, clip, alpha, rotate, offset, \
+                         shadow, fillMaxWidth, \
                              widthIn, width, border, verticalScroll and the semantics ones",
                         ));
                 }
@@ -606,11 +675,36 @@ impl View<'_> {
         Ok(())
     }
 
+    /// Every labelled argument of a modifier, as the attribute its label names.
+    ///
+    /// A label reaches the tree either as a node of its own or as the text before the equals
+    /// sign, depending on how the grammar read the line, so both are looked at.
+    fn labelled(
+        &self,
+        element: &mut Element,
+        link: &Link,
+        names: &[(&str, &str)],
+    ) -> Result<(), Diagnostic> {
+        for argument in &link.arguments {
+            let label = label_of(*argument);
+            let Some((_, name)) = names.iter().find(|(said, _)| *said == label) else {
+                continue;
+            };
+            element.attributes.push(Attribute {
+                name: (*name).to_owned(),
+                value: self.responsive(*argument)?,
+                span: link.span,
+            });
+        }
+        Ok(())
+    }
+
     fn valued(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
         let name = match link.name.as_str() {
             "alpha" => "opacity",
             "clip" => "radius",
             "aspectRatio" => "aspect",
+            "rotate" => "rotation",
             other => other,
         };
         // A shape's radius rides one argument deeper than the shape itself.
@@ -1186,4 +1280,15 @@ fn weft_weight(member: &str) -> &'static str {
         "Black" => "black",
         _ => "regular",
     }
+}
+
+/// An argument's label, however the grammar carried it.
+fn label_of(node: Node<'_>) -> String {
+    if let Some(label) = node.child_of("value_argument_label") {
+        return label.text().trim().to_owned();
+    }
+    node.text()
+        .split_once('=')
+        .map(|(name, _)| name.trim().to_owned())
+        .unwrap_or_default()
 }

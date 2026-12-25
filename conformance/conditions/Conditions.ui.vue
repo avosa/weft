@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Two independent conditions, and one condition made of several operators.
-const props = defineProps<{ count: number; note?: string; live: boolean }>()
+const props = defineProps<{ count: Whole; note?: string; live: boolean }>()
 </script>
 
 <template>

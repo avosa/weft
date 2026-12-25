@@ -11,7 +11,7 @@ fun Roster(
         modifier = Modifier.background(WeftColor.surface),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
     ) {
-        if (total == 0) {
+        if (total == 0.0) {
             Text("None yet", style = WeftType.body, color = WeftColor.inkMuted)
         } else {
             Text(total, style = WeftType.headline, color = WeftColor.ink)

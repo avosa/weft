@@ -418,6 +418,29 @@ fn is_zero(span: &Span) -> bool {
 }
 
 impl Expr {
+    /// A negated expression, with a negated literal folded into the literal it is.
+    ///
+    /// None of these languages writes a negative literal the same way — JavaScript has none at
+    /// all, and reads `-10` as an operation on `10` — so folding it is what lets a component say
+    /// the same thing in all three. A number is one number, not a sum.
+    pub fn negated(operand: Self, span: Span) -> Self {
+        match operand {
+            Self::Int { value, .. } => Self::Int {
+                value: -value,
+                span,
+            },
+            Self::Number { value, .. } => Self::Number {
+                value: -value,
+                span,
+            },
+            operand => Self::Unary {
+                op: UnaryOp::Negate,
+                operand: Box::new(operand),
+                span,
+            },
+        }
+    }
+
     /// A reference to a bare name.
     pub fn name(name: impl Into<String>, span: Span) -> Self {
         Self::bound(name, Binding::Unresolved, span)

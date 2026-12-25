@@ -28,3 +28,18 @@ echo "verify-android: compiling $count files"
 kotlinc -nowarn -d "$work/out" "$work"/*.kt
 
 echo "verify-android: the generated Compose compiles"
+
+# The regression baseline too, in its own compilation: it holds every component the conformance
+# suite does, which is the whole of what this compiler can write. Pinning those bytes proves they
+# do not drift; compiling them proves they were valid Kotlin in the first place. The support files
+# are the same ones by another name, so the two cannot share a compilation.
+cargo run --quiet --bin weft -- --root baseline build > /dev/null 2>&1
+corpus="$(mktemp -d)"
+trap 'rm -rf "$work" "$corpus"' EXIT
+cp baseline/generated/android/*.kt "$corpus/"
+cp tools/android-host/*.kt "$corpus/"
+count=$(find "$corpus" -name '*.kt' | wc -l | tr -d ' ')
+echo "verify-android: compiling $count files of the regression baseline"
+kotlinc -nowarn -d "$corpus/out" "$corpus"/*.kt
+
+echo "verify-android: and every component the conformance suite holds compiles"
