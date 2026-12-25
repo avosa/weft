@@ -26,7 +26,7 @@ const weftWidth = useWeftWidth()
         <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)', '--weft-line-limit': 1 }">
           {{ props.title }}
         </span>
-        <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)', 'opacity': '0.8px' }">
+        <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)', 'opacity': 0.8 }">
           {{ props.note }}
         </span>
       </div>

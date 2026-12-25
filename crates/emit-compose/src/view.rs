@@ -409,6 +409,38 @@ impl View<'_> {
         }
     }
 
+    /// Every padding modifier an element asks for.
+    ///
+    /// Compose names each side as an argument of the one modifier, so every side goes in
+    /// together — but an axis and a single side are two different overloads, and there is none
+    /// that takes both, so an element asking for each gets a modifier for each. Padding composes
+    /// either way, which is what lets it.
+    fn padding_parts(&self, element: &Element) -> Vec<String> {
+        let mut parts = Vec::new();
+        if let Some(padding) = element.attribute("padding") {
+            parts.push(format!(".padding({})", self.length(padding)));
+        }
+        let axes = self.padded(
+            element,
+            &[("padding-x", "horizontal"), ("padding-y", "vertical")],
+        );
+        let sides = self.padded(
+            element,
+            &[
+                ("padding-top", "top"),
+                ("padding-bottom", "bottom"),
+                ("padding-leading", "start"),
+                ("padding-trailing", "end"),
+            ],
+        );
+        for group in [&axes, &sides] {
+            if !group.is_empty() {
+                parts.push(format!(".padding({})", group.join(", ")));
+            }
+        }
+        parts
+    }
+
     /// The padding arguments a component asked for, among the sides given.
     fn padded(&self, element: &Element, sides: &[(&str, &str)]) -> Vec<String> {
         sides
@@ -599,12 +631,7 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| {
-                !matches!(
-                    attribute.name.as_str(),
-                    "slot" | "width" | "height" | "aspect" | "width-share" | "height-share"
-                )
-            })
+            .filter(|attribute| !placement(&attribute.name))
             .map(|attribute| {
                 // Weft counts in one number type, and Kotlin reads `20` as an `Int`. Everything a
                 // component is given is that number type, except the few things that are counts.
@@ -643,6 +670,13 @@ impl View<'_> {
         if let Some(share) = element.attribute("height-share") {
             parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
         }
+        // Where it is drawn and how solid it is are said around it, never handed to it: a nudge
+        // written as an argument named a parameter the component has never had.
+        parts.extend(self.placed(element));
+        if let Some(opacity) = element.attribute("opacity") {
+            parts.push(format!(".alpha({})", self.fraction(opacity)));
+        }
+        parts.extend(self.padding_parts(element));
         parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
         if !parts.is_empty() || self.root {
             arguments.push(modifier_argument(&parts, self.root));
@@ -686,31 +720,7 @@ impl View<'_> {
         if let Some(share) = element.attribute("height-share") {
             parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
         }
-        if let Some(padding) = element.attribute("padding") {
-            parts.push(format!(".padding({})", self.length(padding)));
-        }
-        // One side, or a pair of them. Compose names each as an argument of the one modifier, so
-        // every side a component asks for goes in together — but an axis and a single side are
-        // two different overloads, and there is none that takes both, so a component asking for
-        // each gets a modifier for each. Padding composes either way, which is what lets it.
-        let axes: Vec<String> = self.padded(
-            element,
-            &[("padding-x", "horizontal"), ("padding-y", "vertical")],
-        );
-        let sides: Vec<String> = self.padded(
-            element,
-            &[
-                ("padding-top", "top"),
-                ("padding-bottom", "bottom"),
-                ("padding-leading", "start"),
-                ("padding-trailing", "end"),
-            ],
-        );
-        for group in [&axes, &sides] {
-            if !group.is_empty() {
-                parts.push(format!(".padding({})", group.join(", ")));
-            }
-        }
+        parts.extend(self.padding_parts(element));
         if let Some(background) = element.attribute("background") {
             parts.push(format!(".background({})", self.value(background)));
         }
@@ -1130,4 +1140,38 @@ fn pascal(class: WidthClass) -> String {
 /// `Center` from `center`, and `SpaceBetween` from `space-between`.
 fn pascal_word(word: &str) -> String {
     emit::upper_camel(word)
+}
+
+/// Whether an attribute is Weft's own word about the box around an element rather than something
+/// the element itself declares.
+///
+/// A corner, a ground and an edge are deliberately not here. An adapter may own any of them — a
+/// shimmer clips its own gradient, so it takes the radius itself — and a component that declares
+/// one would have it taken off it.
+fn placement(name: &str) -> bool {
+    matches!(
+        name,
+        "slot"
+            | "width"
+            | "height"
+            | "aspect"
+            | "width-share"
+            | "height-share"
+            | "padding"
+            | "padding-top"
+            | "padding-bottom"
+            | "padding-leading"
+            | "padding-trailing"
+            | "padding-x"
+            | "padding-y"
+            | "opacity"
+            | "visible"
+            | "rotation"
+            | "nudge-x"
+            | "nudge-y"
+            | "shadow"
+            | "shadow-radius"
+            | "motion"
+            | "motion-value"
+    )
 }

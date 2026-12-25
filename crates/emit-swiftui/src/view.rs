@@ -118,23 +118,16 @@ impl View<'_> {
             let modifiers = self.modifiers(element);
             self.primitive(w, element, primitive, &modifiers);
         } else {
-            // A registered component takes its attributes as arguments, so only the
-            // accessibility and the width become modifiers on it.
-            let mut modifiers = Vec::new();
-            if let Some(width) = element.attribute("width") {
-                modifiers.extend(self.width(width, false));
-            }
-            if let Some(height) = element.attribute("height") {
-                modifiers.extend(self.height(height));
-            }
-            if let Some(aspect) = element.attribute("aspect") {
-                modifiers.push(format!(
-                    ".aspectRatio({}, contentMode: .fill)",
-                    self.value(aspect)
-                ));
-            }
-            modifiers.extend(accessibility(&element.a11y, self.optionals));
-            self.component(w, element, &modifiers);
+            // A registered component takes what it declares as arguments. Everything Weft says
+            // about the box around it — where it sits, how big it is, what is drawn under and
+            // over it — is a modifier, exactly as it is on a primitive. Passing those in as
+            // arguments named a parameter the component does not have; letting its own props
+            // reach the modifier list named a modifier nothing has.
+            let mut around = element.clone();
+            around
+                .attributes
+                .retain(|attribute| Self::placement(&attribute.name));
+            self.component(w, element, &self.modifiers(&around));
         }
     }
 
@@ -262,9 +255,10 @@ impl View<'_> {
     /// How far something sits from where the layout put it, on both axes at once.
     fn nudged(&self, element: &Element) -> String {
         let at = |name: &str| {
-            element
-                .attribute(name)
-                .map_or_else(|| "0".to_owned(), |found| self.value(found))
+            element.attribute(name).map_or_else(
+                || "0".to_owned(),
+                |found| Self::measured(&self.value(found)),
+            )
         };
         format!(".offset(x: {}, y: {})", at("nudge-x"), at("nudge-y"))
     }
@@ -310,12 +304,7 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| {
-                !matches!(
-                    attribute.name.as_str(),
-                    "slot" | "width" | "height" | "aspect" | "width-share" | "height-share"
-                )
-            })
+            .filter(|attribute| !Self::placement(&attribute.name))
             .map(|attribute| {
                 format!(
                     "{}: {}",
@@ -395,6 +384,62 @@ impl View<'_> {
                 w.line(modifier);
             }
         });
+    }
+
+    /// A length as `SwiftUI` takes one.
+    ///
+    /// Swift coerces a literal to the type a modifier wants, and refuses to coerce anything else:
+    /// a nudge of `-(8 * at)` over a loop's own index is an `Int`, and `offset` takes a
+    /// `CGFloat`. A literal is left exactly as written: a conversion around a constant reads as
+    /// doubt about a number nobody doubts.
+    fn measured(value: &str) -> String {
+        let literal = !value.is_empty()
+            && value
+                .chars()
+                .all(|c| c.is_ascii_digit() || c == '.' || c == '-' || c == '+');
+        if literal {
+            value.to_owned()
+        } else {
+            format!("CGFloat({value})")
+        }
+    }
+
+    /// Whether an attribute is Weft's own word about the box around an element rather than
+    /// something the element itself declares.
+    ///
+    /// A component takes what it declares as arguments and nothing else: these are said around
+    /// it, the way they are said around a primitive. Without the line, a nudge on an adapter was
+    /// written as a parameter the adapter has never had.
+    ///
+    /// A corner, a ground and an edge are deliberately not here. An adapter may own any of them —
+    /// a shimmer clips its own gradient, so it takes the radius itself — and a component that
+    /// declares one would have it taken off it.
+    fn placement(name: &str) -> bool {
+        matches!(
+            name,
+            "slot"
+                | "width"
+                | "height"
+                | "aspect"
+                | "width-share"
+                | "height-share"
+                | "padding"
+                | "padding-top"
+                | "padding-bottom"
+                | "padding-leading"
+                | "padding-trailing"
+                | "padding-x"
+                | "padding-y"
+                | "opacity"
+                | "visible"
+                | "rotation"
+                | "nudge-x"
+                | "nudge-y"
+                | "shadow"
+                | "shadow-radius"
+                | "motion"
+                | "motion-value"
+        )
     }
 
     /// Every modifier an element's attributes and accessibility ask for, in a stable order.
