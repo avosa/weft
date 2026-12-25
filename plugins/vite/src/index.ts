@@ -6,6 +6,8 @@ import { accessSync, constants, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { Plugin, ViteDevServer } from 'vite'
 
+import { type Description, describe, watched } from './describe.ts'
+
 export interface WeftOptions {
   /** The directory holding weft.config. Found by walking up when it is not given. */
   root?: string
@@ -53,15 +55,35 @@ export function canRun(binary: string): boolean {
   return spawnSync(binary, ['--version'], { stdio: 'ignore' }).status === 0
 }
 
-/** Whether a changed file is one Weft reads. */
+/**
+ * Whether a changed file looks like one Weft reads, by its name alone.
+ *
+ * Superseded by `reads`, which asks the compiler instead of guessing. Kept because it was
+ * exported: a plugin somebody wrote against it keeps working.
+ */
 export function isWeftSource(file: string): boolean {
   return /\.ui\.(vue|swift|kt)$/.test(file) || /weft(\.config|\/.*\.(json|toml))$/.test(file)
+}
+
+/**
+ * Whether a changed file is one Weft reads.
+ *
+ * The description is the authority: it lists every source, every token layer and the
+ * configuration, so nothing here needs to know which extensions the compiler claims. A file that
+ * is new since the last description — a component somebody just added — is not in it yet, so a
+ * file inside a directory the project reads from counts too.
+ */
+export function reads(description: Description, file: string): boolean {
+  if (watched(description).includes(file)) return true
+  const directories = [description.inputs.adapters, ...description.inputs.components]
+  return directories.some((directory) => file.startsWith(join(description.root, directory)))
 }
 
 /** Generates Vue from the shared components, and reloads the browser when it changes. */
 export default function weft(options: WeftOptions = {}): Plugin {
   let root = ''
   let binary = ''
+  let description: Description | undefined
   let server: ViteDevServer | undefined
 
   const generate = (): boolean => {
@@ -69,7 +91,15 @@ export default function weft(options: WeftOptions = {}): Plugin {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    if (result.status === 0) return true
+    if (result.status === 0) {
+      // A build can add or remove a component, which changes what there is to watch.
+      try {
+        description = describe(binary, root)
+      } catch {
+        // A project that will not describe itself still built; the old description stands.
+      }
+      return true
+    }
     // The diagnostics Weft prints are the ones the terminal and the editors show, so they are
     // passed through rather than summarised.
     const message = `${result.stderr ?? ''}${result.stdout ?? ''}`.trim()
@@ -93,6 +123,14 @@ export default function weft(options: WeftOptions = {}): Plugin {
           log: (message) => config.logger.info(message),
         })
       }
+      // One question to the compiler, answered once: what this project reads, what it writes, and
+      // where. Nothing below works any of that out for itself.
+      try {
+        description = describe(binary, root)
+        root = description.root
+      } catch (error) {
+        config.logger.warn(`weft: ${(error as Error).message}`, { timestamp: true })
+      }
     },
 
     buildStart() {
@@ -102,11 +140,13 @@ export default function weft(options: WeftOptions = {}): Plugin {
 
     configureServer(created) {
       server = created
-      // The sources live outside the Vite root, so the watcher is told about them.
-      created.watcher.add(join(root, 'weft'))
-      created.watcher.add(join(root, 'weft.config'))
+      // The sources live outside the Vite root, so the watcher is told about them — by name,
+      // from the description, rather than by guessing at a directory layout.
+      for (const path of description ? watched(description) : [join(root, 'weft'), join(root, 'weft.config')]) {
+        created.watcher.add(path)
+      }
       created.watcher.on('all', (_event, file) => {
-        if (!isWeftSource(file)) return
+        if (description && !reads(description, file)) return
         if (generate()) {
           created.config.logger.info('weft: regenerated', { timestamp: true })
         }

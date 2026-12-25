@@ -52,7 +52,7 @@ pub fn run(root: &Path, color: Color, once: bool) -> ExitCode {
         report::print(&report, color);
         opened
     };
-    generate(root, color);
+    generate(root, color, std::collections::BTreeSet::new());
 
     if once {
         return ExitCode::SUCCESS;
@@ -81,8 +81,12 @@ pub fn run(root: &Path, color: Color, once: bool) -> ExitCode {
                 "  {}",
                 pass.changed.iter().cloned().collect::<Vec<_>>().join(", ")
             ));
+            // Only what moved is written again. Everything else on disk is already exactly what
+            // this Weft would write, which the clean comparison in the gate is there to prove.
+            generate(root, color, pass.changed);
+            continue;
         }
-        generate(root, color);
+        generate(root, color, std::collections::BTreeSet::new());
     }
 }
 
@@ -130,9 +134,16 @@ pub fn changes(before: &Seen, after: &Seen) -> Vec<String> {
 }
 
 /// Regenerate, reporting whatever the build reports.
-fn generate(root: &Path, color: Color) {
+fn generate(root: &Path, color: Color, changed: std::collections::BTreeSet<String>) {
     let before = std::time::Instant::now();
-    let code = build::run(root, color, &build::Options::default());
+    let code = build::run(
+        root,
+        color,
+        &build::Options {
+            changed,
+            ..build::Options::default()
+        },
+    );
     let elapsed = before.elapsed();
     if code == ExitCode::SUCCESS {
         report::done(&format!("  in {} ms", elapsed.as_millis()));

@@ -183,6 +183,7 @@ dependencies = [
  "read-swift",
  "read-vue",
  "registry",
+ "serde",
  "serde_json",
  "session",
  "tokens",
