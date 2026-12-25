@@ -126,7 +126,7 @@ impl View<'_> {
             let mut around = element.clone();
             around
                 .attributes
-                .retain(|attribute| Self::placement(&attribute.name));
+                .retain(|attribute| ir::placement(&attribute.name));
             self.component(w, element, &self.modifiers(&around));
         }
     }
@@ -304,7 +304,7 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| !Self::placement(&attribute.name))
+            .filter(|attribute| !ir::placement(&attribute.name))
             .map(|attribute| {
                 format!(
                     "{}: {}",
@@ -407,41 +407,6 @@ impl View<'_> {
     /// Whether an attribute is Weft's own word about the box around an element rather than
     /// something the element itself declares.
     ///
-    /// A component takes what it declares as arguments and nothing else: these are said around
-    /// it, the way they are said around a primitive. Without the line, a nudge on an adapter was
-    /// written as a parameter the adapter has never had.
-    ///
-    /// A corner, a ground and an edge are deliberately not here. An adapter may own any of them —
-    /// a shimmer clips its own gradient, so it takes the radius itself — and a component that
-    /// declares one would have it taken off it.
-    fn placement(name: &str) -> bool {
-        matches!(
-            name,
-            "slot"
-                | "width"
-                | "height"
-                | "aspect"
-                | "width-share"
-                | "height-share"
-                | "padding"
-                | "padding-top"
-                | "padding-bottom"
-                | "padding-leading"
-                | "padding-trailing"
-                | "padding-x"
-                | "padding-y"
-                | "opacity"
-                | "visible"
-                | "rotation"
-                | "nudge-x"
-                | "nudge-y"
-                | "shadow"
-                | "shadow-radius"
-                | "motion"
-                | "motion-value"
-        )
-    }
-
     /// Every modifier an element's attributes and accessibility ask for, in a stable order.
     fn modifiers(&self, element: &Element) -> Vec<String> {
         let mut out = Vec::new();

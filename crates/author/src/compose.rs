@@ -19,14 +19,16 @@ pub fn write(component: &Component) -> String {
     if !component.imports.is_empty() {
         out.blank();
     }
-    if let Some(doc) = &component.doc {
-        out.block_comment("/**", " * ", " */", doc);
-    }
     // A prop of a fixed set of names is an enum class, declared where the reader looks for it.
+    // It comes before the documentation, which belongs to the component: a doc above the enum
+    // instead described the set of names, and the component came back with no doc at all.
     for (name, cases) in enums(component) {
         let written: Vec<String> = cases.iter().map(|case| emit::upper_camel(case)).collect();
         out.line(format!("enum class {name} {{ {} }}", written.join(", ")));
         out.blank();
+    }
+    if let Some(doc) = &component.doc {
+        out.block_comment("/**", " * ", " */", doc);
     }
     out.line("@Composable");
     let parameters = self::parameters(component);
@@ -79,10 +81,10 @@ fn parameters(component: &Component) -> Vec<String> {
         match &prop.default {
             Some(default) => out.push(format!(
                 "{}: {ty} = {}",
-                prop.name,
+                emit::kotlin_safe(&prop.name),
                 expression(default, KOTLIN)
             )),
-            None => out.push(format!("{}: {ty}", prop.name)),
+            None => out.push(format!("{}: {ty}", emit::kotlin_safe(&prop.name))),
         }
     }
     for event in &component.events {
@@ -170,11 +172,13 @@ fn node(out: &mut Writer, node: &Node) {
 
 /// A loop's key, which is `it` when it is the item itself.
 fn key_of(key: &ir::Expr, item: &str) -> String {
+    // The lambda binds the item as `it`, not under the name the loop gave it: `{ gift.id }`
+    // named something nothing in that lambda declares.
     let written = expression(key, KOTLIN);
-    if written == item {
-        "it".to_owned()
-    } else {
-        written
+    match written.strip_prefix(item) {
+        Some("") => "it".to_owned(),
+        Some(rest) if rest.starts_with('.') => format!("it{rest}"),
+        _ => written,
     }
 }
 
@@ -298,6 +302,7 @@ fn named_arguments(element: &Element) -> Vec<String> {
             .attribute("axis")
             .is_some_and(|axis| format!("{axis:?}").contains("horizontal"));
     let row = element.kind.primitive() == Some(Primitive::HStack) || across;
+    let component = element.kind.primitive().is_none();
     let mut out = Vec::new();
     for attribute in &element.attributes {
         // Where a scroll opens is said by the arrangement that holds its content at the far end,
@@ -312,7 +317,9 @@ fn named_arguments(element: &Element) -> Vec<String> {
             }
             continue;
         }
-        if modifier_name(&attribute.name).is_some()
+        let as_modifier = modifier_name(&attribute.name).is_some()
+            && (!component || ir::placement(&attribute.name));
+        if as_modifier
             || attribute.name == "slot"
             || attribute.name == "axis"
             || attribute.name.starts_with("motion")
@@ -354,6 +361,8 @@ fn named_arguments(element: &Element) -> Vec<String> {
                 "fit = WeftFit.{}",
                 emit::upper_camel(&written_keyword(value))
             ),
+            // How many columns is the platform's own cell count, never a bare number.
+            "columns" => format!("columns = GridCells.Fixed({written})"),
             "type" => format!("style = {written}"),
             // A weight is a name from a fixed set, which Kotlin spells against its own enum —
             // one name where it is stated, and both names where it is chosen.
@@ -431,6 +440,10 @@ fn modifier_name(name: &str) -> Option<&'static str> {
         "shadow" | "shadow-radius" => Some("shadow"),
         "radius" => Some("clip"),
         "aspect" => Some("aspectRatio"),
+        // A share of the parent is how far the fill goes, which Compose takes as a fraction of
+        // it. Written as an argument it named a parameter no composable has.
+        "width-share" => Some("fillMaxWidth"),
+        "height-share" => Some("fillMaxHeight"),
         "width" => Some("width"),
         "height" => Some("height"),
         _ => None,
@@ -438,9 +451,28 @@ fn modifier_name(name: &str) -> Option<&'static str> {
 }
 
 /// Every modifier the element carries, in the order a reader reads them back.
+/// How wide or how tall, as the modifier Compose says it with.
+fn sized(width: &Width, tall: bool) -> String {
+    match width {
+        Width::Fit => String::new(),
+        Width::Fill if tall => ".fillMaxHeight()".to_owned(),
+        Width::Fill => ".fillMaxWidth()".to_owned(),
+        Width::Max { limit } if tall => format!(".heightIn(max = {}.dp)", emit::number(*limit)),
+        Width::Max { limit } => format!(".widthIn(max = {}.dp)", emit::number(*limit)),
+        Width::Fixed { value } if tall => format!(".height({}.dp)", emit::number(*value)),
+        Width::Fixed { value } => format!(".width({}.dp)", emit::number(*value)),
+    }
+}
+
 fn modifier_chain(element: &Element) -> Vec<String> {
     let mut out = Vec::new();
+    let component = element.kind.primitive().is_none();
     for attribute in &element.attributes {
+        // A component takes what it declares as an argument of its own; only what is said around
+        // an element is written as a modifier on it.
+        if component && !ir::placement(&attribute.name) {
+            continue;
+        }
         let Some(modifier) = modifier_name(&attribute.name) else {
             continue;
         };
@@ -458,23 +490,17 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             continue;
         };
         if let Value::Width { width } = value {
-            let tall = attribute.name == "height";
-            out.push(match width {
-                Width::Fit => String::new(),
-                Width::Fill if tall => ".fillMaxHeight()".to_owned(),
-                Width::Fill => ".fillMaxWidth()".to_owned(),
-                Width::Max { limit } if tall => {
-                    format!(".heightIn(max = {}.dp)", emit::number(*limit))
-                }
-                Width::Max { limit } => format!(".widthIn(max = {}.dp)", emit::number(*limit)),
-                Width::Fixed { value } if tall => format!(".height({}.dp)", emit::number(*value)),
-                Width::Fixed { value } => format!(".width({}.dp)", emit::number(*value)),
-            });
+            out.push(sized(width, attribute.name == "height"));
             continue;
         }
         let written = self::written(&attribute.value);
         out.push(match modifier {
             "clip" => format!(".clip(RoundedCornerShape({written}))"),
+            // Compose takes a share of the fill as a Float, and a bare number there is a Double.
+            "fillMaxWidth" | "fillMaxHeight" if written.parse::<f64>().is_ok() => {
+                format!(".{modifier}({written}f)")
+            }
+            "fillMaxWidth" | "fillMaxHeight" => format!(".{modifier}(({written}).toFloat())"),
             // Compose takes a fraction as a Float, and a bare number there is a Double.
             "alpha" => format!(".alpha({written}f)"),
             // Turned once and left there, which Compose spells as a fraction of a turn's degrees.

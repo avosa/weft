@@ -64,7 +64,7 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     }
     w.blank();
 
-    aliases(&mut w);
+    aliases(&mut w, has_gradient);
     colors(&mut w, set);
     dimensions(&mut w, set, TokenKind::Dimension);
     dimensions(&mut w, set, TokenKind::Radius);
@@ -79,12 +79,16 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
 /// A name for each token kind a prop can be declared as, past the two Compose already types. A
 /// corner and a fill are a `Dp` and a `Brush` underneath; the names are what let a prop say which
 /// kind it takes, so one read back from the source keeps the kind it was written with.
-fn aliases(w: &mut Writer) {
+fn aliases(w: &mut Writer, has_gradient: bool) {
     for (kind, underlying) in [
         (TokenKind::Radius, "Dp"),
         (TokenKind::Duration, "Double"),
         (TokenKind::Gradient, "Brush"),
     ] {
+        // Nothing unused: a project with no gradient never sees the brush, so it never names it.
+        if kind == TokenKind::Gradient && !has_gradient {
+            continue;
+        }
         w.line(format!("typealias {} = {underlying}", kind.in_kotlin()));
     }
     w.blank();

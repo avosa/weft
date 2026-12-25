@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 typealias WeftCorner = Dp
-typealias WeftDuration = Double
-typealias WeftGradient = Brush
+typealias WeftSeconds = Double
+typealias WeftFill = Brush
 
 /** The palette, light and dark, from the reference platform's design. */
 object WeftColor {

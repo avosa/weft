@@ -199,6 +199,11 @@ impl<T> Responsive<T> {
         self.by_class.iter().map(|(c, v)| (*c, v))
     }
 
+    /// Every written value, to change in place.
+    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.by_class.values_mut()
+    }
+
     /// Each written value with every class that resolves to it, smallest first.
     ///
     /// A class with nothing written for it inherits the next smaller one, so an emitter writing a

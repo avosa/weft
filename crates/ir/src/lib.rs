@@ -17,7 +17,7 @@ pub use component::{Component, Computed, Event, Import, Param, Prop, State};
 pub use expr::{BinaryOp, Binding, Builtin, Expr, UnaryOp};
 pub use node::{
     Accessibility, Action, Attribute, Branch, Element, ElementKind, Handler, Node, Primitive,
-    TextPart, Value, Width, draws_optional, draws_plain_text,
+    TextPart, Value, Width, draws_optional, draws_plain_text, placement,
 };
 pub use schema::{Document, IR_VERSION, MIGRATIONS, Migration, migrate_with, read};
 pub use target::{BadIdentifier, Language, Target};

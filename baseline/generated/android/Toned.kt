@@ -26,7 +26,7 @@ fun Toned(
 @Composable
 private fun TonedCompactLightPreview() {
     WeftTheme(dark = false) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 
@@ -34,7 +34,7 @@ private fun TonedCompactLightPreview() {
 @Composable
 private fun TonedCompactDarkPreview() {
     WeftTheme(dark = true) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 
@@ -42,7 +42,7 @@ private fun TonedCompactDarkPreview() {
 @Composable
 private fun TonedMediumLightPreview() {
     WeftTheme(dark = false) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 
@@ -50,7 +50,7 @@ private fun TonedMediumLightPreview() {
 @Composable
 private fun TonedMediumDarkPreview() {
     WeftTheme(dark = true) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 
@@ -58,7 +58,7 @@ private fun TonedMediumDarkPreview() {
 @Composable
 private fun TonedExpandedLightPreview() {
     WeftTheme(dark = false) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 
@@ -66,7 +66,7 @@ private fun TonedExpandedLightPreview() {
 @Composable
 private fun TonedExpandedDarkPreview() {
     WeftTheme(dark = true) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 
@@ -74,7 +74,7 @@ private fun TonedExpandedDarkPreview() {
 @Composable
 private fun TonedLargeLightPreview() {
     WeftTheme(dark = false) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 
@@ -82,7 +82,7 @@ private fun TonedLargeLightPreview() {
 @Composable
 private fun TonedLargeDarkPreview() {
     WeftTheme(dark = true) {
-        Toned(word = "Preview", tone = WeftColor.fg)
+        Toned(word = "Preview", tone = WeftColor.accent)
     }
 }
 

@@ -1,45 +1,8 @@
 //! Writing a Weft expression as Kotlin.
 
+pub(crate) use emit::kotlin_safe as safe;
 use emit::{TokenNames, number, quoted};
 use ir::{BinaryOp, Builtin, Expr, UnaryOp};
-
-/// A name Kotlin would read as one of its own words, written so it reads as a name instead.
-///
-/// A shared component may call a prop `when` or `object`; Kotlin has those words already, and
-/// backticks are how Kotlin says "this is a name".
-pub fn safe(name: &str) -> String {
-    const RESERVED: [&str; 24] = [
-        "as",
-        "break",
-        "class",
-        "continue",
-        "do",
-        "else",
-        "false",
-        "for",
-        "fun",
-        "if",
-        "in",
-        "interface",
-        "is",
-        "null",
-        "object",
-        "package",
-        "return",
-        "super",
-        "this",
-        "throw",
-        "true",
-        "try",
-        "typealias",
-        "when",
-    ];
-    if RESERVED.contains(&name) {
-        format!("`{name}`")
-    } else {
-        name.to_owned()
-    }
-}
 
 /// One expression as Kotlin, parenthesised only where precedence needs it.
 pub fn write(expr: &Expr) -> String {

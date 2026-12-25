@@ -241,11 +241,29 @@ impl View<'_> {
             .or_else(|| lambda.child_of("statements"))
             .unwrap_or(lambda);
 
+        // What identifies an item is the `key = { it.id }` lambda, which every lazy container
+        // recycles by. Reading the item itself instead made a list recycle on the whole value,
+        // so a row kept its neighbour's state when the list changed under it.
+        let key = arguments
+            .iter()
+            .find(|argument| argument.text().trim_start().starts_with("key"))
+            .and_then(|argument| argument.find("lambda_literal"))
+            .and_then(|found| {
+                let inner = found.text().trim().trim_matches(['{', '}']).trim();
+                inner.strip_prefix("it.").map(|path| Expr::Ref {
+                    binding: ir::Binding::LoopItem,
+                    name: item.clone(),
+                    path: path.split('.').map(str::to_owned).collect(),
+                    span: found.span(),
+                })
+            })
+            .unwrap_or_else(|| Expr::bound(item.clone(), ir::Binding::LoopItem, node.span()));
+
         Ok(IrNode::Each {
             item: item.clone(),
             index: None,
             list: expr::read(list, self.scope, self.path)?,
-            key: Expr::bound(item, ir::Binding::LoopItem, node.span()),
+            key,
             body: Box::new(inner.block(body)?),
             span: node.span(),
         })
@@ -547,7 +565,7 @@ impl View<'_> {
                     self.valued(element, &link)?;
                 }
                 "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
-                    Self::sized(element, &link);
+                    self.sized(element, &link)?;
                 }
                 // A Column that scrolls is Weft's scroll container, not a stack. Which way it
                 // scrolls is the modifier's own name; down is the way a scroll goes by default.
@@ -622,22 +640,39 @@ impl View<'_> {
         value: Node<'_>,
     ) -> Result<(), Diagnostic> {
         let text = value.text();
-        // Written either as the platform's own cell count or as that count on its own.
-        let count = text
-            .rsplit_once('(')
-            .and_then(|(_, rest)| rest.trim_end_matches(')').trim().parse::<i64>().ok())
-            .or_else(|| text.trim().parse::<i64>().ok())
-            .ok_or_else(|| self.needs(value, "a column count, such as `GridCells.Fixed(4)`"))?;
-        element.attributes.push(Attribute::uniform(
-            "columns",
-            ir::Value::Expr {
+        // Written either as the platform's own cell count or as that count on its own. A count
+        // that varies by width is `weftWidth.pick(...)` inside the cell count, which is a
+        // responsive value like any other: reading the text alone lost every class but one.
+        let wanted = text
+            .trim()
+            .split_once('(')
+            .map_or(text, |(_, rest)| rest.strip_suffix(')').unwrap_or(rest))
+            .trim();
+        let inside = Self::holding(value, wanted);
+        let inside = if inside.kind() == "value_argument" {
+            inside.children().into_iter().next_back().unwrap_or(inside)
+        } else {
+            inside
+        };
+        let count = if pick_arguments(inside).is_some() {
+            self.responsive(inside)?
+        } else {
+            let parsed =
+                inside.text().trim().parse::<i64>().map_err(|_| {
+                    self.needs(value, "a column count, such as `GridCells.Fixed(4)`")
+                })?;
+            Responsive::uniform(ir::Value::Expr {
                 expr: ir::Expr::Int {
-                    value: count,
+                    value: parsed,
                     span: node.span(),
                 },
-            },
-            node.span(),
-        ));
+            })
+        };
+        element.attributes.push(Attribute {
+            name: "columns".to_owned(),
+            value: count,
+            span: node.span(),
+        });
         Ok(())
     }
 
@@ -754,7 +789,7 @@ impl View<'_> {
     }
 
     /// A modifier that sets how wide or how tall the element draws.
-    fn sized(element: &mut Element, link: &Link) {
+    fn sized(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
         let first = link.arguments.first().and_then(|n| number(*n));
         let name = link.name.as_str();
         let axis = if name.contains("Height") || name == "height" {
@@ -762,6 +797,25 @@ impl View<'_> {
         } else {
             "width"
         };
+        // `.fillMaxWidth()` fills the parent; `.fillMaxWidth(0.4f)` takes a share of it, which is
+        // its own attribute. Reading both as a fill lost the share a progress bar is drawn from.
+        if matches!(name, "fillMaxWidth" | "fillMaxHeight")
+            && let Some(share) = link.arguments.first()
+        {
+            let axis = if axis == "height" {
+                "height-share"
+            } else {
+                "width-share"
+            };
+            element.attributes.push(Attribute::uniform(
+                axis,
+                Value::Expr {
+                    expr: self.share(*share)?,
+                },
+                link.span,
+            ));
+            return Ok(());
+        }
         let width = match name {
             "fillMaxWidth" | "fillMaxHeight" => Width::Fill,
             "widthIn" | "heightIn" => Width::Max {
@@ -774,6 +828,45 @@ impl View<'_> {
         element
             .attributes
             .push(Attribute::uniform(axis, Value::Width { width }, link.span));
+        Ok(())
+    }
+
+    /// The share inside a `.fillMaxWidth(...)`. Compose takes a `Float`, so the share is written
+    /// either as a literal with its suffix or as the value it came from, converted.
+    fn share(&self, node: Node<'_>) -> Result<ir::Expr, Diagnostic> {
+        let text = node.text().trim();
+        if let Some(number) = text
+            .strip_suffix('f')
+            .and_then(|rest| rest.parse::<f64>().ok())
+        {
+            return Ok(ir::Expr::Number {
+                value: number,
+                span: node.span(),
+            });
+        }
+        // Anything else is the value it came from, converted. The conversion is Compose's, not
+        // the component's, so what is read back is the value inside it.
+        let wanted = text
+            .strip_suffix(".toFloat()")
+            .unwrap_or(text)
+            .trim()
+            .trim_matches(['(', ')'])
+            .trim();
+        expr::read(Self::holding(node, wanted), self.scope, self.path)
+    }
+
+    /// The innermost node whose text is `wanted`, so a value wrapped in a conversion the platform
+    /// needed is read as the value rather than as the wrapping.
+    fn holding<'t>(node: Node<'t>, wanted: &str) -> Node<'t> {
+        if node.text().trim() == wanted {
+            return node;
+        }
+        for child in node.children() {
+            if child.text().contains(wanted) {
+                return Self::holding(child, wanted);
+            }
+        }
+        node
     }
 
     /// The accessibility properties a `semantics` block sets.
@@ -1114,6 +1207,7 @@ struct Link<'a> {
 fn chain(node: Node<'_>) -> Vec<Link<'_>> {
     let mut out = Vec::new();
     let mut current = node;
+    let mut trailing: Option<Node<'_>> = None;
     loop {
         if current.kind() != "call_expression" {
             break;
@@ -1122,6 +1216,17 @@ fn chain(node: Node<'_>) -> Vec<Link<'_>> {
         let Some(target) = children.first().copied() else {
             break;
         };
+        // A call that takes arguments and a trailing lambda — `.semantics(mergeDescendants =
+        // true) { ... }` — is a call around a call, the lambda on the outer one. Reading it as
+        // anything else stopped at the first such link and lost every modifier under it, so a
+        // label written this way never reached the component at all.
+        if target.kind() == "call_expression"
+            && let Some(lambda) = current.child_of("annotated_lambda")
+        {
+            trailing = Some(lambda);
+            current = target;
+            continue;
+        }
         if target.kind() != "navigation_expression" {
             break;
         }
@@ -1136,7 +1241,7 @@ fn chain(node: Node<'_>) -> Vec<Link<'_>> {
         out.push(Link {
             name: name.text().to_owned(),
             arguments,
-            lambda: current.child_of("annotated_lambda"),
+            lambda: current.child_of("annotated_lambda").or(trailing.take()),
             span: current.span(),
         });
         current = receiver;

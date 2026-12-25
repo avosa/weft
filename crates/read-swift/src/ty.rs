@@ -64,10 +64,10 @@ fn user(node: Node<'_>) -> Result<Type, String> {
         "WeftCorner" => Type::Token {
             kind: ir::TokenKind::Radius,
         },
-        "WeftDuration" => Type::Token {
+        "WeftSeconds" => Type::Token {
             kind: ir::TokenKind::Duration,
         },
-        "WeftGradient" => Type::Token {
+        "WeftFill" => Type::Token {
             kind: ir::TokenKind::Gradient,
         },
         // `Array<T>` and `[T]` are the same list; the brackets are an `array_type`.

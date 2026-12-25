@@ -51,7 +51,8 @@ impl TokenKind {
     ///
     /// `SwiftUI` has a type for a colour and Weft writes one for a text style; the rest are a
     /// measurement or a fill, and each gets a name of its own rather than the `CGFloat` they all
-    /// are underneath. One spelling per kind is what lets a prop read back as the kind it was: a
+    /// are underneath — a name the group it belongs to does not already have, which is why a
+    /// length of time is seconds here and a fill is a fill. One spelling per kind is what lets a prop read back as the kind it was: a
     /// `Length` declared as a bare `CGFloat` came back a plain number.
     pub const fn in_swift(self) -> &'static str {
         match self {
@@ -59,8 +60,8 @@ impl TokenKind {
             Self::Typography => "WeftTextStyle",
             Self::Dimension => "WeftLength",
             Self::Radius => "WeftCorner",
-            Self::Duration => "WeftDuration",
-            Self::Gradient => "WeftGradient",
+            Self::Duration => "WeftSeconds",
+            Self::Gradient => "WeftFill",
             Self::Number => "Double",
         }
     }
@@ -72,8 +73,8 @@ impl TokenKind {
             Self::Typography => "TextStyle",
             Self::Dimension => "Dp",
             Self::Radius => "WeftCorner",
-            Self::Duration => "WeftDuration",
-            Self::Gradient => "WeftGradient",
+            Self::Duration => "WeftSeconds",
+            Self::Gradient => "WeftFill",
             Self::Number => "Double",
         }
     }

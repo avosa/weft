@@ -3,6 +3,11 @@
 // Weft IR 1. Run `weft build` to regenerate.
 import SwiftUI
 
+public typealias WeftLength = CGFloat
+public typealias WeftCorner = CGFloat
+public typealias WeftSeconds = Double
+public typealias WeftFill = LinearGradient
+
 /// The palette, light and dark, from the reference platform's design.
 public enum WeftColor {
     /// Links and primary actions
