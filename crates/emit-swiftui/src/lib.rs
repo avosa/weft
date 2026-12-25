@@ -118,7 +118,8 @@ impl SwiftUi {
                     expr::write(default)
                 ));
             } else if prop.ty.is_optional() {
-                w.line(format!("var {}: {} = nil", prop.name, swift_type(&prop.ty)));
+                // An optional property starts empty by itself; saying `= nil` says it twice.
+                w.line(format!("var {}: {}", prop.name, swift_type(&prop.ty)));
             } else {
                 w.line(format!("let {}: {}", prop.name, swift_type(&prop.ty)));
             }
