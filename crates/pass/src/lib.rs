@@ -304,12 +304,28 @@ const expanded = ref(false)
     #[test]
     fn a_loop_without_a_key_of_its_own_is_warned_about() {
         let (_, report) = run_all(
-            "<script setup lang=\"ts\">\nconst props = defineProps<{ posts: string[] }>()\n\
+            "<script setup lang=\"ts\">\nconst props = defineProps<{ posts: Post[] }>()\n\
              defineOptions({ fixedLayout: true })\n</script>\n\
-             <template><List><Text v-for=\"post in posts\">{{ post }}</Text></List></template>",
+             <template><List><Text v-for=\"post in posts\">{{ post.title }}</Text></List></template>",
         );
         assert!(
             rendered(&report).contains("no key of its own"),
+            "{}",
+            rendered(&report)
+        );
+    }
+
+    /// A list of words needs no key of its own: one word is its own name, and a lazy container
+    /// keyed by it keeps the right item.
+    #[test]
+    fn a_loop_over_words_is_keyed_by_the_word() {
+        let (_, report) = run_all(
+            "<script setup lang=\"ts\">\nconst props = defineProps<{ names: string[] }>()\n\
+             defineOptions({ fixedLayout: true })\n</script>\n\
+             <template><List><Text v-for=\"name in names\">{{ name }}</Text></List></template>",
+        );
+        assert!(
+            !rendered(&report).contains("no key of its own"),
             "{}",
             rendered(&report)
         );

@@ -47,6 +47,7 @@ pub fn check(
             )
             .collect(),
         enums: enum_names(component),
+        types: declared_types(component),
         adapters,
         siblings,
         diagnostics: Vec::new(),
@@ -66,6 +67,8 @@ struct Checker<'a> {
     kinds: Vec<(String, Binding)>,
     /// The fixed set of names each enum-typed prop or piece of state can hold.
     enums: Vec<(String, Vec<String>)>,
+    /// What every prop and piece of state holds, so a rule can ask what a list is a list of.
+    types: Vec<(String, ir::Type)>,
     adapters: &'a Adapters,
     /// Every other component the project holds, which this one may use.
     siblings: &'a [Component],
@@ -320,8 +323,10 @@ impl Checker<'_> {
                     );
                 }
             }
-            Node::Each { body, key, .. } => {
-                self.check_key(key, node.span());
+            Node::Each {
+                body, key, list, ..
+            } => {
+                self.check_key(key, list, node.span());
                 self.check_tree(body, parent);
             }
             Node::Conditional {
@@ -348,8 +353,15 @@ impl Checker<'_> {
     }
 
     /// Every item of a loop needs something that identifies it, so a lazy container recycles.
-    fn check_key(&mut self, key: &Expr, span: Span) {
-        if matches!(key, Expr::Ref { path, .. } if path.is_empty()) {
+    ///
+    /// A list of text is the exception: one word is its own name, so keying by the item is keying
+    /// by something of its own.
+    fn check_key(&mut self, key: &Expr, list: &Expr, span: Span) {
+        let text_items = matches!(
+            type_of(list, &self.types),
+            Some(ir::Type::List { of }) if *of == ir::Type::Text
+        );
+        if !text_items && matches!(key, Expr::Ref { path, .. } if path.is_empty()) {
             self.diagnostics.push(
                 Diagnostic::warning(Code::UnsupportedExpression)
                     .message("this loop has no key of its own")
@@ -781,6 +793,21 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
 }
 
 /// The cases each enum-typed prop or piece of state can hold.
+/// What every prop and piece of state holds, by name.
+fn declared_types(component: &Component) -> Vec<(String, ir::Type)> {
+    component
+        .props
+        .iter()
+        .map(|prop| (prop.name.clone(), prop.ty.clone()))
+        .chain(
+            component
+                .state
+                .iter()
+                .map(|state| (state.name.clone(), state.ty.clone())),
+        )
+        .collect()
+}
+
 fn enum_names(component: &Component) -> Vec<(String, Vec<String>)> {
     let mut found = Vec::new();
     let types = component
