@@ -441,6 +441,9 @@ impl View<'_> {
                         "toptrailing" => "TopEnd".to_owned(),
                         "bottomleading" => "BottomStart".to_owned(),
                         "bottomtrailing" => "BottomEnd".to_owned(),
+                        // One edge of a box is still a corner in Compose: the other axis centres.
+                        "top" => "TopCenter".to_owned(),
+                        "bottom" => "BottomCenter".to_owned(),
                         other => pascal_word(other),
                     }
                 ),
