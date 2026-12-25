@@ -28,10 +28,14 @@ for copy in "$one" "$two"; do
     for source in "$root"/conformance/*/*.ui.swift; do
         cp "$source" "$copy/weft/components/"
     done
-    sed -i '' -e 's|components = \[.*\]|components = ["weft/components"]|' \
-             -e 's|^adapters = .*|adapters = "weft/adapters"|' \
-             -e 's|^tokens = .*|tokens = "weft/tokens.json"|' \
-             -e 's|^file = "tokens|file = "weft/tokens|' "$copy/weft.config"
+    # `sed -i` takes an argument on BSD and none on GNU, so neither form is portable: the file is
+    # written beside itself and moved over, which both agree on.
+    sed -e 's|components = \[.*\]|components = ["weft/components"]|' \
+        -e 's|^adapters = .*|adapters = "weft/adapters"|' \
+        -e 's|^tokens = .*|tokens = "weft/tokens.json"|' \
+        -e 's|^file = "tokens|file = "weft/tokens|' \
+        "$copy/weft.config" > "$copy/weft.config.next"
+    mv "$copy/weft.config.next" "$copy/weft.config"
 done
 
 # One is built clean, then edited and refreshed by the development server's single pass.
