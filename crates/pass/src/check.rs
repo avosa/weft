@@ -354,14 +354,16 @@ impl Checker<'_> {
 
     /// Every item of a loop needs something that identifies it, so a lazy container recycles.
     ///
-    /// A list of text is the exception: one word is its own name, so keying by the item is keying
-    /// by something of its own.
+    /// Two exceptions: a list of text, because one word is its own name, and a run of numbers,
+    /// because a position is already what identifies the thing drawn at it. In both, keying by
+    /// the item is keying by something of its own.
     fn check_key(&mut self, key: &Expr, list: &Expr, span: Span) {
         let text_items = matches!(
             type_of(list, &self.types),
             Some(ir::Type::List { of }) if *of == ir::Type::Text
         );
-        if !text_items && matches!(key, Expr::Ref { path, .. } if path.is_empty()) {
+        let counted = matches!(list, Expr::Range { .. });
+        if !text_items && !counted && matches!(key, Expr::Ref { path, .. } if path.is_empty()) {
             self.diagnostics.push(
                 Diagnostic::warning(Code::UnsupportedExpression)
                     .message("this loop has no key of its own")

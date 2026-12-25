@@ -726,35 +726,46 @@ impl View<'_> {
     /// One attribute's value where Kotlin wants a length. A token already names a `Dp`; a plain
     /// number written in the source is points, and Compose will not take a bare number for one.
     fn length(&self, attribute: &Attribute) -> String {
-        let rendered = self.value(attribute);
-        let plain = matches!(
-            attribute.value.base(),
-            Some(Value::Expr {
-                expr: Expr::Number { .. } | Expr::Int { .. }
-            })
-        );
-        if plain {
-            format!("{rendered}.dp")
-        } else {
-            rendered
+        self.measured(attribute, "dp")
+    }
+
+    /// One attribute's value in the units Kotlin states a length in. A bare number is points, and
+    /// a choice between two of them is two numbers, each of which needs its units: `if (small) 6
+    /// else 8` is not a length, and Compose will not take one for one.
+    fn measured(&self, attribute: &Attribute, unit: &str) -> String {
+        if let Some(Value::Expr { expr }) = attribute.value.base()
+            && let Some(written) = Self::measured_expr(expr, unit)
+        {
+            return written;
+        }
+        self.value(attribute)
+    }
+
+    /// The same, reading into a conditional's arms. `None` where nothing in it is a bare number.
+    fn measured_expr(expr: &Expr, unit: &str) -> Option<String> {
+        match expr {
+            Expr::Number { .. } | Expr::Int { .. } => Some(format!("{}.{unit}", expr::write(expr))),
+            Expr::Conditional {
+                condition,
+                then,
+                otherwise,
+                ..
+            } => {
+                let then = Self::measured_expr(then, unit)?;
+                let otherwise = Self::measured_expr(otherwise, unit)?;
+                Some(format!(
+                    "if ({}) {then} else {otherwise}",
+                    expr::write(condition)
+                ))
+            }
+            _ => None,
         }
     }
 
     /// The same, where Kotlin wants a length in text's own units: a line's height and the space
     /// between letters scale with the reader's type size, which is what `sp` means.
     fn text_length(&self, attribute: &Attribute) -> String {
-        let rendered = self.value(attribute);
-        let plain = matches!(
-            attribute.value.base(),
-            Some(Value::Expr {
-                expr: Expr::Number { .. } | Expr::Int { .. }
-            })
-        );
-        if plain {
-            format!("{rendered}.sp")
-        } else {
-            rendered
-        }
+        self.measured(attribute, "sp")
     }
 
     /// One value, whatever kind it is.
