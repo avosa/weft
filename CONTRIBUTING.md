@@ -24,6 +24,10 @@ itself: the generated Swift, Kotlin and Vue compiled by their own tooling, the b
 and every component rendered at all five width classes against the snapshots in `snapshots/`. It
 is the same thing CI runs, and nothing lands red.
 
+On a Mac it checks two things CI cannot: that the generated SwiftUI type-checks, and that the
+SwiftPM plugin runs. Hosted macOS runners are not available to this project, so a change to the
+Swift emitter is proven by running the gate on a Mac before it is pushed.
+
 A change that is meant to change what Weft writes updates the snapshots in the same commit:
 `sh tools/snapshot-web.sh --bless`, then read the diff before you keep it.
 

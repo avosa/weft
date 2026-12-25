@@ -13,11 +13,17 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Linux only, because hosted macOS runners are not available to this account: every macOS leg sat
+  # fifteen minutes and was told "the job was not acquired by Runner of type hosted", which reads as
+  # a failure nobody can tell from a real one. What macOS alone can check — that the generated
+  # SwiftUI type-checks, that the SwiftPM plugin runs — is checked by `tools/gate.sh` on a Mac,
+  # which is what a change to the Swift emitter is proven on before it is pushed. Put the matrix
+  # back the day those runners are available.
   gate:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
