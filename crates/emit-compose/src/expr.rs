@@ -3,6 +3,44 @@
 use emit::{TokenNames, number, quoted};
 use ir::{BinaryOp, Builtin, Expr, UnaryOp};
 
+/// A name Kotlin would read as one of its own words, written so it reads as a name instead.
+///
+/// A shared component may call a prop `when` or `object`; Kotlin has those words already, and
+/// backticks are how Kotlin says "this is a name".
+pub fn safe(name: &str) -> String {
+    const RESERVED: [&str; 24] = [
+        "as",
+        "break",
+        "class",
+        "continue",
+        "do",
+        "else",
+        "false",
+        "for",
+        "fun",
+        "if",
+        "in",
+        "interface",
+        "is",
+        "null",
+        "object",
+        "package",
+        "return",
+        "super",
+        "this",
+        "throw",
+        "true",
+        "try",
+        "typealias",
+        "when",
+    ];
+    if RESERVED.contains(&name) {
+        format!("`{name}`")
+    } else {
+        name.to_owned()
+    }
+}
+
 /// One expression as Kotlin, parenthesised only where precedence needs it.
 pub fn write(expr: &Expr) -> String {
     match expr {
@@ -33,7 +71,7 @@ pub fn write(expr: &Expr) -> String {
         }
         Expr::Token { token, .. } => TokenNames::qualified(token),
         Expr::Ref { name, path, .. } => {
-            let mut out = name.clone();
+            let mut out = safe(name);
             for part in path {
                 out.push('.');
                 out.push_str(part);
@@ -133,7 +171,7 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
 pub fn interpolated(expr: &Expr) -> String {
     match expr {
         Expr::Text { value, .. } => value.clone(),
-        Expr::Ref { name, path, .. } if path.is_empty() => format!("${name}"),
+        Expr::Ref { name, path, .. } if path.is_empty() => format!("${}", safe(name)),
         other => format!("${{{}}}", write(other)),
     }
 }

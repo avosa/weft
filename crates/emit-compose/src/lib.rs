@@ -93,7 +93,11 @@ impl Compose {
         // Kotlin reads a call positionally until the first default, so everything required comes
         // first: a caller should not have to name an argument that has no alternative.
         for prop in component.props.iter().filter(|prop| !prop.is_optional()) {
-            out.push(format!("{}: {}", prop.name, kotlin_type(&prop.ty)));
+            out.push(format!(
+                "{}: {}",
+                expr::safe(&prop.name),
+                kotlin_type(&prop.ty)
+            ));
         }
         for prop in component.props.iter().filter(|prop| prop.is_optional()) {
             let value = prop
@@ -109,7 +113,7 @@ impl Compose {
             };
             out.push(format!(
                 "{}: {} = {value}",
-                prop.name,
+                expr::safe(&prop.name),
                 kotlin_type(&prop.ty)
             ));
         }
@@ -294,9 +298,9 @@ fn attribute_imports(component: &Component) -> Vec<String> {
             add("androidx.compose.ui.semantics.clearAndSetSemantics");
         }
     }
-    if needs_modifier(component) {
-        add("androidx.compose.ui.Modifier");
-    }
+    // Every composable Weft writes takes a modifier, because positioning one is the caller's to
+    // do, so the type is always named.
+    add("androidx.compose.ui.Modifier");
     if !component.state.is_empty() {
         add("androidx.compose.runtime.getValue");
         add("androidx.compose.runtime.mutableStateOf");
@@ -569,26 +573,6 @@ fn aligns(component: &Component, text: bool) -> bool {
     found
 }
 
-/// Whether anything in the tree needs a `Modifier` at all.
-fn needs_modifier(component: &Component) -> bool {
-    uses_semantics(component)
-        || !widths(component).is_empty()
-        || !sizes(component, "height").is_empty()
-        || [
-            "padding",
-            "background",
-            "radius",
-            "corner-radius",
-            "opacity",
-            "visible",
-        ]
-        .iter()
-        .any(|name| mentions(component, name))
-        || holds(component, ir::Primitive::Spacer)
-        || holds(component, ir::Primitive::Button)
-        || holds(component, ir::Primitive::Scroll)
-}
-
 /// Whether anything is given an accessibility label.
 fn labels_anything(component: &Component) -> bool {
     let mut found = false;
@@ -722,7 +706,7 @@ fn preview_arguments(component: &Component) -> String {
         .props
         .iter()
         .filter(|prop| !prop.ty.is_optional())
-        .map(|prop| format!("{} = {}", prop.name, placeholder(&prop.ty)))
+        .map(|prop| format!("{} = {}", expr::safe(&prop.name), placeholder(&prop.ty)))
         .collect::<Vec<_>>()
         .join(", ")
 }
