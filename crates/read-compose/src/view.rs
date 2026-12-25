@@ -215,6 +215,81 @@ impl View<'_> {
         self.block(block)
     }
 
+    /// `AnimatedContent(targetState = v, …) { … }`: the thing inside it, carrying how long it
+    /// takes and the value whose change starts it.
+    fn moved(
+        &self,
+        node: Node<'_>,
+        call: Node<'_>,
+        lambda: Option<Node<'_>>,
+    ) -> Result<Element, Diagnostic> {
+        let lambda = lambda
+            .or_else(|| node.child_of("lambda_literal"))
+            .or_else(|| node.find("lambda_literal"));
+        // The lambda names what it was handed before it draws anything, so the thing that moves
+        // is the first statement that is not that name.
+        let inside = lambda
+            .and_then(|lambda| lambda.child_of("statements").or(Some(lambda)))
+            .and_then(|statements| {
+                statements.children().into_iter().find(|child| {
+                    !matches!(
+                        child.kind(),
+                        "lambda_parameters" | "{" | "}" | "->" | "comment"
+                    )
+                })
+            })
+            .ok_or_else(|| self.needs(node, "something to draw inside the motion"))?;
+        let mut element = self.element(inside)?;
+        let arguments: Vec<Node<'_>> = call
+            .child_of("value_arguments")
+            .map(|values| values.children_of("value_argument"))
+            .unwrap_or_default();
+        for argument in &arguments {
+            let written = argument.text();
+            let Some((label, value)) = written.split_once('=') else {
+                continue;
+            };
+            match label.trim() {
+                "targetState" => element.attributes.push(Attribute {
+                    name: "motion-value".to_owned(),
+                    value: self.responsive(*argument)?,
+                    span: node.span(),
+                }),
+                // How long it takes is stated in the spec, as the one number inside the tween.
+                "transitionSpec" => {
+                    if let Some(duration) = Self::tween_duration(value) {
+                        element.attributes.push(Attribute {
+                            name: "motion".to_owned(),
+                            value: Responsive::uniform(duration),
+                            span: node.span(),
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(element)
+    }
+
+    /// The length of time inside a `tween(...)`, which is what the motion takes.
+    fn tween_duration(spec: &str) -> Option<Value> {
+        let at = spec.find("tween(")? + "tween(".len();
+        let rest = &spec[at..];
+        let end = rest.find(')')?;
+        let written = rest[..end].trim().trim_matches(['(', ')']);
+        let written = written.strip_suffix(".toInt()").unwrap_or(written);
+        let written = written.trim().trim_matches(['(', ')']).trim();
+        let (group, name) = written.split_once('.')?;
+        let kind = group.strip_prefix("Weft").and_then(|suffix| {
+            ir::TokenKind::ALL
+                .into_iter()
+                .find(|kind| suffix.eq_ignore_ascii_case(kind.prefix()))
+        })?;
+        Some(Value::Token {
+            token: ir::TokenRef::new(kind, name.to_owned()),
+        })
+    }
+
     /// One view: its element, its children and its modifier chain.
     pub fn view(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
         Ok(IrNode::element(self.element(node)?))
@@ -240,6 +315,12 @@ impl View<'_> {
             .next()
             .map(|child| child.text().to_owned())
             .ok_or_else(|| self.needs(node, "a view's name"))?;
+
+        // What moves when something changes is written around the thing that moves, so the
+        // element is the one inside it and the motion is two attributes on that element.
+        if name.trim_start().starts_with("AnimatedContent") {
+            return self.moved(node, call, lambda);
+        }
 
         let kind = match primitive_of(&name) {
             Some(primitive) => ElementKind::Primitive { primitive },
@@ -318,16 +399,15 @@ impl View<'_> {
             ) => {
                 Self::named_value(element, value, label.as_deref() == Some("fit"), node.span());
             }
-            Some("style") => {
+            // The arguments whose Weft name is simply another word for the Kotlin one.
+            Some(named @ ("style" | "color")) => {
+                let name = if named == "style" {
+                    "type"
+                } else {
+                    "foreground"
+                };
                 element.attributes.push(Attribute {
-                    name: "type".to_owned(),
-                    value: self.responsive(value)?,
-                    span: node.span(),
-                });
-            }
-            Some("color") => {
-                element.attributes.push(Attribute {
-                    name: "foreground".to_owned(),
+                    name: name.to_owned(),
                     value: self.responsive(value)?,
                     span: node.span(),
                 });
@@ -335,22 +415,27 @@ impl View<'_> {
             // One word heavier than its line. Weft names weights as `SwiftUI` does, so the
             // Kotlin member comes back to that name.
             Some("fontWeight") => Self::weight(element, node, value),
-            // A grid names its columns by their count: `GridCells.Fixed(4)`.
             Some("columns") => self.columns(element, node, value)?,
-            Some("maxLines") => {
+            // What a line is allowed to do: how many of them there may be, how far apart they sit,
+            // and how far apart their letters do.
+            Some(said @ ("lineHeight" | "letterSpacing" | "maxLines")) => {
+                let name = match said {
+                    "lineHeight" => "line-spacing",
+                    "letterSpacing" => "tracking",
+                    _ => "line-limit",
+                };
                 element.attributes.push(Attribute {
-                    name: "line-limit".to_owned(),
+                    name: name.to_owned(),
                     value: self.responsive(value)?,
                     span: node.span(),
                 });
             }
-            Some("contentDescription") => {
-                if value.text().trim() != "null" {
-                    element.a11y.label = Some(self.value(value)?);
-                }
+            Some("contentDescription") if value.text().trim() != "null" => {
+                element.a11y.label = Some(self.value(value)?);
             }
-            // `overflow` follows `maxLines` on every Text Weft writes, and says nothing new.
-            Some("overflow") => {}
+            // A description that says nothing, and the overflow that follows every `maxLines`
+            // Weft writes: neither adds anything to read back.
+            Some("contentDescription" | "overflow") => {}
             None if name == "Text" => {
                 element.children.push(IrNode::Text {
                     parts: text_parts(value, self.scope, self.path)?,
@@ -390,10 +475,15 @@ impl View<'_> {
                 // `padding(16.dp)` is every side; `padding(top = 16.dp)` names the sides it
                 // sets, and each of those is its own attribute.
                 "padding"
-                    if link
-                        .arguments
-                        .iter()
-                        .any(|node| node.child_of("value_argument_label").is_some()) =>
+                    if link.arguments.iter().any(|node| {
+                        node.child_of("value_argument_label").is_some()
+                            || node.text().split_once('=').is_some_and(|(name, _)| {
+                                matches!(
+                                    name.trim(),
+                                    "top" | "bottom" | "start" | "end" | "horizontal" | "vertical"
+                                )
+                            })
+                    }) =>
                 {
                     self.padding_sides(element, &link)?;
                 }
@@ -485,10 +575,21 @@ impl View<'_> {
     /// A padding that names its sides, as one attribute per side.
     fn padding_sides(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
         for argument in &link.arguments {
-            let Some(label) = argument.child_of("value_argument_label") else {
+            // The grammar names the side in a label of its own where it can, and leaves it in the
+            // argument's text where it cannot: `top = weftSafeTop` is one node there.
+            let written = argument.text();
+            let named = argument
+                .child_of("value_argument_label")
+                .map(|label| label.text().trim().to_owned())
+                .or_else(|| {
+                    written
+                        .split_once('=')
+                        .map(|(name, _)| name.trim().to_owned())
+                });
+            let Some(named) = named else {
                 continue;
             };
-            let side = match label.text().trim() {
+            let side = match named.as_str() {
                 "horizontal" => "x",
                 "vertical" => "y",
                 "start" => "leading",

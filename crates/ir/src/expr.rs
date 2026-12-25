@@ -357,6 +357,16 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
     },
+    /// The room the device itself takes at an edge of the screen: the notch and the status bar at
+    /// the top, the home indicator at the bottom. A component that runs to the edge of a phone
+    /// needs it, and only the platform knows it, so Weft names it and each platform answers.
+    Inset {
+        /// Which edge: `top` or `bottom`.
+        edge: String,
+        /// Where it was written.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        span: Span,
+    },
     /// A list written out: usually empty, which is what a prop a caller may leave out holds when
     /// what it holds is a list of things.
     List {
@@ -466,6 +476,7 @@ impl Expr {
             | Self::Keyword { span, .. }
             | Self::Range { span, .. }
             | Self::List { span, .. }
+            | Self::Inset { span, .. }
             | Self::Conditional { span, .. } => *span,
         }
     }
@@ -615,6 +626,13 @@ impl fmt::Display for Expr {
             Self::Nothing { .. } => f.write_str("nothing"),
             Self::Keyword { keyword, .. } => write!(f, ".{keyword}"),
             Self::Range { start, end, .. } => write!(f, "{start} ..< {end}"),
+            Self::Inset { edge, .. } => {
+                let mut name = edge.chars();
+                match name.next() {
+                    Some(first) => write!(f, "weftSafe{}{}", first.to_uppercase(), name.as_str()),
+                    None => f.write_str("weftSafe"),
+                }
+            }
             Self::List { items, .. } => {
                 f.write_str("[")?;
                 for (at, item) in items.iter().enumerate() {

@@ -30,6 +30,9 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
         }),
         "null_literal" | "null" => Ok(Expr::Nothing { span }),
         // The grammar reads `true`, `false` and `null` as plain identifiers in some positions.
+        "identifier" | "simple_identifier" if inset(node.text(), span).is_some() => {
+            Ok(inset(node.text(), span).expect("just checked"))
+        }
         "identifier" | "simple_identifier" => Ok(match node.text() {
             "true" => Expr::Bool { value: true, span },
             "false" => Expr::Bool { value: false, span },
@@ -76,6 +79,29 @@ fn reference(name: &str, path: Vec<String>, scope: &Scope, span: Span) -> Expr {
 
 /// A property read, which may instead be a token such as `WeftSpace.md`.
 fn navigation(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    // `16.dp` and `0.4.sp` are a number in the units Compose states them in, which Weft holds as
+    // the number itself: every platform writes its own units back out.
+    let written = node.text();
+    let text = written.trim();
+    if let Some(number) = text
+        .strip_suffix(".dp")
+        .or_else(|| text.strip_suffix(".sp"))
+        && let Ok(value) = number.parse::<f64>()
+    {
+        let span = node.span();
+        return Ok(if value.fract() == 0.0 {
+            #[expect(
+                clippy::cast_possible_truncation,
+                reason = "guarded: the value is whole"
+            )]
+            Expr::Int {
+                value: value as i64,
+                span,
+            }
+        } else {
+            Expr::Number { value, span }
+        });
+    }
     let mut parts: Vec<String> = Vec::new();
     let mut current = node;
     loop {
@@ -366,6 +392,19 @@ pub fn interpolation(node: Node<'_>) -> Option<Node<'_>> {
 
 fn outside(node: Node<'_>, path: &std::path::Path, instead: &str) -> Diagnostic {
     read_tree::outside_subset(path, node.span(), node.text().trim(), instead)
+}
+
+/// `weftSafeTop` and `weftSafeBottom`: the room the device itself takes at an edge.
+fn inset(name: &str, span: Span) -> Option<Expr> {
+    let edge = match name.strip_prefix("weftSafe")? {
+        "Top" => "top",
+        "Bottom" => "bottom",
+        _ => return None,
+    };
+    Some(Expr::Inset {
+        edge: edge.to_owned(),
+        span,
+    })
 }
 
 #[cfg(test)]

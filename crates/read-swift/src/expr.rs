@@ -27,7 +27,8 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
             span,
         }),
         "nil_literal" | "nil" => Ok(Expr::Nothing { span }),
-        "simple_identifier" => Ok(reference(node.text(), Vec::new(), scope, span)),
+        "simple_identifier" => Ok(inset(node.text(), span)
+            .unwrap_or_else(|| reference(node.text(), Vec::new(), scope, span))),
         // `.semibold` where a value goes: a name from whatever fixed set the position expects.
         // Swift leaves the type off, and so does Weft — the attribute it is given to says which
         // set it belongs to.
@@ -446,6 +447,21 @@ pub fn string_text(node: Node<'_>) -> String {
 
 fn outside(node: Node<'_>, path: &std::path::Path, instead: &str) -> Diagnostic {
     read_tree::outside_subset(path, node.span(), node.text().trim(), instead)
+}
+
+/// `weftSafeTop` and `weftSafeBottom`: the room the device itself takes at an edge, which only the
+/// platform knows and every platform answers for.
+pub(crate) fn inset(name: &str, span: diag::Span) -> Option<Expr> {
+    let edge = name.strip_prefix("weftSafe")?;
+    let edge = match edge {
+        "Top" => "top",
+        "Bottom" => "bottom",
+        _ => return None,
+    };
+    Some(Expr::Inset {
+        edge: edge.to_owned(),
+        span,
+    })
 }
 
 #[cfg(test)]

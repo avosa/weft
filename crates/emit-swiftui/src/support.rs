@@ -287,7 +287,59 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     width_reader(&mut w);
     w.blank();
     window_width_reader(&mut w);
+    w.blank();
+    safe_area(&mut w);
     w.finish()
+}
+
+/// What the device itself takes at the top and the bottom of the screen: the notch, the status
+/// bar, the home indicator. A component that runs to the edge of a phone asks for it by name, and
+/// this is the platform answering.
+fn safe_area(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "The room the device takes at the top of the screen, in points. Read from the active          scene, because a component is drawn inside a window rather than inside a screen.",
+    );
+    w.line("@MainActor public var weftSafeTop: CGFloat {");
+    w.indented(|w| {
+        w.line("#if canImport(UIKit)");
+        w.line("weftKeyWindow?.safeAreaInsets.top ?? 0");
+        w.line("#else");
+        w.line("0");
+        w.line("#endif");
+    });
+    w.line("}");
+    w.blank();
+    w.comment(
+        "/// ",
+        "The room the device takes at the bottom of the screen, in points.",
+    );
+    w.line("@MainActor public var weftSafeBottom: CGFloat {");
+    w.indented(|w| {
+        w.line("#if canImport(UIKit)");
+        w.line("weftKeyWindow?.safeAreaInsets.bottom ?? 0");
+        w.line("#else");
+        w.line("0");
+        w.line("#endif");
+    });
+    w.line("}");
+    w.blank();
+    w.line("#if canImport(UIKit)");
+    w.comment(
+        "/// ",
+        "The window a component is being drawn in, which is where the insets live.",
+    );
+    w.line("@MainActor private var weftKeyWindow: UIWindow? {");
+    w.indented(|w| {
+        w.line("UIApplication.shared.connectedScenes");
+        w.indented(|w| {
+            w.line(".compactMap { $0 as? UIWindowScene }");
+            w.line(".first { $0.activationState == .foregroundActive }?");
+            w.line(".keyWindow");
+        });
+    });
+    w.line("}");
+    w.line("#endif");
 }
 
 /// The five classes, the width they are read from, and the value picker.

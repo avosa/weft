@@ -721,7 +721,8 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
     Some(match expr {
         Expr::Text { .. } | Expr::Translation { .. } => Type::Text,
         Expr::Int { .. } => Type::Int,
-        Expr::Number { .. } => Type::Number,
+        // The room a device takes at an edge is a length, which is a number of points.
+        Expr::Number { .. } | Expr::Inset { .. } => Type::Number,
         Expr::Bool { .. } => Type::Bool,
         Expr::Token { token, .. } => Type::Token { kind: token.kind },
         // Nothing says nothing about what it stands in for, and a property of a model is the

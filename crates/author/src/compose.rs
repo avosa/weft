@@ -174,6 +174,10 @@ fn key_of(key: &ir::Expr, item: &str) -> String {
 
 /// One element: its call, its arguments and its block.
 fn view(out: &mut Writer, element: &Element) {
+    // What moves when something changes is written around the thing that moves.
+    if moved(out, element) {
+        return;
+    }
     let name = match &element.kind {
         ElementKind::Primitive { primitive } => match primitive {
             Primitive::VStack | Primitive::Scroll => "Column",
@@ -287,6 +291,7 @@ fn named_arguments(element: &Element) -> Vec<String> {
         if modifier_name(&attribute.name).is_some()
             || attribute.name == "slot"
             || attribute.name == "axis"
+            || attribute.name.starts_with("motion")
             || attribute.value.is_empty()
         {
             continue;
@@ -324,6 +329,8 @@ fn named_arguments(element: &Element) -> Vec<String> {
             "weight" => format!("fontWeight = {}", weight_written(value)),
             "foreground" => format!("color = {written}"),
             "line-limit" => format!("maxLines = {written}"),
+            "line-spacing" => format!("lineHeight = {written}"),
+            "tracking" => format!("letterSpacing = {written}"),
             other => format!("{} = {written}", emit::lower_camel(other)),
         });
     }
@@ -342,9 +349,46 @@ fn inline_text(element: &Element) -> Option<&[TextPart]> {
 }
 
 /// The modifier an attribute is written as, where it is written as one.
+/// Write the motion around an element that has one, and say whether there was one.
+fn moved(out: &mut Writer, element: &Element) -> bool {
+    let Some((value, between)) = motion(element) else {
+        return false;
+    };
+    let mut inner = element.clone();
+    inner
+        .attributes
+        .retain(|attribute| !attribute.name.starts_with("motion"));
+    out.line(format!(
+        "AnimatedContent(targetState = {value}, transitionSpec = {{ {between} }}, label = \"motion\") {{ _ ->"
+    ));
+    out.indented(|out| view(out, &inner));
+    out.line("}");
+    true
+}
+
+/// What moves when something changes, written around the thing that moves.
+fn motion(element: &Element) -> Option<(String, String)> {
+    let duration = element.attribute("motion")?;
+    let moved = element
+        .attribute("motion-value")
+        .map_or_else(|| "Unit".to_owned(), |value| written(&value.value));
+    let spec = format!("tween(({}).toInt())", written(&duration.value));
+    Some((
+        moved,
+        format!("fadeIn({spec}) togetherWith fadeOut({spec})"),
+    ))
+}
+
 fn modifier_name(name: &str) -> Option<&'static str> {
     match name {
         "padding" => Some("padding"),
+        // Compose names the side inside the call: `.padding(top = 8.dp)`.
+        "padding-top" => Some("padding-top"),
+        "padding-bottom" => Some("padding-bottom"),
+        "padding-leading" => Some("padding-leading"),
+        "padding-trailing" => Some("padding-trailing"),
+        "padding-x" => Some("padding-x"),
+        "padding-y" => Some("padding-y"),
         "border" => Some("border"),
         // The width rides with the colour it draws, so it is never an argument of its own.
         "border-width" => Some("border-width"),
@@ -393,6 +437,9 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             "alpha" => format!(".alpha({written}f)"),
             // Compose puts the width first and the colour second.
             "border" => format!(".border({}.dp, {written})", border_width(element)),
+            side if side.starts_with("padding-") => {
+                format!(".padding({} = {written})", kotlin_edge(side))
+            }
             other => format!(".{other}({written})"),
         });
     }
@@ -599,5 +646,17 @@ fn kotlin_type(ty: &Type) -> String {
             let parameters: Vec<String> = params.iter().map(kotlin_type).collect();
             format!("({}) -> Unit", parameters.join(", "))
         }
+    }
+}
+
+/// The Compose edge a Weft padding attribute names.
+fn kotlin_edge(name: &str) -> &'static str {
+    match name {
+        "padding-top" => "top",
+        "padding-bottom" => "bottom",
+        "padding-leading" => "start",
+        "padding-trailing" => "end",
+        "padding-y" => "vertical",
+        _ => "horizontal",
     }
 }

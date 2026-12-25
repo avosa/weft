@@ -334,6 +334,11 @@ impl Lowerer<'_> {
         }
         match expression {
             ast::Expression::Identifier(name) => {
+                // `weftSafeTop` is the room the device takes at an edge, which only the platform
+                // knows and every platform answers for.
+                if let Some(inset) = inset(name.name.as_str(), self.at(name.span)) {
+                    return Ok(inset);
+                }
                 self.reference(name.name.as_str(), self.at(name.span))
             }
             ast::Expression::ParenthesizedExpression(inner) => self.expression(&inner.expression),
@@ -669,4 +674,17 @@ fn unsupported_statement(path: &Path, span: Span) -> Diagnostic {
         .message("this is a statement, and an attribute takes an expression")
         .at(path, span, "here")
         .help("remove the semicolon, or move the work to a computed value")
+}
+
+/// `weftSafeTop` and `weftSafeBottom`: the room the device itself takes at an edge.
+fn inset(name: &str, span: Span) -> Option<Expr> {
+    let edge = match name.strip_prefix("weftSafe")? {
+        "Top" => "top",
+        "Bottom" => "bottom",
+        _ => return None,
+    };
+    Some(Expr::Inset {
+        edge: edge.to_owned(),
+        span,
+    })
 }

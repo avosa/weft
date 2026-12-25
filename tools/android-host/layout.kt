@@ -83,3 +83,22 @@ fun BoxWithConstraints(
 ) {
     BoxWithConstraintsScope(Dp(390f)).content()
 }
+
+/**
+ * The room the device itself takes at the edges of the screen. The real insets come from the
+ * window; a host that only typechecks needs the shape of them and nothing behind it.
+ */
+class WindowInsets {
+    companion object
+}
+
+/** The insets a window keeps clear, which is where the device's own furniture sits. */
+val WindowInsets.Companion.safeDrawing: WindowInsets get() = WindowInsets()
+
+class WeftPaddingValues {
+    fun calculateTopPadding(): Dp = Dp(0f)
+
+    fun calculateBottomPadding(): Dp = Dp(0f)
+}
+
+fun WindowInsets.asPaddingValues(): WeftPaddingValues = WeftPaddingValues()

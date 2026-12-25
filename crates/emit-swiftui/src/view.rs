@@ -370,8 +370,10 @@ impl View<'_> {
                     ));
                 }
                 // Already written into the element's own call, or riding with another attribute.
+                // Said in the call rather than as a modifier, or said by something else: the
+                // value a motion follows rides with the motion itself.
                 "spacing" | "align" | "url" | "name" | "fit" | "axis" | "key" | "slot"
-                | "index" | "columns" | "border-width" => {}
+                | "index" | "columns" | "border-width" | "motion-value" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
@@ -390,6 +392,8 @@ impl View<'_> {
                     out.push(format!(".weftType({})", self.value(attribute)));
                 }
                 "line-limit" => out.push(format!(".lineLimit({})", self.value(attribute))),
+                "line-spacing" => out.push(format!(".lineSpacing({})", self.value(attribute))),
+                "tracking" => out.push(format!(".tracking({})", self.value(attribute))),
                 "aspect" => out.push(format!(
                     ".aspectRatio({}, contentMode: .fill)",
                     self.value(attribute)
@@ -416,6 +420,17 @@ impl View<'_> {
                     ));
                 }
                 "opacity" => out.push(format!(".opacity({})", self.value(attribute))),
+                // What moves when something changes. The value rides with it, because SwiftUI
+                // animates a change rather than a view.
+                "motion" => {
+                    let moved = element
+                        .attribute("motion-value")
+                        .map_or_else(String::new, |value| self.value(value));
+                    out.push(format!(
+                        ".animation(.easeInOut(duration: {}), value: {moved})",
+                        self.value(attribute)
+                    ));
+                }
                 // One word heavier than its line. The weight names are `SwiftUI`'s own, which is
                 // the vocabulary a Weft source is written in.
                 // One weight is one name; a weight that depends on a value is a choice between

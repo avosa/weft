@@ -41,6 +41,14 @@ impl Dialect {
         }
     }
 
+    /// The room the device takes at an edge, by the name each language reads it with.
+    fn inset(self, edge: &str) -> String {
+        let name = format!("weftSafe{}{}", edge[..1].to_uppercase(), &edge[1..]);
+        match self {
+            Self::Swift | Self::Kotlin | Self::TypeScript => name,
+        }
+    }
+
     /// A list written out, in each language's own brackets.
     fn list(self, items: &[String]) -> String {
         let inside = items.join(", ");
@@ -115,6 +123,7 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
             let written: Vec<String> = items.iter().map(|item| write(item, dialect)).collect();
             dialect.list(&written)
         }
+        Expr::Inset { edge, .. } => dialect.inset(edge),
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref { name, path, .. } => {
             let mut text = name.clone();

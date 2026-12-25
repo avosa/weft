@@ -35,6 +35,8 @@
   --weft-duration-settle: 280ms;
   /* number */
   --weft-number-pressedOpacity: 0.6;
+  --weft-safe-top: env(safe-area-inset-top, 0px);
+  --weft-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-color-scheme: dark) {

@@ -385,7 +385,8 @@ impl Template<'_> {
             match (is_primitive, attribute.name.as_str()) {
                 // Nothing of their own: a slot is the arm's, a width rides with its colour, and
                 // which way a scroll goes is already the class it carries.
-                (_, "slot" | "key" | "index" | "border-width") | (true, "axis") => {}
+                (_, "slot" | "key" | "index" | "border-width" | "motion-value")
+                | (true, "axis") => {}
 
                 (
                     true,
@@ -400,18 +401,21 @@ impl Template<'_> {
                     ));
                 }
                 // One word heavier than its line, named as `SwiftUI` names weights.
-                (true, "weight") => {
-                    style.push(format!("'font-weight': {}", css_weight(attribute)));
-                }
+                (true, "weight") => style.push(format!("'font-weight': {}", css_weight(attribute))),
+                // A typography token is the font shorthand, so one property carries the whole
+                // style, and a grid's columns are read by the stylesheet's own rule.
                 (true, "type" | "text-style") => {
-                    // A typography token is the font shorthand, so one property carries the
-                    // whole style.
                     style.push(format!("'font': {}", Self::value(attribute)));
                 }
-                // How many columns a grid has, read by the stylesheet's own rule.
                 (true, "columns") => {
                     style.push(format!("'--weft-columns': {}", Self::value(attribute)));
                 }
+                // How far apart the lines of a paragraph sit, and how far apart its letters do.
+                (true, "line-spacing" | "tracking") => style.push(Self::spaced(attribute)),
+                // What moves when something changes: the browser moves every drawn property of
+                // its own accord once it is told how long to take. The value the motion follows
+                // is the natives' to key on; here the change itself is what the browser sees.
+                (_, "motion") => style.push(Self::moving(attribute)),
                 (true, "line-limit") => {
                     style.push(format!("'--weft-line-limit': {}", Self::value(attribute)));
                 }
@@ -575,6 +579,24 @@ impl Template<'_> {
 
     /// One attribute's value where CSS wants a length. A token already names one; a plain number
     /// written in the source is points, and CSS reads a bare number as nothing.
+    /// How long a change takes, as the transition every drawn property of the element follows.
+    fn moving(attribute: &Attribute) -> String {
+        format!(
+            "'transition': 'all {} ease'",
+            Self::length(attribute).trim_matches('\'')
+        )
+    }
+
+    /// How far apart a paragraph's lines sit, or its letters, as the one CSS property each is.
+    fn spaced(attribute: &Attribute) -> String {
+        let property = if attribute.name == "tracking" {
+            "letter-spacing"
+        } else {
+            "line-height"
+        };
+        format!("'{property}': {}", Self::length(attribute))
+    }
+
     fn length(attribute: &Attribute) -> String {
         let rendered = Self::value(attribute);
         if is_plain_number(attribute) {

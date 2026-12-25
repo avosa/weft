@@ -110,3 +110,32 @@ public struct WeftWindowWidthReader<Content: View>: View {
         return 0
     }
 }
+
+/// The room the device takes at the top of the screen, in points. Read from the active scene,
+/// because a component is drawn inside a window rather than inside a screen.
+@MainActor public var weftSafeTop: CGFloat {
+    #if canImport(UIKit)
+    weftKeyWindow?.safeAreaInsets.top ?? 0
+    #else
+    0
+    #endif
+}
+
+/// The room the device takes at the bottom of the screen, in points.
+@MainActor public var weftSafeBottom: CGFloat {
+    #if canImport(UIKit)
+    weftKeyWindow?.safeAreaInsets.bottom ?? 0
+    #else
+    0
+    #endif
+}
+
+#if canImport(UIKit)
+/// The window a component is being drawn in, which is where the insets live.
+@MainActor private var weftKeyWindow: UIWindow? {
+    UIApplication.shared.connectedScenes
+        .compactMap { $0 as? UIWindowScene }
+        .first { $0.activationState == .foregroundActive }?
+        .keyWindow
+}
+#endif

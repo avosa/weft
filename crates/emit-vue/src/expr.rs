@@ -20,6 +20,8 @@ pub fn write(expr: &Expr) -> String {
             "[{}]",
             items.iter().map(write).collect::<Vec<_>>().join(", ")
         ),
+        // The browser answers for its own edges, which a stylesheet reads as a variable.
+        Expr::Inset { edge, .. } => format!("var(--weft-safe-{edge})"),
         Expr::Translation { key, holes, .. } => {
             let key = single_quoted(key);
             if holes.is_empty() {

@@ -476,6 +476,21 @@ impl View<'_> {
         Ok(())
     }
 
+    /// `.weftMotion(duration, value:)`: how long a change takes, and what changing starts it.
+    fn motion(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        for (at, name) in ["motion", "motion-value"].into_iter().enumerate() {
+            let Some(argument) = modifier.arguments.get(at) else {
+                continue;
+            };
+            element.attributes.push(Attribute {
+                name: name.to_owned(),
+                value: self.responsive(*argument)?,
+                span: modifier.span,
+            });
+        }
+        Ok(())
+    }
+
     /// One modifier, as whatever it sets on the element.
     fn apply(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
         let first = modifier.arguments.first().copied();
@@ -534,9 +549,22 @@ impl View<'_> {
                 value: value(self)?,
                 span: modifier.span,
             }),
-            "lineLimit" => {
+            // What moves when something changes: how long it takes, and the value whose change
+            // starts it. Arrangement over time is still arrangement, so every platform writes
+            // its own form of exactly this.
+            "weftMotion" => self.motion(element, modifier)?,
+            // What a line is allowed to do: how many of them there may be, how far apart they
+            // sit, and how far apart their letters do. The last two ride a type token where a
+            // token says them; these are for the places a component needs its own, which a token
+            // cannot carry because it belongs to a whole family of text.
+            said @ ("lineLimit" | "lineSpacing" | "tracking") => {
+                let name = match said {
+                    "lineLimit" => "line-limit",
+                    "lineSpacing" => "line-spacing",
+                    _ => "tracking",
+                };
                 element.attributes.push(Attribute {
-                    name: "line-limit".to_owned(),
+                    name: name.to_owned(),
                     value: value(self)?,
                     span: modifier.span,
                 });

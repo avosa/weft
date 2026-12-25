@@ -5,6 +5,9 @@
 package weft.generated
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
@@ -68,3 +71,14 @@ fun WeftWindowWidthReader(content: @Composable (WeftWidthClass) -> Unit) {
     val configuration = LocalConfiguration.current
     content(WeftWidthClass.of(configuration.screenWidthDp.dp))
 }
+
+/**
+ * The room the device takes at the top of the screen. Read from the window's own insets, so a
+ * cutout, a status bar and a gesture bar are all accounted for.
+ */
+val weftSafeTop: Dp
+    @Composable get() = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+
+/** The room the device takes at the bottom of the screen. */
+val weftSafeBottom: Dp
+    @Composable get() = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()

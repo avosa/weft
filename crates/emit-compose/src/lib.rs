@@ -388,6 +388,37 @@ fn model_imports(component: &Component, context: &Context<'_>) -> Vec<String> {
 ///
 /// Kotlin warns on an unused import, so the list follows what the component actually uses rather
 /// than covering everything a component might.
+/// What a lazy container needs in scope: a column of items, or a grid of them.
+fn lazy_imports(component: &Component) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    if holds(component, ir::Primitive::List) {
+        out.extend([
+            "androidx.compose.foundation.lazy.LazyColumn",
+            "androidx.compose.foundation.lazy.items",
+            "androidx.compose.foundation.lazy.itemsIndexed",
+        ]);
+    }
+    if holds(component, ir::Primitive::Grid) {
+        out.extend([
+            "androidx.compose.foundation.layout.Arrangement",
+            "androidx.compose.foundation.lazy.grid.GridCells",
+            "androidx.compose.foundation.lazy.grid.LazyVerticalGrid",
+            "androidx.compose.foundation.lazy.grid.items",
+            "androidx.compose.foundation.lazy.grid.itemsIndexed",
+        ]);
+    }
+    out
+}
+
+/// What a component that moves needs in scope.
+const MOTION_IMPORTS: [&str; 5] = [
+    "androidx.compose.animation.AnimatedContent",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.animation.fadeIn",
+    "androidx.compose.animation.fadeOut",
+    "androidx.compose.animation.togetherWith",
+];
+
 fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     use ir::Primitive;
 
@@ -425,17 +456,13 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if holds(component, Primitive::Divider) {
         add("androidx.compose.material3.HorizontalDivider");
     }
-    if holds(component, Primitive::List) {
-        add("androidx.compose.foundation.lazy.LazyColumn");
-        add("androidx.compose.foundation.lazy.items");
-        add("androidx.compose.foundation.lazy.itemsIndexed");
+    for name in lazy_imports(component) {
+        add(name);
     }
-    if holds(component, Primitive::Grid) {
-        add("androidx.compose.foundation.lazy.grid.GridCells");
-        add("androidx.compose.foundation.lazy.grid.LazyVerticalGrid");
-        add("androidx.compose.foundation.lazy.grid.items");
-        add("androidx.compose.foundation.lazy.grid.itemsIndexed");
-        add("androidx.compose.foundation.layout.Arrangement");
+    if mentions(component, "motion") {
+        for name in MOTION_IMPORTS {
+            add(name);
+        }
     }
     if holds(component, ir::Primitive::Scroll) {
         add("androidx.compose.foundation.rememberScrollState");

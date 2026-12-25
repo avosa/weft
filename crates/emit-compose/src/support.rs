@@ -311,6 +311,9 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     for import in [
         "androidx.compose.foundation.layout.BoxWithConstraints",
+        "androidx.compose.foundation.layout.WindowInsets",
+        "androidx.compose.foundation.layout.asPaddingValues",
+        "androidx.compose.foundation.layout.safeDrawing",
         "androidx.compose.runtime.Composable",
         "androidx.compose.ui.platform.LocalConfiguration",
         "androidx.compose.ui.unit.Dp",
@@ -324,7 +327,40 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     width_reader(&mut w);
     w.blank();
     window_width_reader(&mut w);
+    w.blank();
+    safe_area(&mut w);
     w.finish()
+}
+
+/// What the device itself takes at the top and the bottom of the screen: the status bar and the
+/// cutout above, the gesture bar below. A component that runs to the edge of a phone asks for it
+/// by name, and this is the platform answering.
+fn safe_area(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "The room the device takes at the top of the screen. Read from the window's own insets,          so a cutout, a status bar and a gesture bar are all accounted for.",
+    );
+    w.line("val weftSafeTop: Dp");
+    w.indented(|w| {
+        w.line(
+            "@Composable get() = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()",
+        );
+    });
+    w.blank();
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "The room the device takes at the bottom of the screen.",
+    );
+    w.line("val weftSafeBottom: Dp");
+    w.indented(|w| {
+        w.line(
+            "@Composable get() = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()",
+        );
+    });
 }
 
 /// The five classes, and the value picker every responsive value goes through.

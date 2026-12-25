@@ -25,7 +25,13 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
 
     w.line(":root {");
-    w.indented(|w| declarations(w, set, WidthClass::Compact, Theme::Light));
+    w.indented(|w| {
+        declarations(w, set, WidthClass::Compact, Theme::Light);
+        // What the device itself takes at an edge of the screen. A browser answers for its own
+        // edges and reads nothing where there is nothing to take, which is a desktop window.
+        w.line("--weft-safe-top: env(safe-area-inset-top, 0px);");
+        w.line("--weft-safe-bottom: env(safe-area-inset-bottom, 0px);");
+    });
     w.line("}");
     w.blank();
 

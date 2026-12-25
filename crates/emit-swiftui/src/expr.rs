@@ -19,6 +19,7 @@ pub fn write(expr: &Expr) -> String {
             "[{}]",
             items.iter().map(write).collect::<Vec<_>>().join(", ")
         ),
+        Expr::Inset { edge, .. } => format!("weftSafe{}", emit::upper_camel(edge)),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

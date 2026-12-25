@@ -175,6 +175,33 @@ impl View<'_> {
 
     /// Write one element, its children and its modifier.
     fn element(&self, w: &mut Writer, element: &Element) {
+        // What moves when something changes: Compose draws the subtree against the value, and
+        // moves between one drawing and the next when that value is not what it was.
+        if let Some(duration) = element.attribute("motion") {
+            let moved = element
+                .attribute("motion-value")
+                .map_or_else(|| "Unit".to_owned(), |value| self.value(value));
+            let spec = format!("tween(({}).toInt())", self.value(duration));
+            let between = format!("fadeIn({spec}) togetherWith fadeOut({spec})");
+            // The caller's own modifier rides the outermost thing, which is the motion when
+            // there is one, so a component that moves is still placed by whoever draws it.
+            let carried = if self.root {
+                "modifier = modifier, "
+            } else {
+                ""
+            };
+            w.line(format!(
+                "AnimatedContent({carried}targetState = {moved}, transitionSpec = {{ {between} }}, label = \"motion\") {{ _ ->"
+            ));
+            w.indented(|w| self.inside().drawn(w, element));
+            w.line("}");
+            return;
+        }
+        self.drawn(w, element);
+    }
+
+    /// The element itself, without the motion around it.
+    fn drawn(&self, w: &mut Writer, element: &Element) {
         match element.kind.primitive() {
             Some(primitive) => self.primitive(w, element, primitive),
             None => self.component(w, element),
@@ -322,6 +349,13 @@ impl View<'_> {
                     compose_weight(name)
                 ))
             ));
+        }
+        // How far apart the lines of a paragraph sit, and how far apart its letters do.
+        if let Some(spacing) = element.attribute("line-spacing") {
+            arguments.push(format!("lineHeight = {}", self.text_length(spacing)));
+        }
+        if let Some(tracking) = element.attribute("tracking") {
+            arguments.push(format!("letterSpacing = {}", self.text_length(tracking)));
         }
         if let Some(limit) = element.attribute("line-limit") {
             arguments.push(format!("maxLines = {}", self.value(limit)));
@@ -701,6 +735,23 @@ impl View<'_> {
         );
         if plain {
             format!("{rendered}.dp")
+        } else {
+            rendered
+        }
+    }
+
+    /// The same, where Kotlin wants a length in text's own units: a line's height and the space
+    /// between letters scale with the reader's type size, which is what `sp` means.
+    fn text_length(&self, attribute: &Attribute) -> String {
+        let rendered = self.value(attribute);
+        let plain = matches!(
+            attribute.value.base(),
+            Some(Value::Expr {
+                expr: Expr::Number { .. } | Expr::Int { .. }
+            })
+        );
+        if plain {
+            format!("{rendered}.sp")
         } else {
             rendered
         }

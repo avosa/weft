@@ -279,17 +279,33 @@ fn modifiers(element: &Element) -> Vec<String> {
         let written = self::written(&attribute.value);
         out.push(match attribute.name.as_str() {
             "padding" => format!(".padding({written})"),
+            // Swift names the side inside the call: `.padding(.top, 8)`.
+            "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
+            | "padding-x" | "padding-y" => {
+                format!(".padding(.{}, {written})", swift_edge(&attribute.name))
+            }
             "background" => format!(".background({written})"),
             "foreground" => format!(".foregroundStyle({written})"),
             "type" => format!(".weftType({written})"),
+            // What moves when something changes, and the value whose change starts it, are one
+            // modifier: the value rides with it.
+            "motion" => format!(
+                ".weftMotion({written}, value: {})",
+                element
+                    .attribute("motion-value")
+                    .map_or_else(String::new, |value| self::written(&value.value))
+            ),
             "weight" => format!(".fontWeight({written})"),
             "line-limit" => format!(".lineLimit({written})"),
+            "line-spacing" => format!(".lineSpacing({written})"),
+            "tracking" => format!(".tracking({written})"),
             "opacity" => format!(".opacity({written})"),
             "aspect" => format!(".aspectRatio({written}, contentMode: .fill)"),
             "radius" => format!(".clipShape(.rect(cornerRadius: {written}))"),
             "border" => format!(".weftBorder({written}, width: {})", border_width(element)),
-            // The width rides with the colour it draws.
-            "border-width" => String::new(),
+            // The width rides with the colour it draws, and the value a motion follows rides
+            // with the motion itself.
+            "border-width" | "motion-value" => String::new(),
             other => format!(".{}({written})", emit::lower_camel(other)),
         });
     }
@@ -448,5 +464,17 @@ fn swift_type(ty: &Type) -> String {
             let parameters: Vec<String> = params.iter().map(swift_type).collect();
             format!("({}) -> Void", parameters.join(", "))
         }
+    }
+}
+
+/// The `SwiftUI` edge a Weft padding attribute names.
+fn swift_edge(name: &str) -> &'static str {
+    match name {
+        "padding-top" => "top",
+        "padding-bottom" => "bottom",
+        "padding-leading" => "leading",
+        "padding-trailing" => "trailing",
+        "padding-y" => "vertical",
+        _ => "horizontal",
     }
 }
