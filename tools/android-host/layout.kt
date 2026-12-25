@@ -137,3 +137,8 @@ class WeftPaddingValues {
 }
 
 fun WindowInsets.asPaddingValues(): WeftPaddingValues = WeftPaddingValues()
+
+/** How far something sits from where the layout put it. */
+fun Modifier.offset(value: Dp = Dp(0f)): Modifier = this
+
+fun Modifier.offset(x: Dp = Dp(0f), y: Dp = Dp(0f)): Modifier = this

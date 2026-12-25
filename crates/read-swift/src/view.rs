@@ -561,7 +561,7 @@ impl View<'_> {
             "weftMotion" => self.motion(element, modifier)?,
             // A modifier whose whole meaning is one attribute of the same shape: what a line may
             // do (how many there are, how far apart they sit, how far apart their letters do),
-            // where a scroll opens, and how solid the thing is.
+            // where a scroll opens, how solid the thing is, and how far round it is turned.
             said @ ("lineLimit"
             | "lineSpacing"
             | "tracking"
@@ -584,6 +584,9 @@ impl View<'_> {
             }
             "clipShape" => self.radius(element, modifier)?,
             "weftBorder" => self.border(element, modifier)?,
+            "weftTurn" => self.turn(element, modifier)?,
+            "weftNudge" => self.nudge(element, modifier)?,
+            "weftShadow" => self.shadow(element, modifier)?,
             "frame" => self.frame(element, modifier)?,
             "accessibilityLabel" => {
                 element.a11y.label = Some(single(self)?);
@@ -603,7 +606,8 @@ impl View<'_> {
                     .at(self.path, modifier.span, "here")
                     .help(
                         "the modifiers are padding, background, foregroundStyle, weftType, \
-                         fontWeight, lineLimit, opacity, clipShape, weftBorder, frame, \
+                         fontWeight, lineLimit, opacity, clipShape, weftBorder, weftTurn, \
+                         weftNudge, weftShadow, frame, \
                          multilineTextAlignment, aspectRatio and the accessibility ones",
                     ));
             }
@@ -676,6 +680,67 @@ impl View<'_> {
             element.attributes.push(Attribute {
                 name: "border-width".to_owned(),
                 value: self.responsive(*width)?,
+                span: modifier.span,
+            });
+        }
+        Ok(())
+    }
+
+    /// How far round something is turned, in degrees clockwise.
+    ///
+    /// A decorative card fanned behind another is arrangement, not animation: it is turned once
+    /// and stays there, and every platform turns a view the same way.
+    fn turn(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        let degrees = modifier
+            .arguments
+            .first()
+            .copied()
+            .ok_or_else(|| self.needs(modifier.node, "an angle in degrees"))
+            .and_then(|node| self.responsive(node))?;
+        element.attributes.push(Attribute {
+            name: "rotation".to_owned(),
+            value: degrees,
+            span: modifier.span,
+        });
+        Ok(())
+    }
+
+    /// How far something sits from where the layout put it, which is how a fan is drawn.
+    fn nudge(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        for argument in &modifier.arguments {
+            let label = argument
+                .child_of("value_argument_label")
+                .map(|label| label.text().to_owned())
+                .unwrap_or_default();
+            let name = match label.as_str() {
+                "x" => "nudge-x",
+                "y" => "nudge-y",
+                _ => return Err(self.needs(*argument, "`x:` or `y:`")),
+            };
+            element.attributes.push(Attribute {
+                name: name.to_owned(),
+                value: self.responsive(*argument)?,
+                span: modifier.span,
+            });
+        }
+        Ok(())
+    }
+
+    /// The depth under something: a colour, how far it spreads, and how far down it falls.
+    fn shadow(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        for argument in &modifier.arguments {
+            let label = argument
+                .child_of("value_argument_label")
+                .map(|label| label.text().to_owned())
+                .unwrap_or_default();
+            let name = match label.as_str() {
+                "color" => "shadow",
+                "radius" => "shadow-radius",
+                _ => return Err(self.needs(*argument, "`color:` or `radius:`")),
+            };
+            element.attributes.push(Attribute {
+                name: name.to_owned(),
+                value: self.responsive(*argument)?,
                 span: modifier.span,
             });
         }

@@ -468,6 +468,49 @@ impl View<'_> {
         w.line("}");
     }
 
+    /// Where something is drawn relative to where the layout put it, and the depth under it: a
+    /// turn, a nudge, and a shadow. All three are arrangement rather than animation — set once and
+    /// left there.
+    fn placed(&self, element: &Element) -> Vec<String> {
+        let mut parts: Vec<String> = Vec::new();
+        // Turned once and left there, and nudged from where the layout put it: both arrangement.
+        if let Some(rotation) = element.attribute("rotation") {
+            parts.push(format!(".rotate({})", self.fraction(rotation)));
+        }
+        if element.attribute("nudge-x").is_some() || element.attribute("nudge-y").is_some() {
+            let at = |name: &str| {
+                element
+                    .attribute(name)
+                    .map_or_else(|| "0".to_owned(), |found| self.value(found))
+            };
+            parts.push(format!(
+                ".offset(x = {}.dp, y = {}.dp)",
+                at("nudge-x"),
+                at("nudge-y")
+            ));
+        }
+        // The depth under something. Compose takes an elevation and tints the two lights it casts
+        // with, which is the nearest thing it has to a coloured shadow.
+        if let Some(colour) = element.attribute("shadow") {
+            let shape = element
+                .attribute("radius")
+                .or(element.attribute("corner-radius"))
+                .map_or_else(
+                    || "RectangleShape".to_owned(),
+                    |radius| format!("RoundedCornerShape({})", self.value(radius)),
+                );
+            let spread = element
+                .attribute("shadow-radius")
+                .map_or_else(|| "0".to_owned(), |found| self.value(found));
+            parts.push(format!(
+                ".shadow(elevation = {spread}.dp, shape = {shape}, ambientColor = {0}, \
+                 spotColor = {0})",
+                self.value(colour)
+            ));
+        }
+        parts
+    }
+
     /// A column, a row or a box, with the arrangement its spacing asks for.
     fn stack(&self, w: &mut Writer, element: &Element, primitive: Primitive, modifier: &[String]) {
         let name = match primitive {
@@ -694,6 +737,7 @@ impl View<'_> {
                 self.value(border)
             ));
         }
+        parts.extend(self.placed(element));
         if let Some(opacity) = element.attribute("opacity") {
             // Compose takes a fraction as a Float, and a bare number there is a Double.
             parts.push(format!(".alpha({})", self.fraction(opacity)));

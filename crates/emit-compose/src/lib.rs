@@ -477,6 +477,9 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     for name in scroll_imports(component) {
         add(name);
     }
+    for name in placement_imports(component) {
+        add(name);
+    }
     // The same word reaches Compose as two different types: a box aligns its children with
     // Alignment, a paragraph aligns its lines with TextAlign.
     if aligns(component, false) || has_stack(component) {
@@ -607,6 +610,24 @@ fn aligns(component: &Component, text: bool) -> bool {
 }
 
 /// Whether anything is given an accessibility label.
+/// What a turn, a nudge and a shadow need imported, each only where the component asks for it.
+fn placement_imports(component: &Component) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    if mentions(component, "rotation") {
+        out.push("androidx.compose.ui.draw.rotate");
+    }
+    if mentions(component, "nudge-x") || mentions(component, "nudge-y") {
+        out.push("androidx.compose.foundation.layout.offset");
+        out.push("androidx.compose.ui.unit.dp");
+    }
+    if mentions(component, "shadow") {
+        out.push("androidx.compose.ui.draw.shadow");
+        out.push("androidx.compose.ui.unit.dp");
+        out.push("androidx.compose.ui.graphics.RectangleShape");
+    }
+    out
+}
+
 /// What a scroll, and the way its children are arranged, need imported.
 fn scroll_imports(component: &Component) -> Vec<&'static str> {
     let mut out = Vec::new();

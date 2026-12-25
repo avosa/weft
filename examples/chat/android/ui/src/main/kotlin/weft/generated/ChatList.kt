@@ -20,7 +20,7 @@ import com.chat.models.Conversation
 fun ChatList(
     rows: List<Conversation>,
     unread: Boolean,
-    onOpen: (String) -> Unit = {},
+    onOpen: (String) -> Unit = { _ -> },
     modifier: Modifier = Modifier,
 ) {
     WeftWidthReader { weftWidth ->

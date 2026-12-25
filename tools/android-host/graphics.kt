@@ -21,3 +21,6 @@ class Brush {
         fun radialGradient(vararg stops: Pair<Float, Color>): Brush = Brush()
     }
 }
+
+/** A plain rectangle, which is the shape a shadow takes under something with no corners. */
+object RectangleShape

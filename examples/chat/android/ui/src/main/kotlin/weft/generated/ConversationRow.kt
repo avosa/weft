@@ -34,7 +34,7 @@ import com.chat.models.Conversation
 fun ConversationRow(
     conversation: Conversation,
     unread: Boolean,
-    onOpen: (String) -> Unit = {},
+    onOpen: (String) -> Unit = { _ -> },
     modifier: Modifier = Modifier,
 ) {
     WeftWidthReader { weftWidth ->

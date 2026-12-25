@@ -367,10 +367,15 @@ impl Lowerer<'_> {
                         return Err(self.unsupported("the unary operators are `!` and `-`"));
                     }
                 };
+                let operand = self.expression(&unary.argument)?;
+                let span = self.at(unary.span);
+                if op == UnaryOp::Negate {
+                    return Ok(Expr::negated(operand, span));
+                }
                 Ok(Expr::Unary {
                     op,
-                    operand: Box::new(self.expression(&unary.argument)?),
-                    span: self.at(unary.span),
+                    operand: Box::new(operand),
+                    span,
                 })
             }
             ast::Expression::BinaryExpression(binary) => {

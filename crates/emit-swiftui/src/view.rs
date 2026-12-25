@@ -250,6 +250,39 @@ impl View<'_> {
         }
     }
 
+    /// One of the three ways something is placed where the layout did not put it, or given depth.
+    fn placed(&self, element: &Element, attribute: &ir::Attribute) -> String {
+        match attribute.name.as_str() {
+            "rotation" => format!(".rotationEffect(.degrees({}))", self.value(attribute)),
+            "shadow" => self.shadowed(element, attribute),
+            _ => self.nudged(element),
+        }
+    }
+
+    /// How far something sits from where the layout put it, on both axes at once.
+    fn nudged(&self, element: &Element) -> String {
+        let at = |name: &str| {
+            element
+                .attribute(name)
+                .map_or_else(|| "0".to_owned(), |found| self.value(found))
+        };
+        format!(".offset(x: {}, y: {})", at("nudge-x"), at("nudge-y"))
+    }
+
+    /// The depth under something: a colour, how far it spreads, and how far down it falls.
+    fn shadowed(&self, element: &Element, colour: &ir::Attribute) -> String {
+        let at = |name: &str, fallback: &str| {
+            element
+                .attribute(name)
+                .map_or_else(|| fallback.to_owned(), |found| self.value(found))
+        };
+        format!(
+            ".shadow(color: {}, radius: {})",
+            self.value(colour),
+            at("shadow-radius", "0")
+        )
+    }
+
     /// A scroll, and where it opens.
     ///
     /// At the top it stays where the reader left it; at the bottom it opens on the newest line and
@@ -388,7 +421,8 @@ impl View<'_> {
                 // Said in the call rather than as a modifier, or said by something else: the
                 // value a motion follows rides with the motion itself.
                 "spacing" | "align" | "url" | "name" | "fit" | "axis" | "anchor" | "key"
-                | "slot" | "index" | "columns" | "border-width" | "motion-value" => {}
+                | "slot" | "index" | "columns" | "border-width" | "motion-value"
+                | "shadow-radius" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
@@ -435,6 +469,14 @@ impl View<'_> {
                     ));
                 }
                 "opacity" => out.push(format!(".opacity({})", self.value(attribute))),
+                // Where it is drawn relative to where the layout put it, and the depth under it.
+                // Both axes of a nudge ride one modifier, so the first of them writes it.
+                // The second axis of a nudge says nothing: the first already wrote both.
+                "nudge-y" if element.attribute("nudge-x").is_some() => {}
+                "rotation" | "nudge-x" | "nudge-y" | "shadow" => {
+                    out.push(self.placed(element, attribute));
+                }
+
                 // What moves when something changes. The value rides with it, because SwiftUI
                 // animates a change rather than a view.
                 "motion" => {

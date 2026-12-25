@@ -263,9 +263,13 @@ fn prefix(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr,
         .into_iter()
         .next_back()
         .ok_or_else(|| outside(node, path, "something to apply it to"))?;
+    let operand = read(operand, scope, path)?;
+    if op == UnaryOp::Negate {
+        return Ok(Expr::negated(operand, node.span()));
+    }
     Ok(Expr::Unary {
         op,
-        operand: Box::new(read(operand, scope, path)?),
+        operand: Box::new(operand),
         span: node.span(),
     })
 }
