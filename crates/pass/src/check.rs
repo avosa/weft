@@ -729,6 +729,11 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
         // A keyword is a name from a fixed set, and which set depends on the attribute it is
         // given to, so like nothing it has no type of its own to check anything against.
         Expr::Nothing { .. } | Expr::Keyword { .. } => return None,
+        // A list written out holds a list of whatever is in it; an empty one says only that it
+        // is a list, which is all a caller needs to leave it out.
+        Expr::List { items, .. } => Type::List {
+            of: Box::new(items.first().and_then(|item| type_of(item, known))?),
+        },
         // A run of numbers is a list of them, which is what a loop over one walks.
         Expr::Range { .. } => Type::List {
             of: Box::new(Type::Int),

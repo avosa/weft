@@ -41,6 +41,15 @@ impl Dialect {
         }
     }
 
+    /// A list written out, in each language's own brackets.
+    fn list(self, items: &[String]) -> String {
+        let inside = items.join(", ");
+        match self {
+            Self::Swift | Self::TypeScript => format!("[{inside}]"),
+            Self::Kotlin => format!("listOf({inside})"),
+        }
+    }
+
     /// A run of whole numbers, in each language's own spelling.
     fn range(self, start: &str, end: &str) -> String {
         match self {
@@ -101,6 +110,10 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
         Expr::Keyword { keyword, .. } => dialect.keyword(keyword),
         Expr::Range { start, end, .. } => {
             dialect.range(&write(start, dialect), &write(end, dialect))
+        }
+        Expr::List { items, .. } => {
+            let written: Vec<String> = items.iter().map(|item| write(item, dialect)).collect();
+            dialect.list(&written)
         }
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref { name, path, .. } => {

@@ -61,6 +61,10 @@ pub fn write(expr: &Expr) -> String {
         // written as it stands and the call site puts it against its own type.
         Expr::Keyword { keyword, .. } => keyword.clone(),
         Expr::Range { start, end, .. } => format!("{} until {}", write(start), write(end)),
+        Expr::List { items, .. } => format!(
+            "listOf({})",
+            items.iter().map(write).collect::<Vec<_>>().join(", ")
+        ),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

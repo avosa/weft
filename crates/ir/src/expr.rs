@@ -357,6 +357,16 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
     },
+    /// A list written out: usually empty, which is what a prop a caller may leave out holds when
+    /// what it holds is a list of things.
+    List {
+        /// What is in it, in order.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        items: Vec<Expr>,
+        /// Where it was written.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        span: Span,
+    },
     /// A run of whole numbers, counted from one bound up to but not including the other: the
     /// three places a stage keeps, the nine tiles a waiting grid draws. A list of nothing but its
     /// own positions, which every platform has its own way of walking.
@@ -455,6 +465,7 @@ impl Expr {
             | Self::Translation { span, .. }
             | Self::Keyword { span, .. }
             | Self::Range { span, .. }
+            | Self::List { span, .. }
             | Self::Conditional { span, .. } => *span,
         }
     }
@@ -604,6 +615,16 @@ impl fmt::Display for Expr {
             Self::Nothing { .. } => f.write_str("nothing"),
             Self::Keyword { keyword, .. } => write!(f, ".{keyword}"),
             Self::Range { start, end, .. } => write!(f, "{start} ..< {end}"),
+            Self::List { items, .. } => {
+                f.write_str("[")?;
+                for (at, item) in items.iter().enumerate() {
+                    if at > 0 {
+                        f.write_str(", ")?;
+                    }
+                    write!(f, "{item}")?;
+                }
+                f.write_str("]")
+            }
             Self::Token { token, .. } => write!(f, "{token}"),
             Self::Ref { name, path, .. } => {
                 f.write_str(name)?;

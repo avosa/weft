@@ -16,6 +16,10 @@ pub fn write(expr: &Expr) -> String {
         Expr::Keyword { keyword, .. } => single_quoted(keyword),
         // A template counts the number itself; the loop carries each position beside it.
         Expr::Range { end, .. } => write(end),
+        Expr::List { items, .. } => format!(
+            "[{}]",
+            items.iter().map(write).collect::<Vec<_>>().join(", ")
+        ),
         Expr::Translation { key, holes, .. } => {
             let key = single_quoted(key);
             if holes.is_empty() {

@@ -682,6 +682,22 @@ fn literal(expression: &ast::Expression, span: Span) -> Option<Expr> {
             value: value.value,
             span,
         },
+        // A list written out, usually empty.
+        ast::Expression::ArrayExpression(array) => Expr::List {
+            items: array
+                .elements
+                .iter()
+                .filter_map(|element| element.as_expression())
+                .filter_map(|element| literal(element, span))
+                .collect(),
+            span,
+        },
+        // Vue takes a list or an object default as a factory, so what the caller gets is what
+        // the arrow returns.
+        ast::Expression::ArrowFunctionExpression(arrow) if arrow.params.items.is_empty() => {
+            let returned = arrow.get_expression()?;
+            literal(returned, span)?
+        }
         _ => return None,
     })
 }

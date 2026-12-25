@@ -15,6 +15,10 @@ pub fn write(expr: &Expr) -> String {
         // expects: `.semibold` in a weight, `.bottom` in an alignment.
         Expr::Keyword { keyword, .. } => format!(".{}", emit::camel_from_kebab(keyword)),
         Expr::Range { start, end, .. } => format!("{} ..< {}", write(start), write(end)),
+        Expr::List { items, .. } => format!(
+            "[{}]",
+            items.iter().map(write).collect::<Vec<_>>().join(", ")
+        ),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

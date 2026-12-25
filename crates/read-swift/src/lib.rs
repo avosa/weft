@@ -485,6 +485,16 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
             value: expr::string_text(node),
             span,
         },
+        // `var names: [String] = []` is a prop a caller may leave out, and what it is left out
+        // for is the empty list. A list written with things in it is a default too.
+        "array_literal" | "collection_literal" => Expr::List {
+            items: node
+                .children()
+                .into_iter()
+                .filter_map(|child| literal(child, span))
+                .collect(),
+            span,
+        },
         _ => return None,
     })
 }
@@ -492,10 +502,10 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
 #[cfg(test)]
 mod keyword_probe {
     #[test]
-    fn a_loop_can_count() {
-        let source = std::fs::read_to_string("/tmp/kw/Pips.ui.swift").unwrap();
+    fn an_empty_list_is_a_default() {
+        let source = std::fs::read_to_string("/tmp/kw/Empty.ui.swift").unwrap();
         let mut report = diag::Report::default();
-        let out = super::read(std::path::Path::new("Pips.ui.swift"), &source, &mut report);
+        let out = super::read(std::path::Path::new("Empty.ui.swift"), &source, &mut report);
         println!("{}", report.render(diag::Color::Never, false));
         assert!(out.is_some() && !report.has_errors());
     }

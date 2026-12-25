@@ -459,6 +459,33 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
             value: other.trim_matches('"').to_owned(),
             span,
         },
+        // A list written out, usually empty: what a prop a caller may leave out holds when what
+        // it holds is a list.
+        "listOf()" | "emptyList()" => Expr::List {
+            items: Vec::new(),
+            span,
+        },
+        other if other.starts_with("listOf(") && other.ends_with(')') => Expr::List {
+            items: other["listOf(".len()..other.len() - 1]
+                .split(',')
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .filter_map(|item| {
+                    item.strip_prefix('"')
+                        .and_then(|rest| rest.strip_suffix('"'))
+                        .map(|value| Expr::Text {
+                            value: value.to_owned(),
+                            span,
+                        })
+                        .or_else(|| {
+                            item.parse::<i64>()
+                                .ok()
+                                .map(|value| Expr::Int { value, span })
+                        })
+                })
+                .collect(),
+            span,
+        },
         other => {
             if let Ok(value) = other.parse::<i64>() {
                 Expr::Int { value, span }

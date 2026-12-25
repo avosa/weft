@@ -177,7 +177,15 @@ impl Vue {
                 w.indented(|w| {
                     for prop in defaults {
                         let value = prop.default.as_ref().map_or_else(String::new, expr::write);
-                        w.line(format!("{}: {value},", prop.name));
+                        // Vue takes a list or an object default as a factory, so that every
+                        // caller gets its own rather than sharing one the first of them can
+                        // change under the rest.
+                        let shared = matches!(prop.default, Some(ir::Expr::List { .. }));
+                        if shared {
+                            w.line(format!("{}: () => {value},", prop.name));
+                        } else {
+                            w.line(format!("{}: {value},", prop.name));
+                        }
                     }
                 });
                 w.line("})");
