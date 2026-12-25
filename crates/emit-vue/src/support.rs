@@ -248,6 +248,21 @@ fn classes(w: &mut Writer) {
     w.line(" *  means, and a phone gets an `Int` rather than a `Double`. */");
     w.line("export type Whole = number");
     w.blank();
+    w.line("/** A design token, by the kind it is. Every native platform has a type for each of");
+    w.line(" *  these and TypeScript has none — a colour and a word are both a string — so a");
+    w.line(" *  component written here says which it means, and the colour a prop takes keeps its");
+    w.line(" *  token default on a phone instead of reading back as a word. */");
+    for name in [
+        "Colour",
+        "Length",
+        "TypeStyle",
+        "Corner",
+        "Duration",
+        "Gradient",
+    ] {
+        w.line(format!("export type {name} = string"));
+    }
+    w.blank();
     w.line("/** The smallest width, in CSS pixels, that falls in each class. */");
     w.line("export const weftWidthBreakpoints: Record<WeftWidthClass, number> = {");
     w.indented(|w| {

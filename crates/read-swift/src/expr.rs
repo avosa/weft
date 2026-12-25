@@ -152,6 +152,31 @@ fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, D
     let Some(target) = node.children().into_iter().next() else {
         return Err(outside(node, path, "a call Weft knows"));
     };
+    // `-(8 * at)` is a negated sum, which the grammar reads as an operator applied to a bracketed
+    // call — the operator itself is not a node. Nothing read it, so a nudge worked out from a
+    // loop's own index could not be read back from the Swift a person writes.
+    let written = node.text().trim();
+    if target.kind() == "call_suffix"
+        && let Some(operator) = written.strip_suffix(target.text().trim())
+        && matches!(operator.trim(), "-" | "!")
+    {
+        let inner = target
+            .children()
+            .into_iter()
+            .next()
+            .ok_or_else(|| outside(node, path, "an expression inside the brackets"))?;
+        let inner = inner.children().into_iter().next_back().unwrap_or(inner);
+        let operand = read(inner, scope, path)?;
+        return Ok(if operator.trim() == "-" {
+            Expr::negated(operand, node.span())
+        } else {
+            Expr::Unary {
+                op: UnaryOp::Not,
+                operand: Box::new(operand),
+                span: node.span(),
+            }
+        });
+    }
     let arguments: Vec<Node<'_>> = node
         .child_of("call_suffix")
         .and_then(|suffix| suffix.child_of("value_arguments"))
@@ -433,12 +458,25 @@ fn ternary(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr
             "a condition, a value and another value",
         ));
     }
-    Ok(Expr::Conditional {
-        condition: Box::new(read(children[0], scope, path)?),
-        then: Box::new(read(children[1], scope, path)?),
-        otherwise: Box::new(read(children[2], scope, path)?),
-        span: node.span(),
-    })
+    // `a ? x : b ? y : z` reaches here as one flat list, and Swift reads it from the right:
+    // `a ? x : (b ? y : z)`. Taking the first three and stopping made the second condition the
+    // first one's alternative, so a colour chosen between three read as a condition on a colour.
+    let mut parts = Vec::with_capacity(children.len());
+    for child in &children {
+        parts.push(read(*child, scope, path)?);
+    }
+    let mut folded = parts.pop().expect("at least three parts");
+    while parts.len() >= 2 {
+        let then = parts.pop().expect("a value");
+        let condition = parts.pop().expect("a condition");
+        folded = Expr::Conditional {
+            condition: Box::new(condition),
+            then: Box::new(then),
+            otherwise: Box::new(folded),
+            span: node.span(),
+        };
+    }
+    Ok(folded)
 }
 
 /// The text a string literal holds, with its quotes and interpolation removed.

@@ -47,6 +47,15 @@ fn user(node: Node<'_>) -> Result<Type, String> {
         "TextStyle" => Type::Token {
             kind: ir::TokenKind::Typography,
         },
+        "WeftCorner" => Type::Token {
+            kind: ir::TokenKind::Radius,
+        },
+        "WeftSeconds" => Type::Token {
+            kind: ir::TokenKind::Duration,
+        },
+        "WeftFill" => Type::Token {
+            kind: ir::TokenKind::Gradient,
+        },
         "Dp" => Type::Token {
             kind: ir::TokenKind::Dimension,
         },

@@ -10,4 +10,6 @@ mod writer;
 pub use tokens::{
     TokenNames, color_pair, dimension_at, typography_at, varies_by_width, varying_tokens,
 };
-pub use writer::{Writer, camel_from_kebab, header, lower_camel, number, quoted, upper_camel};
+pub use writer::{
+    Writer, camel_from_kebab, header, kotlin_safe, lower_camel, number, quoted, upper_camel,
+};

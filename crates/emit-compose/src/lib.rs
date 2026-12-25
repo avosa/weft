@@ -210,7 +210,7 @@ impl Compose {
 
     /// A preview per width class, in both appearances.
     fn previews(w: &mut Writer, component: &Component, context: &Context<'_>) {
-        let arguments = preview_arguments(component);
+        let arguments = preview_arguments(component, context.tokens);
         w.comment(
             "// ",
             "Previews at every width class, in both appearances. A component that only looks \
@@ -263,6 +263,14 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     }
     if mentions(component, "opacity") || mentions(component, "visible") {
         add("androidx.compose.ui.draw.alpha");
+    }
+    // A share of the parent is the fill taken as a fraction, which is the same call. A component
+    // whose only use of it was a share was written without the import it needs.
+    if mentions(component, "width-share") {
+        add("androidx.compose.foundation.layout.fillMaxWidth");
+    }
+    if mentions(component, "height-share") {
+        add("androidx.compose.foundation.layout.fillMaxHeight");
     }
     for width in widths(component) {
         match width {
@@ -819,11 +827,7 @@ pub fn kotlin_type(ty: &Type) -> String {
         Type::Number => "Double".to_owned(),
         Type::Bool => "Boolean".to_owned(),
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Color => "Color".to_owned(),
-            ir::TokenKind::Typography => "TextStyle".to_owned(),
-            _ => "Dp".to_owned(),
-        },
+        Type::Token { kind } => kind.in_kotlin().to_owned(),
         Type::List { of } => format!("List<{}>", kotlin_type(of)),
         Type::Optional { of } => format!("{}?", kotlin_type(of)),
         Type::Callback { params } => {
@@ -834,18 +838,24 @@ pub fn kotlin_type(ty: &Type) -> String {
 }
 
 /// Arguments for a preview, which stand in for whatever the app would pass.
-fn preview_arguments(component: &Component) -> String {
+fn preview_arguments(component: &Component, tokens: &tokens::TokenSet) -> String {
     component
         .props
         .iter()
         .filter(|prop| !prop.ty.is_optional())
-        .map(|prop| format!("{} = {}", expr::safe(&prop.name), placeholder(&prop.ty)))
+        .map(|prop| {
+            format!(
+                "{} = {}",
+                expr::safe(&prop.name),
+                placeholder(&prop.ty, tokens)
+            )
+        })
         .collect::<Vec<_>>()
         .join(", ")
 }
 
 /// A stand-in value for a preview.
-fn placeholder(ty: &Type) -> String {
+fn placeholder(ty: &Type, tokens: &tokens::TokenSet) -> String {
     match ty {
         Type::Text => "\"Preview\"".to_owned(),
         Type::Int => "3".to_owned(),
@@ -858,10 +868,11 @@ fn placeholder(ty: &Type) -> String {
         Type::Optional { .. } => "null".to_owned(),
         // A token has a type of its own on this platform, so a length stands in for none of the
         // others: a preview needs a colour where a colour is asked for.
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Color => "WeftColor.fg".to_owned(),
-            ir::TokenKind::Typography => "WeftType.body".to_owned(),
-            _ => "0.dp".to_owned(),
+        // The stand-in is a token the project actually has: a name Weft invented compiled only
+        // where a project happened to use that name.
+        Type::Token { kind } => match tokens.in_group(*kind).min() {
+            Some(token) => emit::TokenNames::qualified(token),
+            None => "0.dp".to_owned(),
         },
         Type::Callback { params } => ignoring(params.len()),
     }

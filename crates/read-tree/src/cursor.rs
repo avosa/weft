@@ -28,6 +28,13 @@ impl<'a> Node<'a> {
             .unwrap_or_default()
     }
 
+    /// The text as a name, with the quoting a language uses for a name that is also one of its
+    /// own words removed. Kotlin and Swift both write such a name in backticks, and a prop called
+    /// `when` is read back as `when`, not as `` `when` ``.
+    pub fn name(&self) -> &'a str {
+        self.text().trim_matches('`')
+    }
+
     /// Where it is, as a Weft span.
     pub fn span(&self) -> Span {
         Span::new(

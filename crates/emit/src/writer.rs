@@ -203,6 +203,45 @@ pub fn number(value: f64) -> String {
     }
 }
 
+/// A name Kotlin would read as one of its own words, written so it reads as a name instead.
+///
+/// A shared component may call a prop `when` or `object`; Kotlin has those words already, and
+/// backticks are how Kotlin says "this is a name". Both the emitter and the author write this,
+/// or a component authored in Kotlin came out as a file Kotlin could not parse.
+pub fn kotlin_safe(name: &str) -> String {
+    const RESERVED: [&str; 24] = [
+        "as",
+        "break",
+        "class",
+        "continue",
+        "do",
+        "else",
+        "false",
+        "for",
+        "fun",
+        "if",
+        "in",
+        "interface",
+        "is",
+        "null",
+        "object",
+        "package",
+        "return",
+        "super",
+        "this",
+        "throw",
+        "true",
+        "try",
+        "typealias",
+        "when",
+    ];
+    if RESERVED.contains(&name) {
+        format!("`{name}`")
+    } else {
+        name.to_owned()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

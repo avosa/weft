@@ -25,6 +25,7 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     w.line("import SwiftUI");
     w.blank();
 
+    aliases(&mut w);
     colors(&mut w, set);
     dimensions(&mut w, set, TokenKind::Dimension);
     dimensions(&mut w, set, TokenKind::Radius);
@@ -34,6 +35,29 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     gradients(&mut w, set);
 
     w.finish()
+}
+
+/// A name for each token kind a prop can be declared as. A measurement and a fill are a
+/// `CGFloat` and a `LinearGradient` underneath; the names are what let a prop say which kind it
+/// takes, so one read back from the source keeps the kind it was written with.
+fn aliases(w: &mut Writer) {
+    for kind in [
+        TokenKind::Dimension,
+        TokenKind::Radius,
+        TokenKind::Duration,
+        TokenKind::Gradient,
+    ] {
+        let underlying = match kind {
+            TokenKind::Gradient => "LinearGradient",
+            TokenKind::Duration => "Double",
+            _ => "CGFloat",
+        };
+        w.line(format!(
+            "public typealias {} = {underlying}",
+            kind.in_swift()
+        ));
+    }
+    w.blank();
 }
 
 /// One token, as a constant when its value is the same at every width and as a function of the

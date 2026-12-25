@@ -33,7 +33,7 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
         "identifier" | "simple_identifier" if inset(node.text(), span).is_some() => {
             Ok(inset(node.text(), span).expect("just checked"))
         }
-        "identifier" | "simple_identifier" => Ok(match node.text() {
+        "identifier" | "simple_identifier" => Ok(match node.name() {
             "true" => Expr::Bool { value: true, span },
             "false" => Expr::Bool { value: false, span },
             "null" => Expr::Nothing { span },
@@ -52,6 +52,20 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
             .next_back()
             .ok_or_else(|| outside(node, path, "an argument with a value"))
             .and_then(|inner| read(inner, scope, path)),
+        // `faces[at]` is one item out of a list. Nothing read it, so a pile of faces drawn from a
+        // loop's own index could not be read back from the Kotlin its emitter wrote.
+        "index_expression" | "indexing_expression" => {
+            let children = node.children();
+            let (Some(list), Some(index)) = (children.first().copied(), children.last().copied())
+            else {
+                return Err(outside(node, path, "a list and an index"));
+            };
+            Ok(Expr::Index {
+                list: Box::new(read(list, scope, path)?),
+                index: Box::new(read(index, scope, path)?),
+                span,
+            })
+        }
         "parenthesized_expression" => node
             .children()
             .first()
@@ -102,6 +116,17 @@ fn navigation(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<E
             Expr::Number { value, span }
         });
     }
+    // A length whose number is worked out rather than written — `-(8 * at).dp` — is the units
+    // around the value, not a property of it. The units are Compose's own, so what is read back
+    // is the value the receiver holds.
+    if matches!(
+        node.children().last().map(|last| last.text().trim()),
+        Some("dp" | ".dp" | "sp" | ".sp")
+    ) && let Some(receiver) = node.children().first().copied()
+        && !matches!(receiver.kind(), "identifier" | "simple_identifier")
+    {
+        return read(receiver, scope, path);
+    }
     let mut parts: Vec<String> = Vec::new();
     let mut current = node;
     loop {
@@ -131,7 +156,7 @@ fn navigation(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<E
 }
 
 /// The token group a generated object name stands for.
-fn token_group(name: &str) -> Option<TokenKind> {
+pub(crate) fn token_group(name: &str) -> Option<TokenKind> {
     let suffix = name.strip_prefix("Weft")?;
     TokenKind::ALL
         .into_iter()
@@ -190,9 +215,30 @@ fn call(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, D
             for argument in &arguments {
                 args.push(read(*argument, scope, path)?);
             }
+            let on = read(receiver, scope, path)?;
+            // Kotlin reads `!mark.isEmpty()` as the call negated, and the grammar hangs the call
+            // off the negation instead. Taking the tree at its word made a row draw whenever its
+            // word was empty rather than whenever it was not.
+            if let Expr::Unary {
+                op: UnaryOp::Not,
+                operand,
+                ..
+            } = on
+            {
+                return Ok(Expr::Unary {
+                    op: UnaryOp::Not,
+                    operand: Box::new(Expr::Call {
+                        builtin,
+                        receiver: operand,
+                        args,
+                        span: node.span(),
+                    }),
+                    span: node.span(),
+                });
+            }
             return Ok(Expr::Call {
                 builtin,
-                receiver: Box::new(read(receiver, scope, path)?),
+                receiver: Box::new(on),
                 args,
                 span: node.span(),
             });

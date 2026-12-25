@@ -136,7 +136,12 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
         Expr::Inset { edge, .. } => dialect.inset(edge),
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref { name, path, .. } => {
-            let mut text = name.clone();
+            // Kotlin reads `when` as one of its own words wherever it stands, the body as much as
+            // the signature, so the name is written the way Kotlin says a name.
+            let mut text = match dialect {
+                Dialect::Kotlin => emit::kotlin_safe(name),
+                _ => name.clone(),
+            };
             for part in path {
                 text.push('.');
                 text.push_str(part);
@@ -263,9 +268,20 @@ fn binary(op: BinaryOp, left: &Expr, right: &Expr, dialect: Dialect) -> String {
 
 /// A choice between two values, which Kotlin writes as an `if` expression.
 fn conditional(condition: &Expr, then: &Expr, otherwise: &Expr, dialect: Dialect) -> String {
-    let condition = write(condition, dialect);
-    let then = write(then, dialect);
-    let otherwise = write(otherwise, dialect);
+    let written = |expr: &Expr| {
+        // One choice inside another is bracketed, the way the emitter writes it. Without the
+        // brackets the three parts read as one flat list, and the second condition became the
+        // first one's alternative.
+        let text = write(expr, dialect);
+        if matches!(expr, Expr::Conditional { .. }) && dialect != Dialect::Kotlin {
+            format!("({text})")
+        } else {
+            text
+        }
+    };
+    let condition = written(condition);
+    let then = written(then);
+    let otherwise = written(otherwise);
     match dialect {
         Dialect::Kotlin => format!("if ({condition}) {then} else {otherwise}"),
         _ => format!("{condition} ? {then} : {otherwise}"),

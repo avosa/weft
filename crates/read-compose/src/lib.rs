@@ -107,19 +107,48 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         }
     };
 
-    Some(Component {
+    let mut component = Component {
         name,
         language: Language::known(Language::COMPOSE),
         source: path.to_path_buf(),
         doc: doc_above(root, declaration),
-        imports: Vec::new(),
+        imports: model_imports(root),
         props: signature.props,
         events: signature.events,
         state: signature.state,
         computed: signature.computed,
         body: tree,
         fixed_layout: signature.fixed_layout,
-    })
+    };
+    // Each language says the same element's attributes in its own order. One order here is what
+    // makes the same component read as the same IR whichever language it was written in.
+    component.body.canonical();
+    Some(component)
+}
+
+/// Every model the file brings in from the app, as the types the other two targets have to
+/// import by name.
+///
+/// `import Core.LiveGift` names one model and the module it comes from. Nothing read them, so a
+/// component authored in Kotlin came back having never heard of the app's own types and the
+/// other two targets were written without the import they need.
+fn model_imports(root: Node<'_>) -> Vec<ir::Import> {
+    let mut out = Vec::new();
+    for node in root.find_all("import") {
+        let text = node.text();
+        let Some(path) = text.split_whitespace().nth(1) else {
+            continue;
+        };
+        if let Some((module, name)) = path.trim().rsplit_once('.')
+            && name.starts_with(|first: char| first.is_uppercase())
+        {
+            out.push(ir::Import {
+                name: name.to_owned(),
+                module: module.to_owned(),
+            });
+        }
+    }
+    out
 }
 
 /// A component's name is its file name without the extension.
@@ -263,7 +292,7 @@ fn read_parameters(
     for (parameter, given) in pairs {
         let name = parameter
             .child_of("identifier")
-            .map(|identifier| identifier.text().to_owned())
+            .map(|identifier| identifier.name().to_owned())
             .unwrap_or_default();
         // `modifier` and `content` are what a composable takes to be positioned and to draw a
         // caller's children. The body says whether there is a slot; neither is a prop.
@@ -495,6 +524,15 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
                 .collect(),
             span,
         },
+        // A default is often a token — `tone: Color = WeftColor.accent`. It is read back as the
+        // same token reference, or the prop comes back with no default at all.
+        other if other.contains('.') && other.starts_with("Weft") => {
+            let (group, rest) = other.split_once('.')?;
+            Expr::Token {
+                token: ir::TokenRef::new(expr::token_group(group)?, rest.to_owned()),
+                span,
+            }
+        }
         other => {
             if let Ok(value) = other.parse::<i64>() {
                 Expr::Int { value, span }

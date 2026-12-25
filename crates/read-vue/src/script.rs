@@ -447,7 +447,11 @@ fn read_events(
                 }
             }
         }
-        if declared(script, &name) {
+        // An event does not collide with a prop of the same name. Every target prefixes an event
+        // with `on` — `onEdited` beside `edited` in all three — so a component may declare a prop
+        // saying a thing was edited and an event saying somebody wants to edit it. Weft writes
+        // exactly that pair, and refusing to read it back meant Weft could not read its own Vue.
+        if script.events.iter().any(|event| event.name == name) {
             report.push(duplicate(path, &name, span));
             continue;
         }
@@ -582,6 +586,27 @@ fn lower_type(ty: &ast::TSType, imports: &[Import]) -> Result<Type, String> {
                 // browser and an `Int` to a phone. Without it an Int prop read back as a Double
                 // and a loop that counts could not be written in a template at all.
                 "Whole" => Type::Int,
+                // A design token has a type of its own on every platform and none in TypeScript,
+                // where a colour and a word are both a string. Each kind is named, so a colour
+                // prop reads back as a colour rather than as a word that lost its token default.
+                "Colour" | "Color" => Type::Token {
+                    kind: ir::TokenKind::Color,
+                },
+                "Length" => Type::Token {
+                    kind: ir::TokenKind::Dimension,
+                },
+                "TypeStyle" => Type::Token {
+                    kind: ir::TokenKind::Typography,
+                },
+                "Corner" => Type::Token {
+                    kind: ir::TokenKind::Radius,
+                },
+                "Duration" => Type::Token {
+                    kind: ir::TokenKind::Duration,
+                },
+                "Gradient" => Type::Token {
+                    kind: ir::TokenKind::Gradient,
+                },
                 // `Array<T>` and `ReadonlyArray<T>` are the same list to every platform.
                 "Array" | "ReadonlyArray" => {
                     let inner = reference
@@ -697,6 +722,30 @@ fn literal(expression: &ast::Expression, span: Span) -> Option<Expr> {
         ast::Expression::ArrowFunctionExpression(arrow) if arrow.params.items.is_empty() => {
             let returned = arrow.get_expression()?;
             literal(returned, span)?
+        }
+        // A default is often a token — `tone: color.accent`. It is written with the same group
+        // spelling a template uses, and read back as the same token reference, or the prop comes
+        // back with no default at all.
+        ast::Expression::StaticMemberExpression(member) => {
+            let mut path = vec![member.property.name.as_str().to_owned()];
+            let mut current = &member.object;
+            loop {
+                match current {
+                    ast::Expression::StaticMemberExpression(inner) => {
+                        path.push(inner.property.name.as_str().to_owned());
+                        current = &inner.object;
+                    }
+                    ast::Expression::Identifier(name) => {
+                        path.reverse();
+                        let kind = ir::TokenKind::from_prefix(name.name.as_str())?;
+                        return Some(Expr::Token {
+                            token: ir::TokenRef::new(kind, path.join(".")),
+                            span,
+                        });
+                    }
+                    _ => return None,
+                }
+            }
         }
         _ => return None,
     })

@@ -98,7 +98,12 @@ impl Emitter for SwiftUi {
         }
 
         w.blank();
-        Self::previews(&mut w, component, context.config.targets.ios_min.major());
+        Self::previews(
+            &mut w,
+            component,
+            context.config.targets.ios_min.major(),
+            context.tokens,
+        );
 
         Ok(vec![Generated::new(
             format!("{}.swift", component.name),
@@ -293,8 +298,8 @@ impl SwiftUi {
     }
 
     /// A preview per width class, in both appearances, so nobody ships a phone-only design.
-    fn previews(w: &mut Writer, component: &Component, ios_min: u32) {
-        let arguments = preview_arguments(component);
+    fn previews(w: &mut Writer, component: &Component, ios_min: u32, tokens: &tokens::TokenSet) {
+        let arguments = preview_arguments(component, tokens);
         w.comment(
             "// ",
             "Previews at every width class, in both appearances. A component that only looks \
@@ -432,11 +437,7 @@ pub fn swift_type(ty: &Type) -> String {
             "String".to_owned()
         }
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Color => "Color".to_owned(),
-            ir::TokenKind::Typography => "WeftTextStyle".to_owned(),
-            _ => "CGFloat".to_owned(),
-        },
+        Type::Token { kind } => kind.in_swift().to_owned(),
         Type::List { of } => format!("[{}]", swift_type(of)),
         Type::Optional { of } => format!("{}?", swift_type(of)),
         Type::Callback { params } => {
@@ -455,18 +456,18 @@ fn computed_type(computed: &ir::Computed) -> String {
 }
 
 /// Arguments for a preview, which stand in for whatever the app would pass.
-fn preview_arguments(component: &Component) -> String {
+fn preview_arguments(component: &Component, tokens: &tokens::TokenSet) -> String {
     component
         .props
         .iter()
         .filter(|prop| !prop.is_optional())
-        .map(|prop| format!("{}: {}", prop.name, placeholder(prop)))
+        .map(|prop| format!("{}: {}", prop.name, placeholder(prop, tokens)))
         .collect::<Vec<_>>()
         .join(", ")
 }
 
 /// A stand-in value for a preview.
-fn placeholder(prop: &Prop) -> String {
+fn placeholder(prop: &Prop, tokens: &tokens::TokenSet) -> String {
     match &prop.ty {
         Type::Text => "\"Preview\"".to_owned(),
         Type::Int => "3".to_owned(),
@@ -481,10 +482,11 @@ fn placeholder(prop: &Prop) -> String {
         Type::Optional { .. } => "nil".to_owned(),
         // A token has a type of its own on this platform, so a bare number stands in for none of
         // them: a preview needs a colour where a colour is asked for.
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Color => "WeftColor.fg".to_owned(),
-            ir::TokenKind::Typography => "WeftType.body".to_owned(),
-            _ => "0".to_owned(),
+        // The stand-in is a token the project actually has: a name Weft invented compiled only
+        // where a project happened to use that name.
+        Type::Token { kind } => match tokens.in_group(*kind).min() {
+            Some(token) => emit::TokenNames::qualified(token),
+            None => "0".to_owned(),
         },
         Type::Callback { .. } => "{ _ in }".to_owned(),
     }

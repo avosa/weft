@@ -12,7 +12,9 @@ pub fn write(component: &Component) -> String {
     let mut out = Writer::new("  ");
     out.line("import SwiftUI");
     for import in &component.imports {
-        out.line(format!("import {}", import.module));
+        // The model is named, not just the module it comes from: `import Core` alone said where
+        // to look and the type came back unknown to the other two targets.
+        out.line(format!("import {}.{}", import.module, import.name));
     }
     out.blank();
     if let Some(doc) = &component.doc {
@@ -122,12 +124,29 @@ fn node(out: &mut Writer, node: &Node) {
             out.line("}");
         }
         Node::Each {
-            item, list, body, ..
+            item,
+            list,
+            key,
+            body,
+            ..
         } => {
+            // What the item is drawn under is said on the element the loop draws, as `.id(…)`,
+            // which is where the reader looks for it. Left off, every list came back keyed on
+            // the whole item and a row kept its neighbour's state when the list changed.
+            let mut drawn = (**body).clone();
+            if let Node::Element { element } = &mut drawn
+                && *key != ir::Expr::bound(item.clone(), ir::Binding::LoopItem, key.span())
+            {
+                element.attributes.push(ir::Attribute::uniform(
+                    "key",
+                    Value::Expr { expr: key.clone() },
+                    key.span(),
+                ));
+            }
             out.block(
                 format!("for {item} in {} {{", expression(list, SWIFT)),
                 "}",
-                |out| self::node(out, body),
+                |out| self::node(out, &drawn),
             );
         }
         Node::Adaptive {
@@ -167,6 +186,7 @@ fn view(out: &mut Writer, element: &Element) {
         ElementKind::Component { name } | ElementKind::Extern { name } => name.clone(),
     };
 
+    let component = element.kind.primitive().is_none();
     let mut arguments: Vec<String> = Vec::new();
     if let Some(parts) = inline_text(element) {
         arguments.push(text(parts));
@@ -174,12 +194,34 @@ fn view(out: &mut Writer, element: &Element) {
     for attribute in &element.attributes {
         // Which way a scroll goes rides in its call without a label, the way SwiftUI writes it,
         // and so does the name of a slot: `Slot("mark")` is what a person writes.
+        // Which slot is which rides in the call without a label: `Slot("mark")` names one and
+        // `Slot(0)` numbers one, which is what a person writes and what the reader reads.
         if (attribute.name == "axis" && element.kind.primitive() == Some(ir::Primitive::Scroll))
-            || (attribute.name == "name" && element.kind.primitive() == Some(ir::Primitive::Slot))
+            || (matches!(attribute.name.as_str(), "name" | "index")
+                && element.kind.primitive() == Some(ir::Primitive::Slot))
         {
             arguments.push(written(&attribute.value));
+        } else if attribute.name == "columns" {
+            // A grid takes its columns as the platform's own list of items, whose count is the
+            // one number that matters. A bare count named a type `SwiftUI` does not accept.
+            let spacing = element
+                .attribute("spacing")
+                .map_or_else(|| "0".to_owned(), |found| written(&found.value));
+            arguments.push(format!(
+                "columns: Array(repeating: GridItem(.flexible(), spacing: {spacing}), \
+                 count: {})",
+                written(&attribute.value)
+            ));
         } else if let Some(label) = argument_label(&attribute.name) {
             arguments.push(format!("{label}: {}", written(&attribute.value)));
+        } else if component && !ir::placement(&attribute.name) {
+            // A component takes what it declares as an argument of its own. Written as a modifier
+            // instead, an adapter's tint was a modifier `SwiftUI` has never had.
+            arguments.push(format!(
+                "{}: {}",
+                emit::lower_camel(&attribute.name),
+                written(&attribute.value)
+            ));
         }
     }
     // A control takes one action; a component takes a callback per event it declares.
@@ -217,7 +259,7 @@ fn view(out: &mut Writer, element: &Element) {
             call
         };
         out.line(line);
-    } else if element.handlers.is_empty() {
+    } else if element.handlers.is_empty() || component {
         out.block(format!("{call} {{"), "}", |out| {
             for child in children {
                 node(out, child);
@@ -225,6 +267,7 @@ fn view(out: &mut Writer, element: &Element) {
         });
     } else {
         // A control's children ride in its `label:` argument, which is where the reader looks.
+        // A component's ride in a trailing closure: `label:` named an argument it never had.
         let open = call.trim_end_matches(')').to_owned();
         out.block(format!("{open}, label: {{"), "})", |out| {
             for child in children {
@@ -267,11 +310,28 @@ fn argument_label(name: &str) -> Option<&'static str> {
 /// Every modifier the element carries, in the order a reader reads them back.
 fn modifiers(element: &Element) -> Vec<String> {
     let mut out = Vec::new();
+    let component = element.kind.primitive().is_none();
     for attribute in &element.attributes {
         if argument_label(&attribute.name).is_some()
             || attribute.name == "slot"
             || attribute.name == "axis"
+            || attribute.name == "columns"
+            || (attribute.name == "index" && element.kind.primitive() == Some(ir::Primitive::Slot))
+            || (component && !ir::placement(&attribute.name))
         {
+            continue;
+        }
+        // `SwiftUI` has no fraction of its own, so a share of the container reads the length from
+        // the container it is in. Written under its Weft name it was not Swift at all.
+        if let Some(axis) = match attribute.name.as_str() {
+            "width-share" => Some("horizontal"),
+            "height-share" => Some("vertical"),
+            _ => None,
+        } {
+            out.push(format!(
+                ".containerRelativeFrame(.{axis}) {{ length, _ in length * {} }}",
+                written(&attribute.value)
+            ));
             continue;
         }
         // Where a scroll opens is a modifier of its own, named as `SwiftUI` names it.
@@ -301,6 +361,8 @@ fn modifiers(element: &Element) -> Vec<String> {
             | "padding-x" | "padding-y" => {
                 format!(".padding(.{}, {written})", swift_edge(&attribute.name))
             }
+            // What the item is drawn under, which belongs to the loop around it.
+            "key" => format!(".id({written})"),
             "background" => format!(".background({written})"),
             "foreground" => format!(".foregroundStyle({written})"),
             "type" => format!(".weftType({written})"),
@@ -478,10 +540,7 @@ fn swift_type(ty: &Type) -> String {
         Type::Number => "Double".to_owned(),
         Type::Bool => "Bool".to_owned(),
         Type::Model { name, .. } => name.clone(),
-        Type::Token { kind } => match kind {
-            ir::TokenKind::Number => "Double".to_owned(),
-            _ => "String".to_owned(),
-        },
+        Type::Token { kind } => kind.in_swift().to_owned(),
         Type::List { of } => format!("[{}]", swift_type(of)),
         Type::Optional { of } => format!("{}?", swift_type(of)),
         Type::Callback { params } => {

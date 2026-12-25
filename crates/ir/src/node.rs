@@ -351,7 +351,96 @@ pub struct Element {
     pub span: Span,
 }
 
+/// Whether an attribute is said around an element rather than handed to it.
+///
+/// A component takes what it declares as arguments and nothing else: these are said around it,
+/// the way they are said around a primitive. Without the line, a nudge on an adapter was written
+/// as a parameter the adapter has never had.
+///
+/// A corner, a ground and an edge are deliberately not here. An adapter may own any of them — a
+/// shimmer clips its own gradient, so it takes the radius itself — and a component that declares
+/// one would have it taken off it.
+pub fn placement(name: &str) -> bool {
+    matches!(
+        name,
+        "slot"
+            | "width"
+            | "height"
+            | "aspect"
+            | "width-share"
+            | "height-share"
+            | "padding"
+            | "padding-top"
+            | "padding-bottom"
+            | "padding-leading"
+            | "padding-trailing"
+            | "padding-x"
+            | "padding-y"
+            | "opacity"
+            | "visible"
+            | "rotation"
+            | "nudge-x"
+            | "nudge-y"
+            | "shadow"
+            | "shadow-radius"
+            | "motion"
+            | "motion-value"
+    )
+}
+
+/// Whether an attribute is one a platform says around an element rather than inside its call.
+///
+/// Each language splits the same element's attributes differently: Compose says a text's style in
+/// the call and its padding in a modifier, Swift says both as modifiers in a row. So the order an
+/// element's attributes are read in is partly the source language's, not the component's.
+///
+/// What is said around an element is where it is drawn, and in `SwiftUI` that order is the
+/// layout: a frame before a padding is not a frame after one. So the order within this group is
+/// the component's own and is never touched. Everything else — a type style, a weight, a colour —
+/// changes nothing about where anything is drawn, and is held at the front, which is where every
+/// language's own reader puts it.
+fn around(name: &str) -> bool {
+    matches!(
+        name,
+        "width"
+            | "height"
+            | "width-share"
+            | "height-share"
+            | "aspect"
+            | "padding"
+            | "padding-top"
+            | "padding-bottom"
+            | "padding-leading"
+            | "padding-trailing"
+            | "padding-x"
+            | "padding-y"
+            | "background"
+            | "border"
+            | "border-width"
+            | "radius"
+            | "corner-radius"
+            | "shadow"
+            | "shadow-radius"
+            | "opacity"
+            | "visible"
+            | "rotation"
+            | "nudge-x"
+            | "nudge-y"
+            | "motion"
+            | "motion-value"
+    )
+}
+
 impl Element {
+    /// Put the attributes in the one order every language's reader produces.
+    pub fn canonical(&mut self) {
+        self.attributes
+            .sort_by_key(|attribute| usize::from(around(&attribute.name)));
+        for child in &mut self.children {
+            child.canonical();
+        }
+    }
+
     /// The name this slot is filled by, where it has one. A component whose slots are named takes
     /// one block per name, so a caller never has to tell two different slots apart by number.
     pub fn slot_name(&self) -> Option<&str> {
@@ -504,6 +593,35 @@ pub struct Branch {
 }
 
 impl Node {
+    /// Put every element's attributes in the one order every language's reader produces.
+    pub fn canonical(&mut self) {
+        match self {
+            Self::Element { element } => element.canonical(),
+            Self::Conditional {
+                branches, fallback, ..
+            } => {
+                for branch in branches {
+                    branch.body.canonical();
+                }
+                if let Some(fallback) = fallback {
+                    fallback.canonical();
+                }
+            }
+            Self::Each { body, .. } => body.canonical(),
+            Self::Adaptive { arms, .. } => {
+                for arm in arms.values_mut() {
+                    arm.canonical();
+                }
+            }
+            Self::Fragment { children, .. } => {
+                for child in children {
+                    child.canonical();
+                }
+            }
+            Self::Text { .. } => {}
+        }
+    }
+
     /// An element node.
     pub fn element(element: Element) -> Self {
         Self::Element {

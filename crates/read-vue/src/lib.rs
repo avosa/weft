@@ -75,7 +75,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
     let body = body?;
 
     let name = component_name(path);
-    Some(Component {
+    let mut component = Component {
         name,
         language: Language::known(Language::VUE),
         source: path.to_path_buf(),
@@ -87,7 +87,11 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         computed: script.computed,
         body,
         fixed_layout: script.fixed_layout,
-    })
+    };
+    // Each language says the same element's attributes in its own order. One order here is what
+    // makes the same component read as the same IR whichever language it was written in.
+    component.body.canonical();
+    Some(component)
 }
 
 /// A component's name is its file name without the extension, so the generated Swift struct,
