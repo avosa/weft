@@ -311,8 +311,11 @@ impl View<'_> {
         }
         if let Some(weight) = element.attribute("weight") {
             arguments.push(format!(
-                "fontWeight = FontWeight.{}",
-                compose_weight(&keyword_of(weight))
+                "fontWeight = {}",
+                chosen(weight, &|name| format!(
+                    "FontWeight.{}",
+                    compose_weight(name)
+                ))
             ));
         }
         if let Some(limit) = element.attribute("line-limit") {
@@ -888,6 +891,36 @@ fn keyword_of(attribute: &Attribute) -> String {
     match attribute.value.base() {
         Some(Value::Keyword { keyword }) => keyword.clone(),
         _ => "center".to_owned(),
+    }
+}
+
+/// A keyword-valued attribute, written with each keyword in it put through `name`. A keyword on
+/// its own is one name; a choice between two is a choice between two names, which is how a weight
+/// that depends on a prop reads.
+fn chosen(attribute: &Attribute, name: &dyn Fn(&str) -> String) -> String {
+    match attribute.value.base() {
+        Some(Value::Expr { expr }) => chosen_expr(expr, name),
+        Some(Value::Keyword { keyword }) => name(keyword),
+        _ => name("center"),
+    }
+}
+
+/// The same, reading into a conditional's arms.
+fn chosen_expr(expr: &Expr, name: &dyn Fn(&str) -> String) -> String {
+    match expr {
+        Expr::Keyword { keyword, .. } => name(keyword),
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => format!(
+            "if ({}) {} else {}",
+            expr::write(condition),
+            chosen_expr(then, name),
+            chosen_expr(otherwise, name)
+        ),
+        other => expr::write(other),
     }
 }
 

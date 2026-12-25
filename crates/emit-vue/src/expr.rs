@@ -11,6 +11,9 @@ pub fn write(expr: &Expr) -> String {
         Expr::Number { value, .. } => number(*value),
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => "undefined".to_owned(),
+        // A name from a fixed set, written as the word itself: the stylesheet and the call site
+        // know which property it belongs to.
+        Expr::Keyword { keyword, .. } => single_quoted(keyword),
         Expr::Translation { key, holes, .. } => {
             let key = single_quoted(key);
             if holes.is_empty() {

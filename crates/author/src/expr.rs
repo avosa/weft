@@ -29,6 +29,18 @@ impl Dialect {
     }
 
     /// How the absence of a value is spelled.
+    /// How a name from a fixed set is written where a value goes: a leading dot in Swift, the
+    /// word itself in a template, and the word itself in Kotlin, where the reader puts it back
+    /// against whatever enum the attribute belongs to.
+    fn keyword(self, name: &str) -> String {
+        match self {
+            Self::Swift => format!(".{name}"),
+            // A template has no type to hang the name off, so the name is the string itself.
+            Self::TypeScript => format!("'{name}'"),
+            Self::Kotlin => name.to_owned(),
+        }
+    }
+
     const fn nothing(self) -> &'static str {
         match self {
             Self::TypeScript => "undefined",
@@ -76,6 +88,7 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
         Expr::Number { value, .. } => number(*value),
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => dialect.nothing().to_owned(),
+        Expr::Keyword { keyword, .. } => dialect.keyword(keyword),
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref { name, path, .. } => {
             let mut text = name.clone();

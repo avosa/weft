@@ -726,7 +726,9 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
         Expr::Token { token, .. } => Type::Token { kind: token.kind },
         // Nothing says nothing about what it stands in for, and a property of a model is the
         // app's business rather than Weft's.
-        Expr::Nothing { .. } => return None,
+        // A keyword is a name from a fixed set, and which set depends on the attribute it is
+        // given to, so like nothing it has no type of its own to check anything against.
+        Expr::Nothing { .. } | Expr::Keyword { .. } => return None,
         Expr::Ref { name, path, .. } => {
             if !path.is_empty() {
                 return None;

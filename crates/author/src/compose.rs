@@ -2,8 +2,8 @@
 
 use emit::Writer;
 use ir::{
-    Action, Component, Element, ElementKind, Node, Primitive, Responsive, TextPart, Type, Value,
-    Width,
+    Action, Component, Element, ElementKind, Expr, Node, Primitive, Responsive, TextPart, Type,
+    Value, Width,
 };
 
 use crate::expr::{Dialect, quoted, write as expression};
@@ -319,6 +319,9 @@ fn named_arguments(element: &Element) -> Vec<String> {
                 emit::upper_camel(&written_keyword(value))
             ),
             "type" => format!("style = {written}"),
+            // A weight is a name from a fixed set, which Kotlin spells against its own enum —
+            // one name where it is stated, and both names where it is chosen.
+            "weight" => format!("fontWeight = {}", weight_written(value)),
             "foreground" => format!("color = {written}"),
             "line-limit" => format!("maxLines = {written}"),
             other => format!("{} = {written}", emit::lower_camel(other)),
@@ -458,6 +461,48 @@ fn value_text(value: &Value) -> String {
 }
 
 /// The word a keyword value holds, for an alignment that is written as a name.
+/// A weight, in Kotlin's own spelling: `FontWeight.SemiBold`, or a choice between two of them.
+fn weight_written(value: &Value) -> String {
+    match value {
+        Value::Expr { expr } => weight_expr(expr),
+        other => format!("FontWeight.{}", compose_weight(&written_keyword(other))),
+    }
+}
+
+/// The same, reading into a conditional's arms.
+fn weight_expr(expr: &Expr) -> String {
+    match expr {
+        Expr::Keyword { keyword, .. } => format!("FontWeight.{}", compose_weight(keyword)),
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => format!(
+            "if ({}) {} else {}",
+            expression(condition, KOTLIN),
+            weight_expr(then),
+            weight_expr(otherwise)
+        ),
+        other => expression(other, KOTLIN),
+    }
+}
+
+/// What Compose calls one weight.
+fn compose_weight(name: &str) -> &'static str {
+    match name {
+        "thin" => "Thin",
+        "ultraLight" => "ExtraLight",
+        "light" => "Light",
+        "medium" => "Medium",
+        "semibold" => "SemiBold",
+        "bold" => "Bold",
+        "heavy" => "ExtraBold",
+        "black" => "Black",
+        _ => "Normal",
+    }
+}
+
 fn written_keyword(value: &Value) -> String {
     match value {
         Value::Keyword { keyword } => keyword.clone(),

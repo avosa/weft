@@ -754,6 +754,14 @@ impl<'a> Parser<'a> {
                 None => return,
             },
         };
+        // In a position that takes a name from a fixed set, a bound string is that name rather
+        // than a run of text: `:weight="quiet ? 'regular' : 'semibold'"` is a choice between two
+        // weights, which is what the natives write it as.
+        let value = if NAMED.contains(&name) {
+            value.map(named_value)
+        } else {
+            value
+        };
         element.attributes.push(Attribute {
             name: name.to_owned(),
             value,
@@ -945,4 +953,39 @@ fn collapse(text: &str) -> String {
 
 fn as_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
+}
+
+/// The attributes whose value is a name from a fixed set rather than a run of text.
+const NAMED: &[&str] = &["weight", "align", "fit", "axis", "tone"];
+
+/// One value in a named position, with every string in it read as a name.
+fn named_value(value: Value) -> Value {
+    match value {
+        Value::Expr { expr } => Value::Expr {
+            expr: named_expr(expr),
+        },
+        other => other,
+    }
+}
+
+/// The same, reading into a conditional's arms.
+fn named_expr(expr: Expr) -> Expr {
+    match expr {
+        Expr::Text { value, span } => Expr::Keyword {
+            keyword: value,
+            span,
+        },
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            span,
+        } => Expr::Conditional {
+            condition,
+            then: Box::new(named_expr(*then)),
+            otherwise: Box::new(named_expr(*otherwise)),
+            span,
+        },
+        other => other,
+    }
 }

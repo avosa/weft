@@ -57,6 +57,9 @@ pub fn write(expr: &Expr) -> String {
         }
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => "null".to_owned(),
+        // A name from a fixed set. Which enum it belongs to is the attribute's, so the word is
+        // written as it stands and the call site puts it against its own type.
+        Expr::Keyword { keyword, .. } => keyword.clone(),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

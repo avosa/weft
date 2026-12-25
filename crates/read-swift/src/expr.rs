@@ -28,6 +28,15 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
         }),
         "nil_literal" | "nil" => Ok(Expr::Nothing { span }),
         "simple_identifier" => Ok(reference(node.text(), Vec::new(), scope, span)),
+        // `.semibold` where a value goes: a name from whatever fixed set the position expects.
+        // Swift leaves the type off, and so does Weft — the attribute it is given to says which
+        // set it belongs to.
+        "simple_user_type" | "user_type" if node.text().trim_start().starts_with('.') => {
+            Ok(Expr::Keyword {
+                keyword: node.text().trim_start().trim_start_matches('.').to_owned(),
+                span,
+            })
+        }
         "navigation_expression" => navigation(node, scope, path),
         "call_expression" => call(node, scope, path),
         "prefix_expression" => prefix(node, scope, path),
@@ -256,6 +265,17 @@ fn builtin_of(name: &str) -> Option<Builtin> {
 /// A unary operation.
 fn prefix(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
     let text = node.text();
+    // `.semibold` where a value goes: a name from whatever fixed set the position expects. Swift
+    // leaves the type off, and so does Weft — the attribute it is given to says which set it is.
+    if let Some(name) = text.trim().strip_prefix('.')
+        && !name.is_empty()
+        && name.chars().all(|c| c.is_ascii_alphanumeric())
+    {
+        return Ok(Expr::Keyword {
+            keyword: name.to_owned(),
+            span: node.span(),
+        });
+    }
     let op = if text.starts_with('!') {
         UnaryOp::Not
     } else if text.starts_with('-') {

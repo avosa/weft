@@ -282,6 +282,7 @@ fn modifiers(element: &Element) -> Vec<String> {
             "background" => format!(".background({written})"),
             "foreground" => format!(".foregroundStyle({written})"),
             "type" => format!(".weftType({written})"),
+            "weight" => format!(".fontWeight({written})"),
             "line-limit" => format!(".lineLimit({written})"),
             "opacity" => format!(".opacity({written})"),
             "aspect" => format!(".aspectRatio({written}, contentMode: .fill)"),

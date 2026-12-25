@@ -11,6 +11,9 @@ pub fn write(expr: &Expr) -> String {
         Expr::Number { value, .. } => number(*value),
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => "nil".to_owned(),
+        // A name from a fixed set, which SwiftUI writes against whatever type the position
+        // expects: `.semibold` in a weight, `.bottom` in an alignment.
+        Expr::Keyword { keyword, .. } => format!(".{}", emit::camel_from_kebab(keyword)),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

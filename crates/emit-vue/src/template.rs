@@ -673,11 +673,37 @@ fn class_of(primitive: Primitive) -> String {
 }
 
 /// The numeric weight a `SwiftUI` weight name stands for, which is what CSS reads.
-fn css_weight(attribute: &Attribute) -> u16 {
-    let name = match attribute.value.base() {
-        Some(Value::Keyword { keyword }) => keyword.as_str(),
-        _ => "regular",
-    };
+fn css_weight(attribute: &Attribute) -> String {
+    match attribute.value.base() {
+        // A weight that depends on a value is a choice between two numbers, which CSS reads as
+        // readily as it reads one.
+        Some(Value::Expr { expr }) => weight_expr(expr),
+        Some(Value::Keyword { keyword }) => weight_number(keyword).to_string(),
+        _ => weight_number("regular").to_string(),
+    }
+}
+
+/// A weight written as an expression, with each keyword in it read as its own number.
+fn weight_expr(expr: &Expr) -> String {
+    match expr {
+        Expr::Keyword { keyword, .. } => weight_number(keyword).to_string(),
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => format!(
+            "{} ? {} : {}",
+            expr::write(condition),
+            weight_expr(then),
+            weight_expr(otherwise)
+        ),
+        other => expr::write(other),
+    }
+}
+
+/// What one weight's name is worth in CSS.
+fn weight_number(name: &str) -> u16 {
     match name {
         "thin" => 100,
         "ultraLight" => 200,

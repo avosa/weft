@@ -1027,20 +1027,46 @@ fn text_parts(
 impl View<'_> {
     /// A `FontWeight` member, as the weight name Weft writes.
     fn weight(element: &mut Element, node: Node<'_>, value: Node<'_>) {
-        let member = value
-            .text()
-            .trim()
-            .rsplit('.')
-            .next()
-            .unwrap_or("")
-            .to_owned();
+        let written = value.text();
+        let text = written.trim();
+        // A weight that depends on a value: `if (quiet) FontWeight.Normal else FontWeight.Bold`,
+        // which is a choice between two names rather than one name.
+        let value = if let Some(chosen) = Self::chosen_weight(text, node.span()) {
+            ir::Responsive::uniform(ir::Value::Expr { expr: chosen })
+        } else {
+            let member = text.rsplit('.').next().unwrap_or("").to_owned();
+            ir::Responsive::uniform(ir::Value::Keyword {
+                keyword: weft_weight(&member).to_owned(),
+            })
+        };
         element.attributes.push(Attribute {
             name: "weight".to_owned(),
-            value: ir::Responsive::uniform(ir::Value::Keyword {
-                keyword: weft_weight(&member).to_owned(),
-            }),
+            value,
             span: node.span(),
         });
+    }
+
+    /// `if (c) FontWeight.A else FontWeight.B`, read as a choice between two names. Nothing where
+    /// the text is one weight, which is every other weight written.
+    fn chosen_weight(text: &str, span: diag::Span) -> Option<Expr> {
+        let rest = text.strip_prefix("if")?.trim_start().strip_prefix('(')?;
+        let (condition, rest) = rest.split_once(')')?;
+        let (then, otherwise) = rest.split_once(" else ")?;
+        let name = |written: &str| Expr::Keyword {
+            keyword: weft_weight(written.trim().rsplit('.').next().unwrap_or("")).to_owned(),
+            span,
+        };
+        Some(Expr::Conditional {
+            condition: Box::new(Expr::Ref {
+                binding: ir::Binding::Prop,
+                name: condition.trim().to_owned(),
+                path: Vec::new(),
+                span,
+            }),
+            then: Box::new(name(then)),
+            otherwise: Box::new(name(otherwise)),
+            span,
+        })
     }
 }
 

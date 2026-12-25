@@ -418,7 +418,9 @@ impl View<'_> {
                 "opacity" => out.push(format!(".opacity({})", self.value(attribute))),
                 // One word heavier than its line. The weight names are `SwiftUI`'s own, which is
                 // the vocabulary a Weft source is written in.
-                "weight" => out.push(format!(".fontWeight(.{})", keyword_of(attribute))),
+                // One weight is one name; a weight that depends on a value is a choice between
+                // two names, which SwiftUI reads in the same position.
+                "weight" => out.push(format!(".fontWeight({})", chosen(attribute))),
                 "visible" => {
                     // `v-show` keeps the element in the tree and hides it, as it does on the web.
                     out.push(format!(".opacity({} ? 1 : 0)", self.value(attribute)));
@@ -647,6 +649,16 @@ fn text_literal(parts: &[TextPart], optionals: &[String], texts: &[String]) -> S
 }
 
 /// The keyword an attribute was given, without its leading dot.
+/// A keyword-valued attribute, written as `SwiftUI` writes it: a leading dot, and a conditional
+/// over two of them where the value is chosen rather than stated.
+fn chosen(attribute: &Attribute) -> String {
+    match attribute.value.base() {
+        Some(Value::Expr { expr }) => expr::write(expr),
+        Some(Value::Keyword { keyword }) => format!(".{}", camel_from_kebab(keyword)),
+        _ => ".center".to_owned(),
+    }
+}
+
 fn keyword_of(attribute: &Attribute) -> String {
     match attribute.value.base() {
         Some(Value::Keyword { keyword }) => camel_from_kebab(keyword),
