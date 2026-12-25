@@ -378,8 +378,10 @@ impl Template<'_> {
         let mut style: Vec<String> = Vec::new();
         for attribute in &element.attributes {
             match (is_primitive, attribute.name.as_str()) {
-                // Nothing of their own: a slot is the arm's, and a width rides with its colour.
+                // Nothing of their own: a slot is the arm's, a width rides with its colour, and
+                // which way a scroll goes is already the class it carries.
                 (_, "slot" | "key" | "index" | "border-width") => {}
+                (true, "axis") => {}
 
                 (
                     true,
