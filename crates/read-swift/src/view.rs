@@ -416,6 +416,14 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // An unlabelled argument to a `ScrollView` is which way it scrolls.
+            None if name == "ScrollView" => {
+                element.attributes.push(Attribute {
+                    name: "axis".to_owned(),
+                    value: self.responsive(value)?,
+                    span: node.span(),
+                });
+            }
             // An unlabelled argument to a `Slot` is which item the caller is drawing, so the
             // same slot can be filled once per picture in a mosaic.
             None if name == "Slot" => {

@@ -86,6 +86,15 @@ fn containers(w: &mut Writer) {
     });
     w.line("}");
     w.blank();
+
+    w.line(".weft-scroll-across {");
+    w.indented(|w| {
+        w.line("flex-direction: row;");
+        w.line("overflow-x: auto;");
+        w.line("overflow-y: hidden;");
+    });
+    w.line("}");
+    w.blank();
 }
 
 /// Text, and the line limit a component sets on it.

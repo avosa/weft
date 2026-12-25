@@ -210,7 +210,15 @@ fn view(out: &mut Writer, element: &Element) {
     let mut chain = modifier_chain(element);
     // A Column that scrolls is how Compose spells Weft's scroll container.
     if element.kind.primitive() == Some(Primitive::Scroll) {
-        chain.insert(0, ".verticalScroll(rememberScrollState())".to_owned());
+        let way = if element
+            .attribute("axis")
+            .is_some_and(|axis| format!("{axis:?}").contains("horizontal"))
+        {
+            "horizontal"
+        } else {
+            "vertical"
+        };
+        chain.insert(0, format!(".{way}Scroll(rememberScrollState())"));
     }
     if !chain.is_empty() {
         arguments.push(format!("modifier = Modifier{}", chain.join("")));
@@ -268,11 +276,17 @@ fn view(out: &mut Writer, element: &Element) {
 
 /// Every attribute an element writes as a named argument, in the order it holds them.
 fn named_arguments(element: &Element) -> Vec<String> {
-    let row = element.kind.primitive() == Some(Primitive::HStack);
+    // A scroll that goes across spaces its children the way a row does.
+    let across = element.kind.primitive() == Some(Primitive::Scroll)
+        && element
+            .attribute("axis")
+            .is_some_and(|axis| format!("{axis:?}").contains("horizontal"));
+    let row = element.kind.primitive() == Some(Primitive::HStack) || across;
     let mut out = Vec::new();
     for attribute in &element.attributes {
         if modifier_name(&attribute.name).is_some()
             || attribute.name == "slot"
+            || attribute.name == "axis"
             || attribute.value.is_empty()
         {
             continue;

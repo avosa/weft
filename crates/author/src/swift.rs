@@ -166,7 +166,10 @@ fn view(out: &mut Writer, element: &Element) {
         arguments.push(text(parts));
     }
     for attribute in &element.attributes {
-        if let Some(label) = argument_label(&attribute.name) {
+        // Which way a scroll goes rides in its call without a label, the way SwiftUI writes it.
+        if attribute.name == "axis" && element.kind.primitive() == Some(ir::Primitive::Scroll) {
+            arguments.push(written(&attribute.value));
+        } else if let Some(label) = argument_label(&attribute.name) {
             arguments.push(format!("{label}: {}", written(&attribute.value)));
         }
     }
@@ -256,7 +259,10 @@ fn argument_label(name: &str) -> Option<&'static str> {
 fn modifiers(element: &Element) -> Vec<String> {
     let mut out = Vec::new();
     for attribute in &element.attributes {
-        if argument_label(&attribute.name).is_some() || attribute.name == "slot" {
+        if argument_label(&attribute.name).is_some()
+            || attribute.name == "slot"
+            || attribute.name == "axis"
+        {
             continue;
         }
         if let Some(Value::Width { width }) = attribute.value.base() {

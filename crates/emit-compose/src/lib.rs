@@ -437,9 +437,13 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         add("androidx.compose.foundation.lazy.grid.itemsIndexed");
         add("androidx.compose.foundation.layout.Arrangement");
     }
-    if holds(component, Primitive::Scroll) {
+    if holds(component, ir::Primitive::Scroll) {
         add("androidx.compose.foundation.rememberScrollState");
-        add("androidx.compose.foundation.verticalScroll");
+        add(if scrolls_across(component) {
+            "androidx.compose.foundation.horizontalScroll"
+        } else {
+            "androidx.compose.foundation.verticalScroll"
+        });
     }
     if mentions(component, "spacing") {
         add("androidx.compose.foundation.layout.Arrangement");
@@ -606,6 +610,21 @@ fn holds(component: &Component, primitive: ir::Primitive) -> bool {
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
             && element.kind.primitive() == Some(primitive)
+        {
+            found = true;
+        }
+    });
+    found
+}
+
+/// Whether a scroll in this component goes across rather than down, which is the import it needs.
+fn scrolls_across(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.kind.primitive() == Some(ir::Primitive::Scroll)
+            && let Some(axis) = element.attribute("axis")
+            && format!("{axis:?}").contains("horizontal")
         {
             found = true;
         }

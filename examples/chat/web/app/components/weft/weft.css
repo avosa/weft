@@ -51,6 +51,12 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.weft-scroll-across {
+  flex-direction: row;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
 .weft-text {
   display: block;
   min-width: 0;

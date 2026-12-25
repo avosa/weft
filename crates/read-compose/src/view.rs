@@ -153,10 +153,21 @@ impl View<'_> {
 
     /// `items(list, key = { it.id }) { item -> … }`, or a `forEach` outside a lazy container.
     fn each(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
-        let arguments: Vec<Node<'_>> = node
-            .find("value_arguments")
-            .map(|values| values.children_of("value_argument"))
-            .unwrap_or_default();
+        // `posts.forEach { … }` is called on the list itself, so its own call takes no arguments
+        // and anything written inside the lambda is the body's, not the walk's.
+        let receiver = node
+            .children()
+            .first()
+            .copied()
+            .filter(|target| target.kind() == "navigation_expression")
+            .filter(|target| target.text().trim_end().ends_with(".forEach"));
+        let arguments: Vec<Node<'_>> = if receiver.is_some() {
+            Vec::new()
+        } else {
+            node.find("value_arguments")
+                .map(|values| values.children_of("value_argument"))
+                .unwrap_or_default()
+        };
         // The trailing lambda draws each item; a `key = { … }` lambda sits among the arguments.
         let lambda = node
             .child_of("annotated_lambda")
@@ -172,10 +183,7 @@ impl View<'_> {
         let list = arguments
             .first()
             .copied()
-            .or_else(|| {
-                node.find("navigation_expression")
-                    .and_then(|nav| nav.children().first().copied())
-            })
+            .or_else(|| receiver.and_then(|nav| nav.children().first().copied()))
             .ok_or_else(|| self.needs(node, "a list to walk"))?;
 
         let mut scope = self.scope.clone();
@@ -393,11 +401,21 @@ impl View<'_> {
                 "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
                     Self::sized(element, &link);
                 }
-                // A Column that scrolls is Weft's scroll container, not a stack.
+                // A Column that scrolls is Weft's scroll container, not a stack. Which way it
+                // scrolls is the modifier's own name; down is the way a scroll goes by default.
                 "verticalScroll" | "horizontalScroll" => {
                     element.kind = ElementKind::Primitive {
                         primitive: Primitive::Scroll,
                     };
+                    if link.name == "horizontalScroll" {
+                        element.attributes.push(Attribute {
+                            name: "axis".to_owned(),
+                            value: Responsive::uniform(Value::Keyword {
+                                keyword: "horizontal".to_owned(),
+                            }),
+                            span: link.span,
+                        });
+                    }
                 }
                 // A hairline: Compose puts the width first and the colour second.
                 "border" => {
@@ -878,10 +896,12 @@ fn pick_arguments(node: Node<'_>) -> Option<Vec<Node<'_>>> {
     )
 }
 
-/// Whether a statement walks a list.
+/// Whether a statement walks a list. What it is called comes before its lambda, so a container
+/// holding a walk is not itself one.
 fn is_each(node: Node<'_>) -> bool {
     let text = node.text();
-    text.starts_with("items(") || text.starts_with("itemsIndexed(") || text.contains(".forEach")
+    let head = text.split('{').next().unwrap_or_default().trim_end();
+    head.starts_with("items(") || head.starts_with("itemsIndexed(") || head.ends_with(".forEach")
 }
 
 /// One modifier in a chain.

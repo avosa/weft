@@ -294,7 +294,16 @@ impl Template<'_> {
             // A slot is where children land, not an element of its own, so it carries nothing: a
             // class or a style on it would be dropped by the compiler anyway.
             if primitive != Primitive::Slot {
-                attributes.push(Written::plain("class", class_of(primitive)));
+                let mut class = class_of(primitive);
+                // A scroll that goes across overflows the other way, which is a class of its own.
+                if primitive == Primitive::Scroll
+                    && element
+                        .attribute("axis")
+                        .is_some_and(|axis| format!("{axis:?}").contains("horizontal"))
+                {
+                    class.push_str(" weft-scroll-across");
+                }
+                attributes.push(Written::plain("class", class));
             }
             // A slot the caller fills once per item names that item, which is how Vue hands a
             // value to the template filling it.

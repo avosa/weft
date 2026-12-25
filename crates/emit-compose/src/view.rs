@@ -260,11 +260,17 @@ impl View<'_> {
                 w.line("}");
             }
             Primitive::Scroll => {
-                let mut arguments =
-                    vec!["modifier = Modifier.verticalScroll(rememberScrollState())".to_owned()];
+                // Which way it scrolls names both the modifier and the side spacing falls on.
+                let across = element
+                    .attribute("axis")
+                    .is_some_and(|axis| self.value(axis).ends_with("horizontal"));
+                let way = if across { "horizontal" } else { "vertical" };
+                let mut arguments = vec![format!(
+                    "modifier = Modifier.{way}Scroll(rememberScrollState())"
+                )];
                 if let Some(spacing) = element.attribute("spacing") {
                     arguments.push(format!(
-                        "verticalArrangement = Arrangement.spacedBy({})",
+                        "{way}Arrangement = Arrangement.spacedBy({})",
                         self.length(spacing)
                     ));
                 }
