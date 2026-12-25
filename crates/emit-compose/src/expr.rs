@@ -162,7 +162,9 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
     let on = nested(receiver, 9);
     let arg = |i: usize| args.get(i).map(write).unwrap_or_default();
     match builtin {
-        Builtin::Count => format!("{on}.size"),
+        // `.count()` reads a string and a collection alike, where `.size` is a collection's
+        // alone: a component counting the characters of a word would not compile.
+        Builtin::Count => format!("{on}.count()"),
         Builtin::IsEmpty => format!("{on}.isEmpty()"),
         Builtin::Trim => format!("{on}.trim()"),
         Builtin::Uppercase => format!("{on}.uppercase()"),
@@ -263,7 +265,7 @@ mod tests {
                 span: Span::ZERO,
             })
         };
-        assert_eq!(call_of(Builtin::Count, vec![]), "items.size");
+        assert_eq!(call_of(Builtin::Count, vec![]), "items.count()");
         assert_eq!(call_of(Builtin::IsEmpty, vec![]), "items.isEmpty()");
         assert_eq!(call_of(Builtin::Uppercase, vec![]), "items.uppercase()");
         assert_eq!(call_of(Builtin::Min, vec![int(3)]), "minOf(items, 3)");

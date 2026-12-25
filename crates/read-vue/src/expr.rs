@@ -557,7 +557,7 @@ impl Lowerer<'_> {
             )));
         };
         let name = member.property.name.as_str();
-        let builtin = Builtin::from_name(name).ok_or_else(|| {
+        let builtin = builtin_of(name).ok_or_else(|| {
             let suggestion = diag::closest(name, Builtin::ALL.iter().map(|b| b.name()));
             let mut diagnostic = Diagnostic::error(Code::UnsupportedExpression)
                 .message(format!(
@@ -638,7 +638,7 @@ impl Lowerer<'_> {
 fn property(root: &str, mut path: Vec<String>, scope: &Scope, span: Span) -> Expr {
     let binding = |name: &str| scope.binding(name).unwrap_or(Binding::Unresolved);
     if let Some(last) = path.last()
-        && let Some(builtin) = Builtin::from_name(last).filter(|builtin| builtin.arity() == 0)
+        && let Some(builtin) = builtin_of(last).filter(|builtin| builtin.arity() == 0)
     {
         path.pop();
         return Expr::Call {
@@ -698,5 +698,20 @@ fn inset(name: &str, span: Span) -> Option<Expr> {
     Some(Expr::Inset {
         edge: edge.to_owned(),
         span,
+    })
+}
+
+/// A call Weft knows, by the name JavaScript gives it as well as by Weft's own.
+///
+/// Weft names a call once and each language spells it its own way: a count is `.count` in Swift,
+/// `.size` in Kotlin and `.length` here. A reader that knew only Weft's own spelling could not
+/// read what this emitter writes, which is the one thing every reader has to be able to do.
+fn builtin_of(name: &str) -> Option<Builtin> {
+    Some(match name {
+        "length" => Builtin::Count,
+        "toUpperCase" => Builtin::Uppercase,
+        "toLowerCase" => Builtin::Lowercase,
+        "includes" => Builtin::Contains,
+        other => return Builtin::from_name(other),
     })
 }

@@ -38,7 +38,7 @@ fun Signature(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val total = count + names.size
+    val total = count + names.count()
 
     Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
         Text(title, style = WeftType.headline, color = WeftColor.ink)
