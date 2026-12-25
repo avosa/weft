@@ -62,6 +62,11 @@ pub struct Project {
     /// Targets to generate for. Leaving one out skips its emitter entirely, and a target this
     /// build has no emitter for is reported by name.
     pub targets: Vec<Target>,
+    /// The one language this project authors in, where it authors in one. A directory holding the
+    /// same component in several languages is ambiguous — two files declaring one name is a
+    /// question Weft cannot answer — and naming the language answers it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
 }
 
 impl Default for Project {
@@ -71,6 +76,7 @@ impl Default for Project {
             components: vec![PathBuf::from("weft/components")],
             adapters: PathBuf::from("weft/adapters"),
             targets: Target::builtin(),
+            language: String::new(),
         }
     }
 }

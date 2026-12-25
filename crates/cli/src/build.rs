@@ -9,6 +9,14 @@ use plugin::{Context, Generated, SupportContext};
 
 use crate::{check, report};
 
+/// The project's root and who owns what inside it, which every write is checked against.
+pub struct Owned<'a> {
+    /// The project root, so a path can be read as the manifest lists it.
+    pub root: &'a Path,
+    /// Which files the developer owns.
+    pub ownership: &'a crate::ownership::Ownership,
+}
+
 /// What a build was asked to do, beyond reading the configuration.
 #[derive(Debug, Default, Clone)]
 pub struct Options {
@@ -42,6 +50,8 @@ pub struct Written {
     pub changed: Vec<PathBuf>,
     /// Files that were already exactly right.
     pub unchanged: Vec<PathBuf>,
+    /// Files the developer owns, which a build never writes.
+    pub detached: Vec<PathBuf>,
 }
 
 impl Written {
@@ -57,8 +67,13 @@ impl Written {
 
     /// A one-line summary.
     pub fn summary(&self) -> String {
+        let mine = if self.detached.is_empty() {
+            String::new()
+        } else {
+            format!(", {} yours", self.detached.len())
+        };
         format!(
-            "{} written, {} changed, {} already current",
+            "{} written, {} changed, {} already current{mine}",
             self.created.len(),
             self.changed.len(),
             self.unchanged.len()
@@ -136,6 +151,11 @@ pub fn run(root: &Path, color: Color, options: &Options) -> ExitCode {
 
 /// Write every target's files, and the IR document where it was asked for.
 fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (Written, Report) {
+    let ownership = crate::ownership::Ownership::load(&loaded.weft.root);
+    let owned = Owned {
+        root: &loaded.weft.root,
+        ownership: &ownership,
+    };
     let mut written = Written::default();
     let mut failures = Report::new();
 
@@ -153,7 +173,14 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
             weft_version: crate::WEFT_VERSION,
         };
         match emitter.emit_support(&support) {
-            Ok(files) => place(&directory, &files, options, &mut written, &mut failures),
+            Ok(files) => place(
+                &directory,
+                &files,
+                options,
+                &owned,
+                &mut written,
+                &mut failures,
+            ),
             Err(problems) => failures.extend(problems),
         }
 
@@ -173,7 +200,14 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
                 weft_version: crate::WEFT_VERSION,
             };
             match emitter.emit(&context) {
-                Ok(files) => place(&directory, &files, options, &mut written, &mut failures),
+                Ok(files) => place(
+                    &directory,
+                    &files,
+                    options,
+                    &owned,
+                    &mut written,
+                    &mut failures,
+                ),
                 Err(problems) => failures.extend(problems),
             }
         }
@@ -191,7 +225,14 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
                 )
             })
             .collect();
-        place(&directory, &files, options, &mut written, &mut failures);
+        place(
+            &directory,
+            &files,
+            options,
+            &owned,
+            &mut written,
+            &mut failures,
+        );
     }
 
     (written, failures)
@@ -237,11 +278,21 @@ fn place(
     directory: &Path,
     files: &[Generated],
     options: &Options,
+    owned: &Owned<'_>,
     written: &mut Written,
     failures: &mut Report,
 ) {
     for file in files {
         let path = directory.join(&file.path);
+        // A file the developer owns is left exactly as they left it, whatever this build would
+        // have written there. Ejecting is permanent, and a build is where that has to hold.
+        if owned
+            .ownership
+            .is_detached(&crate::ownership::relative(owned.root, &path))
+        {
+            written.detached.push(path);
+            continue;
+        }
         match std::fs::read_to_string(&path).ok() {
             Some(text) if text == file.text => {
                 written.unchanged.push(path);

@@ -46,9 +46,16 @@ run "diagnostics table" sh tools/diagnostics.sh --check
 # The generated example is checked in, so a change in an emitter shows up as a diff a reviewer
 # reads rather than as a surprise in somebody's app.
 run "generated example" cargo run --quiet --bin weft -- --root examples/chat build --check
+# The regression baseline: every component the conformance suite holds, generated for every
+# target and pinned. A change in a reader, a pass or an emitter shows up here as a diff a
+# reviewer reads rather than as a surprise in somebody's application.
+run "regression baseline" cargo run --quiet --bin weft -- --root baseline build --check
 run "generated iOS compiles" sh tools/verify-ios.sh
 run "generated Android compiles" sh tools/verify-android.sh
 run "generated web compiles" sh tools/verify-web.sh
+# The no-lock-in promise, as a thing that can fail: eject everything, delete Weft, and build the
+# application with its own toolchain alone.
+run "an ejected app builds without Weft" sh tools/verify-eject.sh
 run "width snapshots" sh tools/snapshot-web.sh
 run "build plugins run" sh tools/verify-plugins.sh
 # Installing packages the release binary, so it rides with the release build rather than with

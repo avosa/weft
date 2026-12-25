@@ -9,6 +9,7 @@ mod import;
 mod init;
 mod lsp;
 mod manage;
+mod ownership;
 mod report;
 mod targets;
 mod upgrade;
@@ -139,8 +140,17 @@ enum Command {
     Targets,
     /// Take a generated file out of Weft's hands, as ordinary code nobody regenerates.
     Eject {
-        /// The generated file.
-        file: PathBuf,
+        /// The generated file, or the component to eject by name with `--target`. Left out
+        /// entirely with `--target` or `--all`, which take whole targets rather than one file.
+        file: Option<PathBuf>,
+
+        /// Eject every file this target holds, or one component's file in it with a name.
+        #[arg(long)]
+        target: Option<String>,
+
+        /// Eject every file for every target: the whole project becomes the developer's.
+        #[arg(long)]
+        all: bool,
     },
     /// Turn a file, or a directory of them, that an application already has into Weft sources.
     Import {
@@ -221,7 +231,13 @@ fn main() -> ExitCode {
         Command::Upgrade { write } => upgrade::run(&root, color, write),
         Command::Lsp => lsp::run(&root),
         Command::Targets => targets::run(),
-        Command::Eject { file } => manage::eject(&root, &file, color),
+        Command::Eject { file, target, all } => manage::eject_all(
+            &root,
+            file.as_deref().unwrap_or(std::path::Path::new("")),
+            target.as_deref(),
+            all,
+            color,
+        ),
         Command::Import {
             file,
             as_language,

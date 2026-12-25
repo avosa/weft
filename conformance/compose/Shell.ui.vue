@@ -6,7 +6,7 @@ const emit = defineEmits<{ picked: [] }>()
 
 <template>
   <VStack :spacing="space.md">
-    <Greeting :name="title" @greet="emit('picked')" />
+    <Welcome :name="title" @greet="emit('picked')" />
     <Text :type="type.body" :foreground="color.inkMuted">below</Text>
   </VStack>
 </template>
