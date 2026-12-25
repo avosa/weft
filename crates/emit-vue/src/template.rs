@@ -380,8 +380,7 @@ impl Template<'_> {
             match (is_primitive, attribute.name.as_str()) {
                 // Nothing of their own: a slot is the arm's, a width rides with its colour, and
                 // which way a scroll goes is already the class it carries.
-                (_, "slot" | "key" | "index" | "border-width") => {}
-                (true, "axis") => {}
+                (_, "slot" | "key" | "index" | "border-width") | (true, "axis") => {}
 
                 (
                     true,

@@ -263,7 +263,7 @@ impl View<'_> {
                 // Which way it scrolls names both the modifier and the side spacing falls on.
                 let across = element
                     .attribute("axis")
-                    .is_some_and(|axis| self.value(axis).contains("horizontal"));
+                    .is_some_and(|axis| format!("{axis:?}").contains("horizontal"));
                 let way = if across { "horizontal" } else { "vertical" };
                 let mut arguments = vec![format!(
                     "modifier = Modifier.{way}Scroll(rememberScrollState())"
