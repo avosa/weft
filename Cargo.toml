@@ -27,6 +27,7 @@ registry = { path = "crates/registry" }
 read-tree = { path = "crates/read-tree" }
 read-swift = { path = "crates/read-swift" }
 read-vue = { path = "crates/read-vue" }
+session = { path = "crates/session" }
 tokens = { path = "crates/tokens" }
 
 serde = { version = "1", features = ["derive"] }

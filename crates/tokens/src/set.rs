@@ -45,7 +45,11 @@ impl Layer {
 }
 
 /// Every token a project declares, resolved.
-#[derive(Clone, Debug, Default)]
+///
+/// Compared by value, because a session that reads the tokens again has to know whether anything
+/// in them actually moved: a token is named by any component, so a change in one is a change in
+/// everything, and a save that changed nothing must not rebuild the world.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct TokenSet {
     values: BTreeMap<TokenRef, Responsive<Themed<TokenValue>>>,
     descriptions: BTreeMap<TokenRef, String>,

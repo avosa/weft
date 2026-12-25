@@ -23,6 +23,7 @@ pass = { workspace = true }
 plugin = { workspace = true }
 read-compose = { workspace = true }
 registry = { workspace = true }
+session = { workspace = true }
 read-swift = { workspace = true }
 read-vue = { workspace = true }
 tokens = { workspace = true }
