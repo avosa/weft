@@ -404,10 +404,11 @@ struct Card: WeftComponent {
     }
 
     #[test]
-    fn an_import_that_would_lose_something_is_refused() {
+    fn a_whole_number_crosses_into_a_template() {
         let dir = project();
         let file = dir.join("Card.swift");
-        // TypeScript has one number type, so a whole number cannot cross to Vue and back.
+        // TypeScript has one number type, so a count says which it means: `Whole`, which the
+        // generated support declares as a `number` and a phone reads back as an `Int`.
         std::fs::write(
             &file,
             "
@@ -427,8 +428,10 @@ struct Card: WeftComponent {
             as_language: Some("vue".to_owned()),
             ..Options::default()
         };
-        assert_eq!(run(&dir, &file, Color::Never, &options), ExitCode::FAILURE);
-        assert!(!dir.join("weft/components/Card.ui.vue").exists());
+        assert_eq!(run(&dir, &file, Color::Never, &options), ExitCode::SUCCESS);
+        let written = std::fs::read_to_string(dir.join("weft/components/Card.ui.vue")).unwrap();
+        assert!(written.contains("count: Whole"), "{written}");
+        std::fs::remove_file(dir.join("weft/components/Card.ui.vue")).unwrap();
         // In its own language it imports cleanly.
         assert_eq!(
             run(&dir, &file, Color::Never, &Options::default()),

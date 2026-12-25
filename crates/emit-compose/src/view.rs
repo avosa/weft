@@ -145,7 +145,12 @@ impl View<'_> {
             key,
             body,
         } = *loop_;
-        let list = expr::write(list);
+        // A run of numbers is walked in brackets: `(0 until n).forEach`, because `until` binds
+        // looser than the call and `0 until n.forEach` reads as a walk of the end alone.
+        let list = match list {
+            Expr::Range { .. } => format!("({})", expr::write(list)),
+            other => expr::write(other),
+        };
         if lazy {
             let identity = key_lambda(key, item);
             match index {

@@ -281,6 +281,8 @@ fn used_siblings(component: &ir::Component, siblings: &[ir::Component]) -> Vec<S
 pub fn ts_type(ty: &Type) -> String {
     match ty {
         Type::Text => "string".to_owned(),
+        // A count is a `number` to the browser; the alias the generated file declares is what a
+        // Vue source writes to mean one, and both spellings are the same type at runtime.
         Type::Int | Type::Number => "number".to_owned(),
         Type::Bool => "boolean".to_owned(),
         Type::Enum { cases } => cases

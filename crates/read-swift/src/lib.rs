@@ -492,10 +492,10 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
 #[cfg(test)]
 mod keyword_probe {
     #[test]
-    fn a_weight_can_be_chosen() {
-        let source = std::fs::read_to_string("/tmp/kw/Quiet.ui.swift").unwrap();
+    fn a_loop_can_count() {
+        let source = std::fs::read_to_string("/tmp/kw/Pips.ui.swift").unwrap();
         let mut report = diag::Report::default();
-        let out = super::read(std::path::Path::new("Quiet.ui.swift"), &source, &mut report);
+        let out = super::read(std::path::Path::new("Pips.ui.swift"), &source, &mut report);
         println!("{}", report.render(diag::Color::Never, false));
         assert!(out.is_some() && !report.has_errors());
     }

@@ -14,6 +14,8 @@ pub fn write(expr: &Expr) -> String {
         // A name from a fixed set, written as the word itself: the stylesheet and the call site
         // know which property it belongs to.
         Expr::Keyword { keyword, .. } => single_quoted(keyword),
+        // A template counts the number itself; the loop carries each position beside it.
+        Expr::Range { end, .. } => write(end),
         Expr::Translation { key, holes, .. } => {
             let key = single_quoted(key);
             if holes.is_empty() {

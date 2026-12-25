@@ -690,6 +690,26 @@ impl<'a> Parser<'a> {
                 return None;
             }
         };
+        // `(_, at) in places` counts rather than walking: a template counts a number from one and
+        // Weft counts positions from nothing, so the position is the item and the number itself
+        // is thrown away. The list is the run of numbers it stands for.
+        if item == "_"
+            && let Some(index) = index.clone()
+        {
+            let span = attribute.value_span;
+            // The position is now the item, so the scope must bind it as one: a key written on
+            // the element reads the item it keys, not an index beside it.
+            self.scope.bind(&index, Binding::LoopItem);
+            return Some((
+                index,
+                None,
+                Expr::Range {
+                    start: Box::new(Expr::Int { value: 0, span }),
+                    end: Box::new(list),
+                    span,
+                },
+            ));
+        }
         Some((item, index, list))
     }
 

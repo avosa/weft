@@ -14,6 +14,7 @@ pub fn write(expr: &Expr) -> String {
         // A name from a fixed set, which SwiftUI writes against whatever type the position
         // expects: `.semibold` in a weight, `.bottom` in an alignment.
         Expr::Keyword { keyword, .. } => format!(".{}", emit::camel_from_kebab(keyword)),
+        Expr::Range { start, end, .. } => format!("{} ..< {}", write(start), write(end)),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

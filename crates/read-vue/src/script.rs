@@ -577,6 +577,11 @@ fn lower_type(ty: &ast::TSType, imports: &[Import]) -> Result<Type, String> {
         ast::TSType::TSTypeReference(reference) => {
             let name = reference.type_name.to_string();
             match name.as_str() {
+                // TypeScript has one number, and the natives have two. A count — a number of
+                // places, of tiles, of seconds — is written `Whole`, which is `number` to the
+                // browser and an `Int` to a phone. Without it an Int prop read back as a Double
+                // and a loop that counts could not be written in a template at all.
+                "Whole" => Type::Int,
                 // `Array<T>` and `ReadonlyArray<T>` are the same list to every platform.
                 "Array" | "ReadonlyArray" => {
                     let inner = reference

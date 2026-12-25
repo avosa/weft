@@ -9,6 +9,11 @@ export const weftWidthClasses = ['compact', 'medium', 'expanded', 'large', 'xlar
 
 export type WeftWidthClass = (typeof weftWidthClasses)[number]
 
+/** A whole number: a count of places, of tiles, of seconds. TypeScript has one number
+ *  and the native platforms have two, so a component written here says which it
+ *  means, and a phone gets an `Int` rather than a `Double`. */
+export type Whole = number
+
 /** The smallest width, in CSS pixels, that falls in each class. */
 export const weftWidthBreakpoints: Record<WeftWidthClass, number> = {
   compact: 0,

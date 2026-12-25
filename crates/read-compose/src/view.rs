@@ -153,6 +153,8 @@ impl View<'_> {
 
     /// `items(list, key = { it.id }) { item -> … }`, or a `forEach` outside a lazy container.
     fn each(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        // `(0 until n).forEach { … }` counts rather than walking a list, and the brackets are
+        // the call's, not the range's.
         // `posts.forEach { … }` is called on the list itself, so its own call takes no arguments
         // and anything written inside the lambda is the body's, not the walk's.
         let receiver = node

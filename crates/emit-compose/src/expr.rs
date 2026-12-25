@@ -60,6 +60,7 @@ pub fn write(expr: &Expr) -> String {
         // A name from a fixed set. Which enum it belongs to is the attribute's, so the word is
         // written as it stands and the call site puts it against its own type.
         Expr::Keyword { keyword, .. } => keyword.clone(),
+        Expr::Range { start, end, .. } => format!("{} until {}", write(start), write(end)),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

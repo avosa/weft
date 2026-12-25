@@ -152,10 +152,20 @@ impl View<'_> {
             .child_of("pattern")
             .map(|pattern| pattern.text().trim().to_owned())
             .ok_or_else(|| self.needs(node, "a name for each item"))?;
-        let list = children
+        // A loop walks a list, or counts: `for at in 0 ..< places` draws one view per position.
+        let counted = children
             .iter()
-            .find(|child| matches!(child.kind(), "navigation_expression" | "simple_identifier"))
-            .copied()
+            .find(|child| child.kind() == "range_expression")
+            .copied();
+        let list = counted
+            .or_else(|| {
+                children
+                    .iter()
+                    .find(|child| {
+                        matches!(child.kind(), "navigation_expression" | "simple_identifier")
+                    })
+                    .copied()
+            })
             .ok_or_else(|| self.needs(node, "a list to walk"))?;
         let body = children
             .iter()

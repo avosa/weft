@@ -122,9 +122,14 @@ impl Template<'_> {
                 body,
                 ..
             } => {
-                let binding = match index {
-                    Some(index) => format!("({item}, {index})"),
-                    None => item.clone(),
+                let binding = match (index, list) {
+                    // A template counts a number from one, and Weft counts positions from
+                    // nothing, so the position beside each number is what the item is bound to.
+                    // Binding the number itself drew one pip too many and started at one.
+                    (Some(index), Expr::Range { .. }) => format!("(_, {index})"),
+                    (None, Expr::Range { .. }) => format!("(_, {item})"),
+                    (Some(index), _) => format!("({item}, {index})"),
+                    (None, _) => item.clone(),
                 };
                 let attributes = vec![
                     Written::plain("v-for", format!("{binding} in {}", expr::write(list))),

@@ -50,6 +50,8 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
         // `!=` and the other operators the grammar hands back as custom ones.
         | "infix_expression" => binary(node, scope, path),
         "ternary_expression" => ternary(node, scope, path),
+        // `0 ..< n`: a run of whole numbers, which a loop walks one view per position of.
+        "range_expression" => range(node, scope, path),
         "value_argument" => node
             .children()
             .into_iter()
@@ -259,6 +261,27 @@ fn builtin_of(name: &str) -> Option<Builtin> {
         "lowercased" => Builtin::Lowercase,
         "rounded" => Builtin::Round,
         other => Builtin::from_name(other)?,
+    })
+}
+
+/// A run of whole numbers, counted up to but not including its end.
+fn range(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr, Diagnostic> {
+    let text = node.text();
+    if !text.contains("..<") {
+        return Err(outside(
+            node,
+            path,
+            "a range written `a ..< b`, whose end is not drawn",
+        ));
+    }
+    let children = node.children();
+    let (Some(start), Some(end)) = (children.first().copied(), children.last().copied()) else {
+        return Err(outside(node, path, "both ends of the range"));
+    };
+    Ok(Expr::Range {
+        start: Box::new(read(start, scope, path)?),
+        end: Box::new(read(end, scope, path)?),
+        span: node.span(),
     })
 }
 

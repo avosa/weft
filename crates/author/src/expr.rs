@@ -41,6 +41,16 @@ impl Dialect {
         }
     }
 
+    /// A run of whole numbers, in each language's own spelling.
+    fn range(self, start: &str, end: &str) -> String {
+        match self {
+            Self::Swift => format!("{start} ..< {end}"),
+            Self::Kotlin => format!("{start} until {end}"),
+            // A template counts a number itself, and the loop carries the position beside it.
+            Self::TypeScript => end.to_owned(),
+        }
+    }
+
     const fn nothing(self) -> &'static str {
         match self {
             Self::TypeScript => "undefined",
@@ -89,6 +99,9 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
         Expr::Bool { value, .. } => value.to_string(),
         Expr::Nothing { .. } => dialect.nothing().to_owned(),
         Expr::Keyword { keyword, .. } => dialect.keyword(keyword),
+        Expr::Range { start, end, .. } => {
+            dialect.range(&write(start, dialect), &write(end, dialect))
+        }
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref { name, path, .. } => {
             let mut text = name.clone();

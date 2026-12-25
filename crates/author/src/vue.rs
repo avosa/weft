@@ -132,9 +132,13 @@ fn node(out: &mut Writer, node: &Node) {
             body,
             ..
         } => {
-            let binding = match index {
-                Some(index) => format!("({item}, {index})"),
-                None => item.clone(),
+            let binding = match (index, list) {
+                // A template counts a number from one and Weft counts positions from nothing, so
+                // a counted loop binds the position beside each number and drops the number.
+                (Some(index), Expr::Range { .. }) => format!("(_, {index})"),
+                (None, Expr::Range { .. }) => format!("(_, {item})"),
+                (Some(index), _) => format!("({item}, {index})"),
+                (None, _) => item.clone(),
             };
             let directives = vec![
                 format!("v-for=\"{binding} in {}\"", expression(list, TS)),
@@ -319,7 +323,10 @@ fn text(parts: &[TextPart]) -> String {
 fn ts_type(ty: &Type) -> String {
     match ty {
         Type::Text => "string".to_owned(),
-        Type::Int | Type::Number => "number".to_owned(),
+        // A count is written `Whole` in a template, which the generated file declares as a
+        // `number`: TypeScript has one number and the natives have two.
+        Type::Int => "Whole".to_owned(),
+        Type::Number => "number".to_owned(),
         Type::Bool => "boolean".to_owned(),
         Type::Enum { cases } => cases
             .iter()

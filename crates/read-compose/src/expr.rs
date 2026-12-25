@@ -39,8 +39,9 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
         "navigation_expression" => navigation(node, scope, path),
         "call_expression" => call(node, scope, path),
         "unary_expression" | "prefix_expression" => prefix(node, scope, path),
-        // One node covers every binary operator, and the text says which one it is.
-        "binary_expression" => binary(node, scope, path),
+        // One node covers every binary operator, and the text says which one it is. An infix call
+        // is one too: `0 until n` is written as a function between its operands.
+        "binary_expression" | "infix_expression" | "range_expression" => binary(node, scope, path),
         "if_expression" => conditional(node, scope, path),
         "value_argument" => node
             .children()
@@ -251,6 +252,14 @@ fn binary(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr,
     };
     let whole = node.text();
     let between = &whole[left.text().len()..whole.len() - right.text().len()];
+    // `0 until n` is a run of whole numbers rather than an operation on two of them.
+    if between.trim() == "until" {
+        return Ok(Expr::Range {
+            start: Box::new(read(*left, scope, path)?),
+            end: Box::new(read(*right, scope, path)?),
+            span: node.span(),
+        });
+    }
     let op = operator(between.trim())
         .ok_or_else(|| outside(node, path, "an operator Weft can write on every platform"))?;
     Ok(Expr::Binary {

@@ -357,6 +357,18 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
     },
+    /// A run of whole numbers, counted from one bound up to but not including the other: the
+    /// three places a stage keeps, the nine tiles a waiting grid draws. A list of nothing but its
+    /// own positions, which every platform has its own way of walking.
+    Range {
+        /// Where it starts.
+        start: Box<Expr>,
+        /// Where it stops, which is not drawn.
+        end: Box<Expr>,
+        /// Where it was written.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        span: Span,
+    },
     /// A name from a fixed set, written where a value goes: a weight, an alignment, an image's
     /// fit. A keyword is not a value a client can compute with — each platform spells it its own
     /// way — but it can be chosen between, which is what a conditional over two of them is.
@@ -442,6 +454,7 @@ impl Expr {
             | Self::Binary { span, .. }
             | Self::Translation { span, .. }
             | Self::Keyword { span, .. }
+            | Self::Range { span, .. }
             | Self::Conditional { span, .. } => *span,
         }
     }
@@ -590,6 +603,7 @@ impl fmt::Display for Expr {
             Self::Bool { value, .. } => write!(f, "{value}"),
             Self::Nothing { .. } => f.write_str("nothing"),
             Self::Keyword { keyword, .. } => write!(f, ".{keyword}"),
+            Self::Range { start, end, .. } => write!(f, "{start} ..< {end}"),
             Self::Token { token, .. } => write!(f, "{token}"),
             Self::Ref { name, path, .. } => {
                 f.write_str(name)?;

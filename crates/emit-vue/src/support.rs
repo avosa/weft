@@ -235,6 +235,13 @@ fn classes(w: &mut Writer) {
     w.blank();
     w.line("export type WeftWidthClass = (typeof weftWidthClasses)[number]");
     w.blank();
+    w.line(
+        "/** A whole number: a count of places, of tiles, of seconds. TypeScript has one number",
+    );
+    w.line(" *  and the native platforms have two, so a component written here says which it");
+    w.line(" *  means, and a phone gets an `Int` rather than a `Double`. */");
+    w.line("export type Whole = number");
+    w.blank();
     w.line("/** The smallest width, in CSS pixels, that falls in each class. */");
     w.line("export const weftWidthBreakpoints: Record<WeftWidthClass, number> = {");
     w.indented(|w| {
