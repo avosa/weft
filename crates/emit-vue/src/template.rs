@@ -386,6 +386,20 @@ impl Template<'_> {
     }
 
     /// Every style entry an element's attributes ask for, and the plain attributes among them.
+    /// One property whose value is a measurement, named after itself.
+    ///
+    /// How solid a thing is, is a fraction of one rather than a length: a literal written as
+    /// `0.8px` is a value the browser throws away, and the thing stayed solid wherever a
+    /// component named a number instead of a prop.
+    fn measured(attribute: &Attribute) -> String {
+        let written = if attribute.name == "opacity" {
+            Self::value(attribute)
+        } else {
+            Self::length(attribute)
+        };
+        format!("'{}': {written}", css_property(&attribute.name))
+    }
+
     /// One property of how text is set, named after itself.
     fn typeset(attribute: &Attribute) -> String {
         match attribute.name.as_str() {
@@ -499,18 +513,19 @@ impl Template<'_> {
                 )
                 | (true, "axis" | "anchor") => {}
 
+                // Where a thing sits and how solid it is are Weft's own words about the box
+                // around it, said in the style whatever carries them. A corner, a ground and a
+                // colour are deliberately not: an adapter may own any of them, and a component
+                // that declares one would have it taken off it.
                 (
+                    _,
+                    "padding" | "opacity" | "padding-top" | "padding-bottom" | "padding-leading"
+                    | "padding-trailing" | "padding-x" | "padding-y",
+                )
+                | (
                     true,
-                    "spacing" | "padding" | "background" | "foreground" | "color" | "radius"
-                    | "corner-radius" | "opacity" | "padding-top" | "padding-bottom"
-                    | "padding-leading" | "padding-trailing" | "padding-x" | "padding-y",
-                ) => {
-                    style.push(format!(
-                        "'{}': {}",
-                        css_property(&attribute.name),
-                        Self::length(attribute)
-                    ));
-                }
+                    "spacing" | "background" | "foreground" | "color" | "radius" | "corner-radius",
+                ) => style.push(Self::measured(attribute)),
                 // One word heavier than its line, the typography token that carries a whole style,
                 // the columns a grid's own rule reads, and how far apart a paragraph's lines and
                 // letters sit. Each is one property named after itself.
@@ -544,7 +559,7 @@ impl Template<'_> {
                         Self::value(attribute)
                     ));
                 }
-                (true, "visible") => {
+                (_, "visible") => {
                     attributes.push(Written::plain("v-show", Self::value(attribute)));
                 }
                 // A hairline, in the colour it is given; the width rides with it.
