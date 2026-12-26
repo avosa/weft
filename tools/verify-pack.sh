@@ -49,9 +49,15 @@ func weftImageLoader(_ url: URL, _ mode: ContentMode) -> some View {
 }
 HOST
 
-# The Swift package is a package: it compiles with no Weft anywhere near it.
+# The Swift package is a package: it compiles with no Weft anywhere near it. Only Weft's own
+# directory comes off the path — narrowing it to the system directories took the Swift toolchain
+# with it anywhere Swift is installed somewhere else, which is everywhere but a Mac.
+without_weft="$(printf '%s' "$PATH" | tr ':' '\n' \
+    | grep -vx "$(dirname "$weft")" \
+    | grep -vx "$HOME/.cargo/bin" \
+    | paste -sd: -)"
 if command -v swift > /dev/null 2>&1; then
-    (cd "$work/packages/ios" && env PATH="/usr/bin:/bin:/usr/sbin:/sbin" \
+    (cd "$work/packages/ios" && env PATH="$without_weft" WEFT= \
         swift build > "$work/swift.log" 2>&1) || {
         tail -30 "$work/swift.log" >&2
         echo "verify-pack: the packed Swift package does not compile" >&2
