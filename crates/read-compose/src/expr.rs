@@ -448,6 +448,11 @@ fn outside(node: Node<'_>, path: &std::path::Path, instead: &str) -> Diagnostic 
 
 /// `weftSafeTop` and `weftSafeBottom`: the room the device itself takes at an edge.
 fn inset(name: &str, span: Span) -> Option<Expr> {
+    // Whether somebody asked for less movement is the other thing only the platform knows, and it
+    // is read by the same name on every platform.
+    if name == "weftStillPreferred" {
+        return Some(Expr::StillPreferred { span });
+    }
     let edge = match name.strip_prefix("weftSafe")? {
         "Top" => "top",
         "Bottom" => "bottom",

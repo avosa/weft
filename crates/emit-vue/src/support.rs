@@ -232,7 +232,38 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     reader(&mut w);
     w.blank();
     window_width_reader(&mut w);
+    w.blank();
+    still_preferred(&mut w);
     w.finish()
+}
+
+/// Whether the person using the browser asked for less movement. Weft carries motion, so it
+/// carries the setting that governs it, and this is the platform answering.
+fn still_preferred(w: &mut Writer) {
+    w.line(
+        "/** Whether the person reading this page asked for less movement, which every \
+         animation Weft writes reads before it runs. */",
+    );
+    w.block(
+        "export function useWeftStillPreferred(): Ref<boolean> {",
+        "}",
+        |w| {
+            w.line("const asked = window.matchMedia('(prefers-reduced-motion: reduce)')");
+            w.line("const current = ref(asked.matches)");
+            w.line("const read = () => { current.value = asked.matches }");
+            w.blank();
+            w.block("onMounted(() => {", "})", |w| {
+                w.line("read()");
+                w.line("asked.addEventListener('change', read)");
+            });
+            w.blank();
+            w.block("onUnmounted(() => {", "})", |w| {
+                w.line("asked.removeEventListener('change', read)");
+            });
+            w.blank();
+            w.line("return current");
+        },
+    );
 }
 
 /// The five classes and the width each begins at.

@@ -121,6 +121,51 @@ impl Audit {
         ordered
     }
 
+    /// What stopped the views one code stopped, grouped by the shape of the refusal: how many
+    /// times each shape appeared, and the few things that caused it most.
+    ///
+    /// A message names the thing it refused in backticks, so the words around it are the shape and
+    /// the backticked part is the cause. One decision usually covers a whole shape.
+    fn shapes(&self, code: Code) -> Vec<(String, usize, Vec<String>)> {
+        let mut by_shape: BTreeMap<String, (usize, BTreeMap<String, usize>)> = BTreeMap::new();
+        for view in &self.views {
+            let Some((held, message)) = &view.reason else {
+                continue;
+            };
+            if *held != code {
+                continue;
+            }
+            let (shape, cause) = shape_of(message);
+            let entry = by_shape.entry(shape).or_default();
+            entry.0 += 1;
+            if let Some(cause) = cause {
+                *entry.1.entry(cause).or_default() += 1;
+            }
+        }
+        let mut shapes: Vec<(String, usize, Vec<String>)> = by_shape
+            .into_iter()
+            .map(|(shape, (count, causes))| {
+                let mut ranked: Vec<(String, usize)> = causes.into_iter().collect();
+                ranked.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
+                let named = ranked
+                    .into_iter()
+                    .take(6)
+                    .map(|(cause, times)| {
+                        if times > 1 {
+                            format!("{cause} ({times})")
+                        } else {
+                            cause
+                        }
+                    })
+                    .collect();
+                (shape, count, named)
+            })
+            .collect();
+        shapes.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
+        shapes.truncate(6);
+        shapes
+    }
+
     /// Every name that is a view in more than one of the directories audited, with those
     /// directories. One component written three times is what this compiler exists to stop, and a
     /// name standing in three clients at once is how it looks from outside.
@@ -502,6 +547,21 @@ fn say(found: &Audit, wanted: &[(PathBuf, String)], every: bool) {
         for (code, count) in reasons.iter().take(8) {
             report::done(&format!("  {count:>4}  {code}  {}", code.title()));
         }
+        // A count with no detail is a number nobody can act on. What a team plans against is the
+        // shape of the refusal and which few things keep causing it, so one decision covers many
+        // views rather than one.
+        if every {
+            for (code, _) in reasons.iter().take(8) {
+                report::done("");
+                report::done(&format!("{code}, by what caused it"));
+                for (shape, count, named) in found.shapes(*code) {
+                    report::done(&format!("  {count:>4}  {shape}"));
+                    if !named.is_empty() {
+                        report::done(&format!("        {}", named.join(", ")));
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -571,4 +631,19 @@ pub fn run(
     report::done("Run `weft explain <code>` for any of those, and `weft import` on a view that is");
     report::done("ready. A view the platform keeps stays where it is, named in `weft/adapters`.");
     ExitCode::SUCCESS
+}
+
+/// A message split into the words around what it refused and the thing it refused.
+///
+/// Weft names the thing in backticks, so what is left is the sentence a whole group of views
+/// shares. A message naming nothing is its own shape.
+fn shape_of(message: &str) -> (String, Option<String>) {
+    let mut parts = message.splitn(3, '`');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(before), Some(cause), Some(after)) => (
+            format!("{}…{}", before.trim_end(), after.trim_end()),
+            Some(cause.to_owned()),
+        ),
+        _ => (message.to_owned(), None),
+    }
 }

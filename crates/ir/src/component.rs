@@ -340,6 +340,26 @@ impl Component {
         self.body.reads_window_width()
     }
 
+    /// Whether anything in the component reads whether less movement was asked for.
+    ///
+    /// Weft carries motion, so it carries that setting; a target that has to wire a reader in
+    /// asks this before writing one.
+    pub fn reads_still_preferred(&self) -> bool {
+        let mut reads = false;
+        let mut look = |expr: &Expr| {
+            expr.visit(&mut |held| {
+                if matches!(held, Expr::StillPreferred { .. }) {
+                    reads = true;
+                }
+            });
+        };
+        self.body.visit_exprs(&mut look);
+        for computed in &self.computed {
+            look(&computed.expr);
+        }
+        reads
+    }
+
     /// Whether the component should be asked to confirm a phone-only design.
     ///
     /// A collection that draws identically from a phone to a desktop monitor is usually an

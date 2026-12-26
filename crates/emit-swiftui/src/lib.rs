@@ -211,16 +211,33 @@ impl SwiftUi {
             }
         }
         for event in &component.events {
+            // A payload the author named keeps its name, written the way Swift names a closure's
+            // argument. One Weft never named is left as a bare type.
             let parameters: Vec<String> = event
                 .params
                 .iter()
-                .map(|param| swift_type(&param.ty))
+                .enumerate()
+                .map(|(i, param)| {
+                    if param.name == format!("value{i}") {
+                        swift_type(&param.ty)
+                    } else {
+                        format!("_ {}: {}", param.name, swift_type(&param.ty))
+                    }
+                })
                 .collect();
             w.line(format!(
                 "var {}: ({}) -> Void = {}",
                 callback_name(&event.name),
                 parameters.join(", "),
                 ignoring(event.params.len())
+            ));
+        }
+        // One property per named slot, each built the way every `SwiftUI` container takes its
+        // children.
+        for name in &component.slot_names() {
+            w.line(format!(
+                "@ViewBuilder var {name}: () -> {}",
+                generic_of(name)
             ));
         }
         if component.takes_content() {
@@ -231,14 +248,6 @@ impl SwiftUi {
             } else {
                 w.line("@ViewBuilder var content: Content");
             }
-        }
-        // One property per named slot, each built the way every `SwiftUI` container takes its
-        // children.
-        for name in &component.slot_names() {
-            w.line(format!(
-                "@ViewBuilder var {name}: () -> {}",
-                generic_of(name)
-            ));
         }
     }
 
@@ -311,8 +320,15 @@ impl SwiftUi {
     /// Local state and derived values.
     fn state(w: &mut Writer, component: &Component) {
         for state in &component.state {
+            // State that starts empty says nothing about what it will hold, so the type is
+            // written beside it. State that starts from a value already says it.
+            let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+                format!(": {}", swift_type(&state.ty))
+            } else {
+                String::new()
+            };
             w.line(format!(
-                "@State private var {} = {}",
+                "@State private var {}{held} = {}",
                 state.name,
                 expr::write(&state.initial)
             ));

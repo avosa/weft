@@ -194,10 +194,19 @@ impl Compose {
             ));
         }
         for event in &component.events {
+            // A payload the author named keeps its name, which Kotlin writes in the lambda type.
+            // One Weft never named is left as a bare type.
             let parameters: Vec<String> = event
                 .params
                 .iter()
-                .map(|param| kotlin_type(&param.ty))
+                .enumerate()
+                .map(|(i, param)| {
+                    if param.name == format!("value{i}") {
+                        kotlin_type(&param.ty)
+                    } else {
+                        format!("{}: {}", param.name, kotlin_type(&param.ty))
+                    }
+                })
                 .collect();
             // A lambda of no arguments is `{}`; one that takes arguments has to name them, even
             // to ignore them, or Kotlin reads `{}` as a lambda of the wrong shape.
@@ -233,8 +242,15 @@ impl Compose {
     /// Local state and derived values.
     fn state(w: &mut Writer, component: &Component) {
         for state in &component.state {
+            // State that starts empty says nothing about what it will hold, so the type is
+            // written on the call. State that starts from a value already says it.
+            let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+                format!("<{}>", kotlin_type(&state.ty))
+            } else {
+                String::new()
+            };
             w.line(format!(
-                "var {} by remember {{ mutableStateOf({}) }}",
+                "var {} by remember {{ mutableStateOf{held}({}) }}",
                 state.name,
                 expr::write(&state.initial)
             ));

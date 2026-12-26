@@ -101,3 +101,21 @@ export function useWeftWindowWidth(): Ref<WeftWidthClass> {
 
   return current
 }
+
+/** Whether the person reading this page asked for less movement, which every animation Weft writes reads before it runs. */
+export function useWeftStillPreferred(): Ref<boolean> {
+  const asked = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const current = ref(asked.matches)
+  const read = () => { current.value = asked.matches }
+
+  onMounted(() => {
+    read()
+    asked.addEventListener('change', read)
+  })
+
+  onUnmounted(() => {
+    asked.removeEventListener('change', read)
+  })
+
+  return current
+}

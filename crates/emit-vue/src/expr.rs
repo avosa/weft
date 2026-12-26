@@ -24,6 +24,7 @@ pub fn write(expr: &Expr) -> String {
         // variable is a string where it stands: a style binding is a JavaScript object, and a
         // bare `var(...)` there is a call to a function nobody wrote.
         Expr::Inset { edge, .. } => single_quoted(&format!("var(--weft-safe-{edge})")),
+        Expr::StillPreferred { .. } => "weftStillPreferred".to_owned(),
         Expr::Translation { key, holes, .. } => {
             let key = single_quoted(key);
             if holes.is_empty() {

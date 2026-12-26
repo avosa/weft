@@ -141,3 +141,13 @@ public struct WeftWindowWidthReader<Content: View>: View {
         .keyWindow
 }
 #endif
+
+/// Whether the person using this device asked for less movement, which every animation Weft
+/// writes reads before it runs.
+@MainActor public var weftStillPreferred: Bool {
+    #if canImport(UIKit)
+    UIAccessibility.isReduceMotionEnabled
+    #else
+    false
+    #endif
+}

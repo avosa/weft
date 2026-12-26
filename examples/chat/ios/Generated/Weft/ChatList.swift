@@ -9,7 +9,7 @@ import ChatModels
 struct ChatList: View {
     let rows: [Conversation]
     let unread: Bool
-    var onOpen: (String) -> Void = { _ in }
+    var onOpen: (_ id: String) -> Void = { _ in }
 
     var body: some View {
         WeftWidthReader { weftWidth in

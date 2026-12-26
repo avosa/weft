@@ -695,14 +695,18 @@ impl Template<'_> {
         format!("weftPick({{ {} }}, weftWidth)", arms.join(", "))
     }
 
-    /// One attribute's value where CSS wants a length. A token already names one; a plain number
-    /// written in the source is points, and CSS reads a bare number as nothing.
     /// How long a change takes, as the transition every drawn property of the element follows.
+    ///
+    /// A token names one length, and the transition is then one string. A length that depends on
+    /// something — whether the person asked for less movement, most of all — is worked out as the
+    /// page draws, so the string is built around it rather than written whole.
     fn moving(attribute: &Attribute) -> String {
-        format!(
-            "'transition': 'all {} ease'",
-            Self::length(attribute).trim_matches('\'')
-        )
+        let held = Self::length(attribute);
+        if held.starts_with('\'') && held.ends_with('\'') && !held[1..held.len() - 1].contains('\'')
+        {
+            return format!("'transition': 'all {} ease'", held.trim_matches('\''));
+        }
+        format!("'transition': `all ${{{held}}} ease`")
     }
 
     /// How far apart a paragraph's lines sit, or its letters, as the one CSS property each is.
@@ -715,6 +719,8 @@ impl Template<'_> {
         format!("'{property}': {}", Self::length(attribute))
     }
 
+    /// One attribute's value where CSS wants a length. A token already names one; a plain number
+    /// written in the source is points, and CSS reads a bare number as nothing.
     fn length(attribute: &Attribute) -> String {
         let rendered = Self::value(attribute);
         if is_plain_number(attribute) {

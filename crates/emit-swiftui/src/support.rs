@@ -321,7 +321,27 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     window_width_reader(&mut w);
     w.blank();
     safe_area(&mut w);
+    w.blank();
+    still_preferred(&mut w);
     w.finish()
+}
+
+/// Whether the person using the device asked for less movement. Weft carries motion, so it
+/// carries the setting that governs it, and this is the platform answering.
+fn still_preferred(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "Whether the person using this device asked for less movement, which every animation          Weft writes reads before it runs.",
+    );
+    w.line("@MainActor public var weftStillPreferred: Bool {");
+    w.indented(|w| {
+        w.line("#if canImport(UIKit)");
+        w.line("UIAccessibility.isReduceMotionEnabled");
+        w.line("#else");
+        w.line("false");
+        w.line("#endif");
+    });
+    w.line("}");
 }
 
 /// What the device itself takes at the top and the bottom of the screen: the notch, the status

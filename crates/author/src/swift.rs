@@ -61,7 +61,20 @@ fn members(out: &mut Writer, component: &Component) {
         }
     }
     for event in &component.events {
-        let params: Vec<String> = event.params.iter().map(|p| swift_type(&p.ty)).collect();
+        // A payload the author named keeps its name, written the way Swift names a closure's
+        // argument. One Weft never named is left as a bare type.
+        let params: Vec<String> = event
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                if p.name == format!("value{i}") {
+                    swift_type(&p.ty)
+                } else {
+                    format!("_ {}: {}", p.name, swift_type(&p.ty))
+                }
+            })
+            .collect();
         let ignored: Vec<&str> = event.params.iter().map(|_| "_").collect();
         let empty = if params.is_empty() {
             "{}".to_owned()
@@ -75,8 +88,15 @@ fn members(out: &mut Writer, component: &Component) {
         ));
     }
     for state in &component.state {
+        // State that starts empty says nothing about what it will hold, so the type is written
+        // beside it. State that starts from a value already says it.
+        let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+            format!(": {}", swift_type(&state.ty))
+        } else {
+            String::new()
+        };
         out.line(format!(
-            "@State private var {} = {}",
+            "@State private var {}{held} = {}",
             state.name,
             expression(&state.initial, SWIFT)
         ));

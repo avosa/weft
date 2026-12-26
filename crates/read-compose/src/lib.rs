@@ -38,11 +38,13 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         return None;
     };
     if cursor.has_error() {
-        let span = cursor
-            .root()
-            .find("ERROR")
-            .map_or(Span::ZERO, |node| node.span());
-        report.push(read_tree::syntax_error(path, span, "Kotlin file"));
+        // A node the grammar could not read, or one it expected and never found: both are
+        // places somebody can go and look, and only the first of them is worth saying.
+        let span = cursor.first_error().unwrap_or(Span::ZERO);
+        report.push(
+            misread_modifier(path, &cursor)
+                .unwrap_or_else(|| read_tree::syntax_error(path, span, "Kotlin file")),
+        );
         return None;
     }
 
@@ -332,13 +334,18 @@ fn read_parameters(
         match ty::read(annotation).map(|ty| named_enum(ty, &enums)) {
             Ok(Type::Callback { params }) => {
                 signature.scope.bind(&name, Binding::Prop);
+                let named = ty::names(annotation);
                 signature.events.push(Event {
                     name: event_of(&name),
                     params: params
                         .into_iter()
                         .enumerate()
                         .map(|(i, ty)| Param {
-                            name: format!("value{i}"),
+                            name: named
+                                .get(i)
+                                .cloned()
+                                .flatten()
+                                .unwrap_or_else(|| format!("value{i}")),
                             ty,
                         })
                         .collect(),
@@ -436,6 +443,23 @@ fn read_state(path: &Path, body: Node<'_>, signature: &mut Signature, report: &m
                 Expr::Int { .. } => Type::Int,
                 Expr::Number { .. } => Type::Number,
                 Expr::Text { .. } => Type::Text,
+                // Nothing says nothing about what the value will hold, so the type written on the
+                // call is what says it: `mutableStateOf<Boolean?>(null)`.
+                Expr::Nothing { .. } => match held(property) {
+                    Ok(ty) => ty,
+                    Err(message) => {
+                        report.push(
+                            Diagnostic::error(Code::StateTypeUnsupported)
+                                .message(format!("`{name}` starts empty and is {message}"))
+                                .at(path, span, "here")
+                                .help(
+                                    "write the type on the call, as in \
+                                     `mutableStateOf<Boolean?>(null)`",
+                                ),
+                        );
+                        continue;
+                    }
+                },
                 _ => Type::Bool,
             };
             signature.scope.bind(&name, Binding::State);
@@ -488,9 +512,21 @@ pub(crate) fn event_of(name: &str) -> String {
 }
 
 /// A literal starting value for a piece of state.
+/// What a state call says it will hold, read from the type written on `mutableStateOf`.
+fn held(property: Node<'_>) -> Result<Type, String> {
+    property
+        .find("type_arguments")
+        .and_then(|arguments| arguments.children().into_iter().next())
+        .ok_or_else(|| "not told what it will hold".to_owned())
+        .and_then(ty::read)
+}
+
 fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
     let text = node.text().trim();
     Some(match text {
+        // What a value holds before anybody answers. A three-way answer — unanswered, yes, no —
+        // is an optional holding nothing, which every platform has.
+        "null" => Expr::Nothing { span },
         "true" => Expr::Bool { value: true, span },
         "false" => Expr::Bool { value: false, span },
         other if other.starts_with('"') => Expr::Text {
@@ -544,4 +580,26 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
             }
         }
     })
+}
+
+/// A name the grammar read as one of Kotlin's own modifier words, said as the reason the file
+/// could not be read.
+///
+/// Kotlin lets a value be called `open` or `sealed`, and the compiler takes it. The grammar Weft
+/// reads with takes the modifier first, and everything after it stops making sense. The file is
+/// valid Kotlin, so saying "could not be parsed" sends somebody looking for a mistake that is not
+/// there: naming the word is the whole of what they can act on.
+fn misread_modifier(path: &Path, cursor: &read_tree::Cursor) -> Option<Diagnostic> {
+    let (word, span) = cursor.misread_modifier()?;
+    Some(
+        Diagnostic::error(Code::SyntaxError)
+            .message(format!(
+                "`{word}` is read here as a modifier, not as a name"
+            ))
+            .at(path, span, "here")
+            .help(format!(
+                "Kotlin takes `{word}` as a name and so does its compiler, but the grammar Weft \
+                 reads with takes the modifier first; call it something else"
+            )),
+    )
 }

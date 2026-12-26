@@ -879,7 +879,8 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
         Expr::Int { .. } => Type::Int,
         // The room a device takes at an edge is a length, which is a number of points.
         Expr::Number { .. } | Expr::Inset { .. } => Type::Number,
-        Expr::Bool { .. } => Type::Bool,
+        // Whether somebody asked for less movement is a yes or a no.
+        Expr::Bool { .. } | Expr::StillPreferred { .. } => Type::Bool,
         Expr::Token { token, .. } => Type::Token { kind: token.kind },
         // Nothing says nothing about what it stands in for, and a property of a model is the
         // app's business rather than Weft's.

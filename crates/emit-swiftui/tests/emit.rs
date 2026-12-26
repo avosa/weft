@@ -137,8 +137,10 @@ fn writes_a_view_with_its_signature_and_state() {
     assert!(swift.contains("struct Card: View {"), "{swift}");
     assert!(swift.contains("let title: String"), "{swift}");
     assert!(swift.contains("let count: Double"), "{swift}");
+    // The argument keeps the name the author gave it, so a caller reads what the value is rather
+    // than only what type it is.
     assert!(
-        swift.contains("var onOpen: (String) -> Void = { _ in }"),
+        swift.contains("var onOpen: (_ id: String) -> Void = { _ in }"),
         "{swift}"
     );
     assert!(

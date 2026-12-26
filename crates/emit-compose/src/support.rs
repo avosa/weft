@@ -341,8 +341,10 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
         "androidx.compose.foundation.layout.WindowInsets",
         "androidx.compose.foundation.layout.asPaddingValues",
         "androidx.compose.foundation.layout.safeDrawing",
+        "android.provider.Settings",
         "androidx.compose.runtime.Composable",
         "androidx.compose.ui.platform.LocalConfiguration",
+        "androidx.compose.ui.platform.LocalContext",
         "androidx.compose.ui.unit.Dp",
         "androidx.compose.ui.unit.dp",
     ] {
@@ -356,7 +358,35 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     window_width_reader(&mut w);
     w.blank();
     safe_area(&mut w);
+    w.blank();
+    still_preferred(&mut w);
     w.finish()
+}
+
+/// Whether the person using the device asked for less movement. Weft carries motion, so it
+/// carries the setting that governs it, and this is the platform answering.
+fn still_preferred(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "Whether the person using this device asked for less movement. Android says it by          scaling every transition to nothing, which is what is read here.",
+    );
+    w.line("val weftStillPreferred: Boolean");
+    w.indented(|w| {
+        w.line("@Composable get() {");
+        w.indented(|w| {
+            w.line("val resolver = LocalContext.current.contentResolver");
+            w.line("return Settings.Global.getFloat(");
+            w.indented(|w| {
+                w.line("resolver,");
+                w.line("Settings.Global.TRANSITION_ANIMATION_SCALE,");
+                w.line("1f,");
+            });
+            w.line(") == 0f");
+        });
+        w.line("}");
+    });
 }
 
 /// What the device itself takes at the top and the bottom of the screen: the status bar and the

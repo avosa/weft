@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -82,3 +84,17 @@ val weftSafeTop: Dp
 /** The room the device takes at the bottom of the screen. */
 val weftSafeBottom: Dp
     @Composable get() = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+
+/**
+ * Whether the person using this device asked for less movement. Android says it by scaling
+ * every transition to nothing, which is what is read here.
+ */
+val weftStillPreferred: Boolean
+    @Composable get() {
+        val resolver = LocalContext.current.contentResolver
+        return Settings.Global.getFloat(
+            resolver,
+            Settings.Global.TRANSITION_ANIMATION_SCALE,
+            1f,
+        ) == 0f
+    }

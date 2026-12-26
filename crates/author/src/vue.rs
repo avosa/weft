@@ -81,7 +81,20 @@ fn script(out: &mut Writer, component: &Component) {
             .events
             .iter()
             .map(|event| {
-                let params: Vec<String> = event.params.iter().map(|p| ts_type(&p.ty)).collect();
+                // A payload the author named keeps its name, which TypeScript writes as a named
+                // member of the tuple.
+                let params: Vec<String> = event
+                    .params
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| {
+                        if p.name == format!("value{i}") {
+                            ts_type(&p.ty)
+                        } else {
+                            format!("{}: {}", p.name, ts_type(&p.ty))
+                        }
+                    })
+                    .collect();
                 format!("{}: [{}]", event.name, params.join(", "))
             })
             .collect();
@@ -91,8 +104,15 @@ fn script(out: &mut Writer, component: &Component) {
         ));
     }
     for state in &component.state {
+        // State that starts empty says nothing about what it will hold, so the type is written on
+        // the call. State that starts from a value already says it.
+        let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+            format!("<{}>", ts_type(&state.ty))
+        } else {
+            String::new()
+        };
         out.line(format!(
-            "const {} = ref({})",
+            "const {} = ref{held}({})",
             state.name,
             expression(&state.initial, TS)
         ));

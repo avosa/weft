@@ -37,10 +37,9 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         return None;
     };
     if cursor.has_error() {
-        let span = cursor
-            .root()
-            .find("ERROR")
-            .map_or(Span::ZERO, |node| node.span());
+        // A node the grammar could not read, or one it expected and never found: both are
+        // places somebody can go and look, and only the first of them is worth saying.
+        let span = cursor.first_error().unwrap_or(Span::ZERO);
         report.push(read_tree::syntax_error(path, span, "Swift file"));
         return None;
     }
@@ -298,6 +297,26 @@ fn read_state(
         Expr::Int { .. } => Type::Int,
         Expr::Number { .. } => Type::Number,
         Expr::Text { .. } => Type::Text,
+        // Nothing says nothing about what the value will hold, so the annotation is what says it:
+        // `@State private var theyAreHere: Bool? = nil`.
+        Expr::Nothing { .. } => {
+            let held = property
+                .child_of("type_annotation")
+                .ok_or_else(|| "not told what it will hold".to_owned())
+                .and_then(ty::read);
+            match held {
+                Ok(ty) => ty,
+                Err(message) => {
+                    report.push(
+                        Diagnostic::error(Code::StateTypeUnsupported)
+                            .message(format!("`{name}` starts empty and is {message}"))
+                            .at(path, span, "here")
+                            .help("write the type, as in `@State private var asked: Bool? = nil`"),
+                    );
+                    return;
+                }
+            }
+        }
         _ => Type::Bool,
     };
     signature.scope.bind(name, Binding::State);
@@ -403,13 +422,18 @@ fn read_property(
         Ok(Type::Callback { params }) => {
             let event = event_of(name);
             signature.scope.bind(name, Binding::Prop);
+            let named = ty::names(annotation);
             signature.events.push(Event {
                 name: event,
                 params: params
                     .into_iter()
                     .enumerate()
                     .map(|(i, ty)| Param {
-                        name: format!("value{i}"),
+                        name: named
+                            .get(i)
+                            .cloned()
+                            .flatten()
+                            .unwrap_or_else(|| format!("value{i}")),
                         ty,
                     })
                     .collect(),
@@ -489,6 +513,9 @@ fn literal(node: Node<'_>, span: Span) -> Option<Expr> {
             value: expr::string_text(node),
             span,
         },
+        // What a value holds before anybody answers. A three-way answer — unanswered, yes, no —
+        // is an optional holding nothing, which every platform has.
+        "nil_literal" | "nil" => Expr::Nothing { span },
         // `var names: [String] = []` is a prop a caller may leave out, and what it is left out
         // for is the empty list. A list written with things in it is a default too.
         "array_literal" | "collection_literal" => Expr::List {
