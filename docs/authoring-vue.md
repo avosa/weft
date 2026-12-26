@@ -148,9 +148,39 @@ const phase = weftLoop(duration.settle)
 </template>
 ```
 
-Each platform answers with its own: `repeatForever` on iOS, an endless transition on Android, the
-page's own clock on the web. A person who asked for less movement is given the value at rest, so
-nothing on their screen moves, and no component has to ask.
+A value that moves by itself goes one of three ways, and the name says which:
+
+| | |
+| --- | --- |
+| `weftLoop(d)` | round and round, starting over — a sweep crossing a block |
+| `weftSway(d)` | out and back, for as long as it is drawn — a dot breathing from full to faint |
+| `weftOnce(d)` | once, as it arrives, and then still — a badge settling into place |
+
+They are three different things to watch: fading out and snapping back reads as blinking rather
+than breathing, and a pop that repeats is not a pop. So which one it is belongs to the component
+rather than to the platform.
+
+```vue
+<script setup lang="ts">
+const breath = weftSway(duration.quick)
+</script>
+```
+
+Each platform answers with its own — `repeatForever`, an endless transition, the page's own clock,
+and for a value that goes once, an animation that settles at its end. A person who asked for less
+movement is given the value at rest, so nothing on their screen moves, and no component has to ask.
+
+## Sizing
+
+How wide or how tall is usually a number, and sometimes something only known as the component
+draws — a bar as tall as the level it shows, a block a caller sizes:
+
+```vue
+<VStack width="fixed(3)" height="given(tall)">
+```
+
+A number stays a number, because a fixed size is checked against a phone-only design and a size
+worked out while drawing cannot be.
 
 ## Handlers
 

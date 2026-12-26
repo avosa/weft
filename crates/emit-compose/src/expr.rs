@@ -34,7 +34,7 @@ pub fn write(expr: &Expr) -> String {
         // A loop is what a piece of state starts as, and the state is written with the
         // platform's own repeating animation; where it is read, it is read by its own name. This
         // is the value before the first turn, which is where a loop begins.
-        Expr::Loop { .. } => "0".to_owned(),
+        Expr::Turn { .. } => "0".to_owned(),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

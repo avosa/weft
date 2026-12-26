@@ -175,7 +175,7 @@ impl Vue {
         let turning = component
             .state
             .iter()
-            .any(|state| matches!(state.initial, ir::Expr::Loop { .. }));
+            .any(|state| matches!(state.initial, ir::Expr::Turn { .. }));
         if responsive || window || still || turning {
             let mut helpers: Vec<&str> = Vec::new();
             if responsive {
@@ -218,16 +218,29 @@ impl Vue {
         }
     }
 
+    /// The word the page's own clock is told, for each way a value turns.
+    fn turning_word(turning: ir::Turning) -> &'static str {
+        match turning {
+            ir::Turning::Over => "over",
+            ir::Turning::Back => "back",
+            ir::Turning::Once => "once",
+        }
+    }
+
     /// Every piece of local state, each declared the way what it holds asks for.
     fn state(w: &mut Writer, component: &ir::Component) {
         for state in &component.state {
             // A value that keeps turning is read from the page's own clock, which holds it still
             // for somebody who asked for less movement.
-            if let ir::Expr::Loop { duration, .. } = &state.initial {
+            if let ir::Expr::Turn {
+                duration, turning, ..
+            } = &state.initial
+            {
                 w.line(format!(
-                    "const {} = useWeftLoop({})",
+                    "const {} = useWeftLoop({}, '{}')",
                     state.name,
-                    expr::write(duration)
+                    expr::write(duration),
+                    Self::turning_word(*turning)
                 ));
                 continue;
             }

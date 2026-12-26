@@ -244,6 +244,39 @@ impl Builtin {
     }
 }
 
+/// Which way a value that moves by itself goes.
+///
+/// A sweep crossing a block starts over; a dot breathing from full to faint comes back the way it
+/// went; a badge arriving pops once and stays. Fading out and snapping back reads as blinking
+/// rather than breathing, so which one it is belongs to the component rather than the platform.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Turning {
+    /// Round and round, starting over each time.
+    #[default]
+    Over,
+    /// Out and back, for as long as it is drawn.
+    Back,
+    /// Once, when it arrives, and then still.
+    Once,
+}
+
+impl Turning {
+    /// Whether this is the plain one, which is what a value says when it says nothing.
+    pub const fn is_over(&self) -> bool {
+        matches!(self, Self::Over)
+    }
+
+    /// The name a component calls it by, which is the same word in every language.
+    pub const fn written(self) -> &'static str {
+        match self {
+            Self::Over => "weftLoop",
+            Self::Back => "weftSway",
+            Self::Once => "weftOnce",
+        }
+    }
+}
+
 /// An expression.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "expr", rename_all = "snake_case")]
@@ -384,9 +417,12 @@ pub enum Expr {
     /// A loading sweep, a pulsing dot and a breathing badge are the same thing: one number going
     /// round, with the arrangement reading it. Weft carries motion, so Weft carries the loop, and
     /// a person who asked for less movement is given the value at rest instead.
-    Loop {
+    Turn {
         /// How long one turn takes.
         duration: Box<Expr>,
+        /// Which way it turns: round and round, out and back, or once and done.
+        #[serde(default, skip_serializing_if = "Turning::is_over")]
+        turning: Turning,
         /// Where it was written.
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
@@ -584,7 +620,7 @@ impl Expr {
             | Self::List { span, .. }
             | Self::Inset { span, .. }
             | Self::StillPreferred { span, .. }
-            | Self::Loop { span, .. }
+            | Self::Turn { span, .. }
             | Self::Conditional { span, .. } => *span,
         }
     }
@@ -742,7 +778,9 @@ impl fmt::Display for Expr {
                 }
             }
             Self::StillPreferred { .. } => f.write_str("weftStillPreferred"),
-            Self::Loop { duration, .. } => write!(f, "weftLoop({duration})"),
+            Self::Turn {
+                duration, turning, ..
+            } => write!(f, "{}({duration})", turning.written()),
             Self::List { items, .. } => {
                 f.write_str("[")?;
                 for (at, item) in items.iter().enumerate() {

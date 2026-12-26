@@ -592,7 +592,8 @@ impl View<'_> {
                         span: link.span,
                     });
                 }
-                "padding" | "background" | "alpha" | "clip" | "aspectRatio" | "rotate" => {
+                "padding" | "background" | "alpha" | "clip" | "aspectRatio" | "rotate"
+                | "scale" => {
                     self.valued(element, &link)?;
                 }
                 "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
@@ -852,14 +853,35 @@ impl View<'_> {
             "widthIn" | "heightIn" => Width::Max {
                 limit: first.unwrap_or(0.0),
             },
-            _ => Width::Fixed {
-                value: first.unwrap_or(0.0),
+            // A literal stays a literal, because a fixed size is checked against a phone-only
+            // design and a size worked out while drawing cannot be. Anything else is the value
+            // itself, read without the `.dp` the platform needed.
+            _ => match first {
+                Some(value) => Width::Fixed { value },
+                None => Width::Given {
+                    value: Box::new(self.told(link)?),
+                },
             },
         };
         element
             .attributes
             .push(Attribute::uniform(axis, Value::Width { width }, link.span));
         Ok(())
+    }
+
+    /// What a size was given, where it is worked out rather than written: the value inside the
+    /// `.dp` the platform needed.
+    fn told(&self, link: &Link) -> Result<ir::Expr, Diagnostic> {
+        let argument = link.arguments.first().copied().ok_or_else(|| {
+            Diagnostic::error(Code::UnknownDirective)
+                .message("this size says nothing")
+                .at(self.path, link.span, "here")
+                .help("write how wide or how tall, such as `.width(16.dp)`")
+        })?;
+        let written = argument.text();
+        let written = written.trim();
+        let wanted = unwrapped(written.strip_suffix(".dp").unwrap_or(written).trim());
+        expr::read(Self::holding(argument, wanted), self.scope, self.path)
     }
 
     /// The share inside a `.fillMaxWidth(...)`. Compose takes a `Float`, so the share is written

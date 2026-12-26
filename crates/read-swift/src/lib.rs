@@ -308,7 +308,7 @@ fn read_state(
     let ty = match &initial {
         Expr::Int { .. } => Type::Int,
         // A turn of a loop is a share of the way round, from nothing to one.
-        Expr::Number { .. } | Expr::Loop { .. } => Type::Number,
+        Expr::Number { .. } | Expr::Turn { .. } => Type::Number,
         Expr::Text { .. } => Type::Text,
         // Nothing says nothing about what the value will hold, so the annotation is what says it:
         // `@State private var theyAreHere: Bool? = nil`.
@@ -508,12 +508,15 @@ fn token(node: Node<'_>, span: Span) -> Option<Expr> {
     })
 }
 
-/// `weftLoop(d)` where a value starts, which is a loop rather than a starting number.
+/// The call a value starts as, where that call is one that moves it rather than a number.
 fn turning(property: Node<'_>, span: Span, path: &Path) -> Option<Result<Expr, Diagnostic>> {
+    // A sweep starts over, a breath comes back the way it went, and a badge arriving pops once;
+    // the name says which.
     let call = property
         .find_all("call_expression")
         .into_iter()
-        .find(|call| call.text().trim_start().starts_with("weftLoop("))?;
+        .find(|call| turning_of(call.text().trim_start()).is_some())?;
+    let which = turning_of(call.text().trim_start()).unwrap_or_default();
     let Some(argument) = call
         .find("value_argument")
         .or_else(|| call.find("value_arguments"))
@@ -524,11 +527,19 @@ fn turning(property: Node<'_>, span: Span, path: &Path) -> Option<Result<Expr, D
             .help("write `weftLoop(WeftDuration.settle)`")));
     };
     Some(
-        expr::read(argument, &Scope::default(), path).map(|duration| Expr::Loop {
+        expr::read(argument, &Scope::default(), path).map(|duration| Expr::Turn {
             duration: Box::new(duration),
+            turning: which,
             span,
         }),
     )
+}
+
+/// Which way a call says a value turns, or nothing where the call is not one of them.
+fn turning_of(written: &str) -> Option<ir::Turning> {
+    [ir::Turning::Over, ir::Turning::Back, ir::Turning::Once]
+        .into_iter()
+        .find(|turning| written.starts_with(&format!("{}(", turning.written())))
 }
 
 fn literal(node: Node<'_>, span: Span) -> Option<Expr> {

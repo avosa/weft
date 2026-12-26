@@ -867,12 +867,29 @@ impl<'a> Parser<'a> {
                     }
                 } else if let Some(value) = number(other) {
                     Width::Fixed { value }
+                } else if let Some(inner) = other
+                    .strip_prefix("given(")
+                    .and_then(|s| s.strip_suffix(')'))
+                {
+                    // Worked out as the page draws, so what is written is read as an expression.
+                    match expr::lower(inner, attribute.value_span, &self.scope, self.path) {
+                        Ok(value) => Width::Given {
+                            value: Box::new(value),
+                        },
+                        Err(problem) => {
+                            self.diagnostics.push(problem);
+                            return None;
+                        }
+                    }
                 } else {
                     self.diagnostics.push(
                         Diagnostic::error(Code::UnsupportedExpression)
                             .message(format!("`{other}` is not a width"))
                             .at(self.path, attribute.value_span, "here")
-                            .help("a width is `fit`, `fill`, `max(600)` or `fixed(44)`"),
+                            .help(
+                                "a width is `fit`, `fill`, `max(600)`, `fixed(44)` or \
+                                 `given(tall)`",
+                            ),
                     );
                     return None;
                 }

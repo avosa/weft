@@ -265,11 +265,13 @@ fn turning(w: &mut Writer) {
     );
     w.blank();
     w.line(
-        "/** A number going from 0 to 1 over the given time, again and again. It stays at 0 \
-         for somebody who asked for less movement. */",
+        "/** A number going from 0 to 1 over the given time, again and again, or out and back \
+         again where it is told to come back the way it went. It stays at 0 for somebody who \
+         asked for less movement. */",
     );
     w.block(
-        "export function useWeftLoop(duration: string | number): Ref<number> {",
+        "export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | \
+         'once' = 'over'): Ref<number> {",
         "}",
         |w| {
             w.line("const turn = ref(0)");
@@ -279,7 +281,22 @@ fn turning(w: &mut Writer) {
             w.blank();
             w.block("const step = (now: number) => {", "}", |w| {
                 w.line("if (started === 0) started = now");
-                w.line("turn.value = ((now - started) % length) / length");
+                // A value that goes once stops at the end rather than starting again; one that
+                // comes back the way it went reads the far half of the cycle as the near half in
+                // reverse.
+                w.block("if (turning === 'once') {", "}", |w| {
+                    w.line("turn.value = Math.min((now - started) / length, 1)");
+                    w.block("if (turn.value >= 1) {", "}", |w| {
+                        w.line("frame = 0");
+                        w.line("return");
+                    });
+                });
+                w.block("else {", "}", |w| {
+                    w.line("const through = ((now - started) % length) / length");
+                    w.line(
+                        "turn.value = turning === 'back' ? 1 - Math.abs(through * 2 - 1) : through",
+                    );
+                });
                 w.line("frame = requestAnimationFrame(step)");
             });
             w.blank();

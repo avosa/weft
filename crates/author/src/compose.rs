@@ -52,7 +52,7 @@ pub fn write(component: &Component) -> String {
         }
         for state in &component.state {
             // A value that keeps turning is the loop itself, not a value held in a box.
-            if let ir::Expr::Loop { .. } = state.initial {
+            if let ir::Expr::Turn { .. } = state.initial {
                 out.line(format!(
                     "val {} = {}",
                     state.name,
@@ -463,6 +463,7 @@ fn modifier_name(name: &str) -> Option<&'static str> {
         "background" => Some("background"),
         "opacity" => Some("alpha"),
         "rotation" => Some("rotate"),
+        "scale" => Some("scale"),
         // Both axes ride one modifier, and so do the three parts of a shadow.
         "nudge-x" | "nudge-y" => Some("offset"),
         "shadow" | "shadow-radius" => Some("shadow"),
@@ -489,6 +490,9 @@ fn sized(width: &Width, tall: bool) -> String {
         Width::Max { limit } => format!(".widthIn(max = {}.dp)", emit::number(*limit)),
         Width::Fixed { value } if tall => format!(".height({}.dp)", emit::number(*value)),
         Width::Fixed { value } => format!(".width({}.dp)", emit::number(*value)),
+        // Worked out as it draws, so the units are put on the value rather than a number.
+        Width::Given { value } if tall => format!(".height(({}).dp)", expression(value, KOTLIN)),
+        Width::Given { value } => format!(".width(({}).dp)", expression(value, KOTLIN)),
     }
 }
 
@@ -631,6 +635,9 @@ fn value_text(value: &Value) -> String {
             Width::Fill => "Modifier.fillMaxWidth()".to_owned(),
             Width::Max { limit } => format!("Modifier.widthIn(max = {}.dp)", emit::number(*limit)),
             Width::Fixed { value } => format!("Modifier.width({}.dp)", emit::number(*value)),
+            Width::Given { value } => {
+                format!("Modifier.width(({}).dp)", expression(value, KOTLIN))
+            }
         },
     }
 }

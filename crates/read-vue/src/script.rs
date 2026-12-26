@@ -183,9 +183,10 @@ fn read_declarator(
         }
         // A loop is what a value starts as when it is to keep turning: `weftLoop(duration.settle)`
         // is a number going from nothing to one over that time, again and again.
-        "weftLoop" => {
+        "weftLoop" | "weftSway" | "weftOnce" => {
             if let Some(name) = name {
-                read_loop(path, &name, call, at, script, report);
+                let turning = turning_of(callee.name.as_str()).unwrap_or_default();
+                read_loop(path, &name, call, at, script, report, turning);
             }
         }
         "computed" => {
@@ -473,6 +474,13 @@ fn read_events(
     }
 }
 
+/// Which way a call says a value turns, or nothing where the call is not one of them.
+fn turning_of(written: &str) -> Option<ir::Turning> {
+    [ir::Turning::Over, ir::Turning::Back, ir::Turning::Once]
+        .into_iter()
+        .find(|turning| turning.written() == written)
+}
+
 /// `const phase = weftLoop(duration.settle)`: a number going round for as long as it is drawn.
 fn read_loop(
     path: &Path,
@@ -481,6 +489,7 @@ fn read_loop(
     at: &impl Fn(oxc_span::Span) -> Span,
     script: &mut Script,
     report: &mut Report,
+    turning: ir::Turning,
 ) {
     let span = at(call.span);
     let Some(argument) = call.arguments.first().and_then(|a| a.as_expression()) else {
@@ -507,8 +516,9 @@ fn read_loop(
     script.state.push(State {
         name: name.to_owned(),
         ty: Type::Number,
-        initial: Expr::Loop {
+        initial: Expr::Turn {
             duration: Box::new(duration),
+            turning,
             span,
         },
         span,

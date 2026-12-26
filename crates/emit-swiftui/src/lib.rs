@@ -322,7 +322,7 @@ impl SwiftUi {
         for state in &component.state {
             // A value that keeps turning starts where a turn starts; what moves it is written on
             // the body, because SwiftUI animates a change rather than a view.
-            if let ir::Expr::Loop { .. } = state.initial {
+            if let ir::Expr::Turn { .. } = state.initial {
                 w.line(format!("@State private var {} = 0.0", state.name));
                 continue;
             }
@@ -390,16 +390,18 @@ impl SwiftUi {
             // A value that keeps turning is set going once the view appears, and left where it
             // starts for somebody who asked for less movement.
             for state in &component.state {
-                let ir::Expr::Loop { duration, .. } = &state.initial else {
+                let ir::Expr::Turn {
+                    duration, turning, ..
+                } = &state.initial
+                else {
                     continue;
                 };
                 w.block(".onAppear {", "}", |w| {
                     w.line("guard !weftStillPreferred else { return }");
                     w.block(
                         format!(
-                            "withAnimation(.linear(duration: {}).repeatForever(autoreverses: \
-                             false)) {{",
-                            expr::write(duration)
+                            "withAnimation({}) {{",
+                            swift_turn(*turning, &expr::write(duration))
                         ),
                         "}",
                         |w| {
@@ -509,6 +511,23 @@ fn imported_modules(component: &Component, context: &Context<'_>) -> Vec<String>
         }
     }
     found
+}
+
+/// The closure a declared event becomes, named for what it does.
+/// The animation `SwiftUI` runs for each way a value turns.
+///
+/// A sweep goes round at an even pace; a breath eases in and out and comes back the way it went;
+/// a badge arriving settles once with a spring, the way something landing does.
+fn swift_turn(turning: ir::Turning, duration: &str) -> String {
+    match turning {
+        ir::Turning::Over => {
+            format!(".linear(duration: {duration}).repeatForever(autoreverses: false)")
+        }
+        ir::Turning::Back => {
+            format!(".easeInOut(duration: {duration}).repeatForever(autoreverses: true)")
+        }
+        ir::Turning::Once => format!(".spring(response: {duration}, dampingFraction: 0.58)"),
+    }
 }
 
 /// The closure a declared event becomes, named for what it does.

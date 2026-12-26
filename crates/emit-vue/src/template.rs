@@ -428,6 +428,15 @@ impl Template<'_> {
             pieces.push(Self::length_piece(element, "rotation"));
             pieces.push(Piece::Fixed("deg)".to_owned()));
         }
+        // Drawn bigger or smaller than the room it was given, which is a transform like the rest.
+        if element.attribute("scale").is_some() {
+            if !pieces.is_empty() {
+                pieces.push(Piece::Fixed(" ".to_owned()));
+            }
+            pieces.push(Piece::Fixed("scale(".to_owned()));
+            pieces.push(Self::length_piece(element, "scale"));
+            pieces.push(Piece::Fixed(")".to_owned()));
+        }
         Self::joined("transform", &pieces)
     }
 
@@ -564,9 +573,10 @@ impl Template<'_> {
                 }
                 // A hairline, in the colour it is given; the width rides with it.
                 (true, "border") => style.push(Self::bordered(element, attribute)),
-                // Turned once and nudged from where the layout put it: one transform carries both,
-                // so whichever is written first says the whole of it and the rest say nothing.
-                (_, "rotation" | "nudge-x" | "nudge-y") => {
+                // Turned, scaled and nudged from where the layout put it: one transform carries
+                // all three, so whichever is written first says the whole of it and the rest say
+                // nothing.
+                (_, "rotation" | "scale" | "nudge-x" | "nudge-y") => {
                     if !said_transform {
                         said_transform = true;
                         style.push(Self::transformed(element));
@@ -654,6 +664,10 @@ impl Template<'_> {
                 Width::Fixed { value } => {
                     vec![format!("'height': '{}px'", emit::number(*value))]
                 }
+                // Worked out as the page draws, so the pixels are joined on at that point.
+                Width::Given { value } => {
+                    vec![format!("'height': `${{{}}}px`", expr::write(value))]
+                }
             },
             _ => Vec::new(),
         }
@@ -673,6 +687,9 @@ impl Template<'_> {
                 }
                 Width::Fixed { value } => {
                     vec![format!("'width': '{}px'", emit::number(*value))]
+                }
+                Width::Given { value } => {
+                    vec![format!("'width': `${{{}}}px`", expr::write(value))]
                 }
             },
             _ => Vec::new(),
@@ -745,6 +762,7 @@ impl Template<'_> {
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     expr::single_quoted(&format!("{}px", emit::number(*limit)))
                 }
+                Width::Given { value } => format!("`${{{}}}px`", expr::write(value)),
             },
         }
     }
