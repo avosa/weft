@@ -168,6 +168,61 @@ impl Audit {
         shapes
     }
 
+    /// Names in different clients that are likely one thing called two things.
+    ///
+    /// `check-names` holds one name to one thing. This is the other direction, which no check can
+    /// prove: a person's row was `GraphAccountRow` on one client and `AccountRow` on two others,
+    /// so nothing paired them and the work hid. Two names are put together here when they are
+    /// made of the same words — all of one's inside the other's, or two words in common — because
+    /// that is what a reader would notice, and a reader is who this is for.
+    fn called_two_things(&self) -> Vec<(String, String, Vec<String>)> {
+        let shared = self.shared();
+        let mut seen: Vec<(&str, &str)> = Vec::new();
+        for view in &self.views {
+            if view.kind == Kind::Weft || shared.contains(view.name.as_str()) {
+                continue;
+            }
+            let Some(root) = self.root_of(&view.path) else {
+                continue;
+            };
+            seen.push((view.name.as_str(), root));
+        }
+        seen.sort_unstable();
+        seen.dedup();
+        let mut out: Vec<(String, String, Vec<String>)> = Vec::new();
+        for (at, (name, root)) in seen.iter().enumerate() {
+            for (other, elsewhere) in seen.iter().skip(at + 1) {
+                if root == elsewhere || name == other {
+                    continue;
+                }
+                let words = kinship(name, other);
+                if words.is_empty() {
+                    continue;
+                }
+                let pair = ((*name).to_owned(), (*other).to_owned(), words);
+                // The same two names turn up once per pair of clients they sit in, and a pair is
+                // one thing to look at however many places it is in.
+                if !out
+                    .iter()
+                    .any(|(one, two, _)| *one == pair.0 && *two == pair.1)
+                {
+                    out.push(pair);
+                }
+            }
+        }
+        // The pairs sharing the most first: the more words two names have in common, the more
+        // likely they are the same thing.
+        out.sort_by(|left, right| {
+            right
+                .2
+                .len()
+                .cmp(&left.2.len())
+                .then_with(|| left.0.cmp(&right.0))
+        });
+        out.truncate(20);
+        out
+    }
+
     /// Every name Weft writes, which is what a mapping maps onto.
     fn shared(&self) -> BTreeSet<&str> {
         self.views
@@ -521,6 +576,33 @@ fn guess(root: &Path) -> Vec<(PathBuf, String)> {
     out
 }
 
+/// The pairs that look like one thing called two things, which is the other direction of one name
+/// one thing and the one no check can prove.
+fn say_kinship(found: &Audit, every: bool) {
+    let kin = found.called_two_things();
+    if kin.is_empty() {
+        return;
+    }
+    report::done("");
+    report::done(&format!(
+        "{} pairs look like one thing called two things:",
+        kin.len()
+    ));
+    let shown = if every { kin.len() } else { 8 };
+    for (name, other, words) in kin.iter().take(shown) {
+        report::done(&format!(
+            "  {name} and {other}  — both say {}",
+            words.join(", ")
+        ));
+    }
+    if kin.len() > shown {
+        report::done(&format!(
+            "  and {} more; `--every` names them all",
+            kin.len() - shown
+        ));
+    }
+}
+
 /// What the audit found, said plainly: the shape of a codebase's UI, what is written twice, what
 /// the platform keeps and what stopped the rest.
 fn say(found: &Audit, wanted: &[(PathBuf, String)], every: bool) {
@@ -595,6 +677,8 @@ fn say(found: &Audit, wanted: &[(PathBuf, String)], every: bool) {
             report::done(&format!("  {count:>4}  {what}"));
         }
     }
+
+    say_kinship(found, every);
 
     let reasons = found.reasons();
     if !reasons.is_empty() {
@@ -702,4 +786,52 @@ fn shape_of(message: &str) -> (String, Option<String>) {
         ),
         _ => (message.to_owned(), None),
     }
+}
+
+/// The words two names have in common, where they have enough of them to be worth reading as one
+/// thing.
+///
+/// All of one name's words inside the other's is the clearest case — `AccountRow` inside
+/// `GraphAccountRow` — and two words in common is the other — `ConversationMedia` in a screen and
+/// in a viewer. Fewer than that is a coincidence of vocabulary, not a pair.
+fn kinship(one: &str, other: &str) -> Vec<String> {
+    let mine = words_of(one);
+    let theirs = words_of(other);
+    // A name with `Weft` in front of another is that one's adapter: the implementation a shared
+    // component calls, which is the relationship working rather than two names for one thing.
+    let adapter = |held: &[String], of: &[String]| {
+        held.first().is_some_and(|first| first == "weft") && held[1..] == *of
+    };
+    if adapter(&mine, &theirs) || adapter(&theirs, &mine) {
+        return Vec::new();
+    }
+    if mine.len() < 2 && theirs.len() < 2 {
+        return Vec::new();
+    }
+    let common: Vec<String> = mine
+        .iter()
+        .filter(|word| theirs.contains(*word))
+        .cloned()
+        .collect();
+    let inside = common.len() == mine.len() || common.len() == theirs.len();
+    if common.len() >= 2 || (inside && !common.is_empty()) {
+        return common;
+    }
+    Vec::new()
+}
+
+/// A name split into the words it is made of, which is where it is written in capitals.
+fn words_of(name: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut held = String::new();
+    for letter in name.chars() {
+        if letter.is_ascii_uppercase() && !held.is_empty() {
+            out.push(std::mem::take(&mut held));
+        }
+        held.push(letter.to_ascii_lowercase());
+    }
+    if !held.is_empty() {
+        out.push(held);
+    }
+    out
 }
