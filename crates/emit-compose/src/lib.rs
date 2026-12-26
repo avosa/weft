@@ -429,7 +429,13 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     // Every composable Weft writes takes a modifier, because positioning one is the caller's to
     // do, so the type is always named.
     add("androidx.compose.ui.Modifier");
-    if !component.state.is_empty() {
+    // State held in a box is remembered and read through; a value that keeps turning is the
+    // transition itself and needs none of that vocabulary.
+    if component
+        .state
+        .iter()
+        .any(|state| !matches!(state.initial, ir::Expr::Loop { .. }))
+    {
         add("androidx.compose.runtime.getValue");
         add("androidx.compose.runtime.mutableStateOf");
         add("androidx.compose.runtime.remember");
