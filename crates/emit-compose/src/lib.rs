@@ -588,17 +588,14 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if aligns(component, true) {
         add("androidx.compose.ui.text.style.TextAlign");
     }
-    // A prop whose type is a colour token is a Color in Kotlin, which needs its own import even
-    // when nothing in the body names a colour.
-    if component.props.iter().any(|prop| {
-        matches!(
-            prop.ty,
-            ir::Type::Token {
-                kind: ir::TokenKind::Color
-            }
-        )
-    }) {
-        add("androidx.compose.ui.graphics.Color");
+    // A prop whose type is a design token names a Kotlin type, which needs its own import even
+    // when nothing in the body names one of that kind.
+    for prop in &component.props {
+        if let ir::Type::Token { kind } = prop.ty
+            && let Some(import) = kind.kotlin_import()
+        {
+            add(import);
+        }
     }
     // A spacer in a box fills it, which is a layout modifier of its own.
     if spacer_in_box(component) {

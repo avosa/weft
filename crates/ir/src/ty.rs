@@ -78,8 +78,22 @@ impl TokenKind {
             Self::Number => "Double",
         }
     }
-}
-impl TokenKind {
+
+    /// What Kotlin has to import to name the type, where it is not Kotlin's own and not one Weft
+    /// writes into the same package.
+    ///
+    /// A prop of this kind names the type whether or not the body mentions one, so the import
+    /// follows the kind rather than the body.
+    pub const fn kotlin_import(self) -> Option<&'static str> {
+        match self {
+            Self::Color => Some("androidx.compose.ui.graphics.Color"),
+            Self::Typography => Some("androidx.compose.ui.text.TextStyle"),
+            Self::Dimension => Some("androidx.compose.ui.unit.Dp"),
+            // A corner, a length of time and a fill are Weft's own, written beside the component.
+            Self::Radius | Self::Duration | Self::Gradient | Self::Number => None,
+        }
+    }
+
     /// Every group, in the order documentation lists them.
     pub const ALL: [TokenKind; 7] = [
         TokenKind::Color,
