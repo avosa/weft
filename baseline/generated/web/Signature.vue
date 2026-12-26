@@ -12,7 +12,7 @@ const props = withDefaults(defineProps<{
     ratio: number
     live: boolean
     names: string[]
-    note?: string
+    note?: string | null
     size: 'small' | 'large'
     compact?: boolean
 }>(), {

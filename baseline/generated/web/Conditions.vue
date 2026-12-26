@@ -6,7 +6,7 @@
 <script setup lang="ts">
 const props = defineProps<{
     count: number
-    note?: string
+    note?: string | null
     live: boolean
 }>()
 </script>
