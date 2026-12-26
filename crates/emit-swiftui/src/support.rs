@@ -10,11 +10,19 @@ use tokens::{Color, TokenSet};
 
 /// Every support file, in the order a reader would meet them.
 pub fn files(context: &SupportContext<'_>, target: &Target) -> Vec<Generated> {
-    vec![
+    let mut out = vec![
         Generated::new("WeftTokens.swift", tokens(context, target)),
         Generated::new("WeftWidth.swift", width(context, target)),
         Generated::new("WeftSupport.swift", views(context, target)),
-    ]
+    ];
+    // A project that asks the application for nothing needs no protocol to implement.
+    if !context.capabilities.is_empty() {
+        out.push(Generated::new(
+            "WeftCapabilities.swift",
+            capabilities(context, target),
+        ));
+    }
+    out
 }
 
 /// The design tokens, as enums whose members are the names a designer wrote.
@@ -721,4 +729,99 @@ fn swift_color(color: Color) -> String {
 fn round(value: f64) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
     number(rounded)
+}
+
+/// The protocol the application implements for everything its components ask it to do.
+///
+/// A capability is a call, not a view: take a photo, take a payment, make the phone tap back. The
+/// signature is written here and the body is the application's, so the call site is checked by the
+/// Swift compiler like any other — no bridge, no string-keyed lookup, and no JSON for a call that
+/// never leaves the device.
+pub fn capabilities(context: &SupportContext<'_>, target: &Target) -> String {
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.line("import SwiftUI");
+    w.blank();
+
+    // Each failure is a case the application answers with, so a caller handles what can actually
+    // happen rather than catching anything at all.
+    for name in context.capabilities.names() {
+        let Some(capability) = context.capabilities.get(name) else {
+            continue;
+        };
+        if capability.fails.is_empty() {
+            continue;
+        }
+        w.comment(
+            "/// ",
+            &format!("What {name} can answer with when it cannot."),
+        );
+        w.block(
+            format!("public enum {name}Problem: Error, Sendable {{"),
+            "}",
+            |w| {
+                for case in &capability.fails {
+                    w.line(format!("case {}", emit::lower_camel(case)));
+                }
+            },
+        );
+        w.blank();
+    }
+
+    w.comment(
+        "/// ",
+        "Everything this project's components ask the application to do. One type, implemented \
+         once, handed to whatever needs it.",
+    );
+    w.block("public protocol WeftCapabilities: Sendable {", "}", |w| {
+        for (at, name) in context.capabilities.names().enumerate() {
+            let Some(capability) = context.capabilities.get(name) else {
+                continue;
+            };
+            if at > 0 {
+                w.blank();
+            }
+            w.comment("/// ", &capability.doc);
+            w.line(signature(name, capability));
+        }
+    });
+    w.finish()
+}
+
+/// One capability as the Swift a protocol declares.
+fn signature(name: &str, capability: &pass::Capability) -> String {
+    let parameters: Vec<String> = capability
+        .takes
+        .iter()
+        .map(|parameter| {
+            format!(
+                "{}: {}",
+                parameter.name,
+                swift_of(&parameter.takes).unwrap_or_else(|| "String".to_owned())
+            )
+        })
+        .collect();
+    let gives = capability
+        .gives
+        .as_deref()
+        .and_then(swift_of)
+        .map_or(String::new(), |ty| format!(" -> {ty}"));
+    // Anything that can be given up on is asynchronous by construction: Swift cancels a task, and
+    // a call that cannot be cancelled has no business suspending.
+    let shape = match (capability.cancellable, capability.fails.is_empty()) {
+        (true, true) => " async",
+        (true, false) => " async throws",
+        (false, true) => "",
+        (false, false) => " throws",
+    };
+    format!(
+        "func {}({}){shape}{gives}",
+        emit::lower_camel(name),
+        parameters.join(", ")
+    )
+}
+
+/// A declared type as Swift, or nothing where there is nothing to write.
+fn swift_of(written: &str) -> Option<String> {
+    pass::read_type(written).map(|ty| crate::swift_type(&ty))
 }

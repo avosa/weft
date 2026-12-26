@@ -28,11 +28,19 @@ pub fn package(config: &Config) -> String {
 
 /// Every support file, in the order a reader would meet them.
 pub fn files(context: &SupportContext<'_>, target: &Target) -> Vec<Generated> {
-    vec![
+    let mut out = vec![
         Generated::new("WeftTokens.kt", tokens(context, target)),
         Generated::new("WeftWidth.kt", width(context, target)),
         Generated::new("WeftSupport.kt", views(context, target)),
-    ]
+    ];
+    // A project that asks the application for nothing needs nothing to implement.
+    if !context.capabilities.is_empty() {
+        out.push(Generated::new(
+            "WeftCapabilities.kt",
+            capabilities(context, target),
+        ));
+    }
+    out
 }
 
 /// The design tokens, as objects whose members are the names a designer wrote.
@@ -652,5 +660,148 @@ fn weight(value: u16) -> &'static str {
         650..=749 => "Bold",
         750..=849 => "ExtraBold",
         _ => "Black",
+    }
+}
+
+/// The interface the application implements for everything its components ask it to do.
+///
+/// A capability is a call, not a view. The signature is written here and the body is the
+/// application's, so the call site is checked by the Kotlin compiler like any other — no bridge, no
+/// string-keyed lookup, and no JSON for a call that never leaves the device.
+pub fn capabilities(context: &SupportContext<'_>, target: &Target) -> String {
+    let mut w = Writer::spaces();
+    w.line(head(context, target));
+    w.blank();
+    w.line(format!("package {}", package(context.config)));
+    w.blank();
+
+    // A capability answers with the application's own types, so the file names what it names. A
+    // module that is not a Kotlin package — a JavaScript one, say — means the type is already in
+    // the app's own package and needs no import.
+    let named = context
+        .config
+        .models
+        .module(&Target::known(Target::ANDROID))
+        .unwrap_or_default()
+        .trim();
+    let is_package = !named.is_empty()
+        && named
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+    if is_package {
+        let mut models: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for name in context.capabilities.names() {
+            let Some(capability) = context.capabilities.get(name) else {
+                continue;
+            };
+            for ty in capability.types() {
+                if let Some(model) = model_name(&ty) {
+                    models.insert(model);
+                }
+            }
+        }
+        for model in &models {
+            w.line(format!("import {named}.{model}"));
+        }
+        if !models.is_empty() {
+            w.blank();
+        }
+    }
+
+    // Each failure is a case the application answers with, so a caller handles what can actually
+    // happen rather than catching anything at all.
+    for name in context.capabilities.names() {
+        let Some(capability) = context.capabilities.get(name) else {
+            continue;
+        };
+        if capability.fails.is_empty() {
+            continue;
+        }
+        w.comment(
+            "/** ",
+            &format!("What {name} can answer with when it cannot. */"),
+        );
+        w.block(
+            format!("sealed class {name}Problem : Exception() {{"),
+            "}",
+            |w| {
+                for case in &capability.fails {
+                    w.line(format!(
+                        "data object {} : {name}Problem()",
+                        emit::upper_camel(case)
+                    ));
+                }
+            },
+        );
+        w.blank();
+    }
+
+    w.line("/**");
+    w.comment(
+        " * ",
+        "Everything this project's components ask the application to do. One interface, \
+         implemented once, handed to whatever needs it.",
+    );
+    w.line(" */");
+    w.block("interface WeftCapabilities {", "}", |w| {
+        for (at, name) in context.capabilities.names().enumerate() {
+            let Some(capability) = context.capabilities.get(name) else {
+                continue;
+            };
+            if at > 0 {
+                w.blank();
+            }
+            w.line("/**");
+            w.comment(" * ", &capability.doc);
+            w.line(" */");
+            w.line(signature(name, capability));
+        }
+    });
+    w.finish()
+}
+
+/// One capability as the Kotlin an interface declares.
+fn signature(name: &str, capability: &pass::Capability) -> String {
+    let parameters: Vec<String> = capability
+        .takes
+        .iter()
+        .map(|parameter| {
+            format!(
+                "{}: {}",
+                emit::kotlin_safe(&parameter.name),
+                kotlin_of(&parameter.takes).unwrap_or_else(|| "String".to_owned())
+            )
+        })
+        .collect();
+    let gives = capability
+        .gives
+        .as_deref()
+        .and_then(kotlin_of)
+        .map_or(String::new(), |ty| format!(": {ty}"));
+    // Anything that can be given up on suspends: a coroutine is where Kotlin puts cancellation,
+    // and a call that cannot be cancelled has no business suspending.
+    let shape = if capability.cancellable {
+        "suspend "
+    } else {
+        ""
+    };
+    format!(
+        "{shape}fun {}({}){gives}",
+        emit::lower_camel(name),
+        parameters.join(", ")
+    )
+}
+
+/// A declared type as Kotlin, or nothing where there is nothing to write.
+fn kotlin_of(written: &str) -> Option<String> {
+    pass::read_type(written).map(|ty| crate::kotlin_type(&ty))
+}
+
+/// The model a type names, however deep it is wrapped.
+fn model_name(ty: &ir::Type) -> Option<String> {
+    match ty {
+        ir::Type::Model { name, .. } => Some(name.clone()),
+        ir::Type::List { of } | ir::Type::Optional { of } => model_name(of),
+        _ => None,
     }
 }

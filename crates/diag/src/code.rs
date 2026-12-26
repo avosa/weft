@@ -81,6 +81,13 @@ codes! {
          message in both directions, so an extension always says which release it was built for \
          rather than failing in the middle of a build: see docs/extending.md.";
 
+    CapabilityInvalid = 9, "a declared capability could not be read",
+        "A capability is something the application does rather than something Weft draws: take a \
+         photo, take a payment, make the phone tap back. A project declares what goes in, what \
+         comes back, what can go wrong and whether it can be given up on, and Weft writes the \
+         protocol each platform implements.\n\nThis declaration could not be read, says nothing \
+         about what it is for, or names a type Weft does not write.";
+
     // Reading a source file.
     SyntaxError = 100, "this file could not be parsed",
         "The authoring language's own parser rejected this file, so Weft never reached the \

@@ -63,6 +63,10 @@ run "one command integrates an app" sh tools/verify-integrate.sh
 # written in another language generating beside the three, with nothing recompiled.
 run "an independent target works" sh tools/verify-extension.sh
 
+# A capability is something the application does rather than something Weft draws. The proof is an
+# implementation: the protocol Weft writes is satisfied by hand and the compiler checks it.
+run "a capability is typed on every target" sh tools/verify-capability.sh
+
 # A feature ships as the ecosystem's own package. The proof is a consumer: a Swift package that
 # compiles with Weft off PATH, and a project that takes the sources and generates its own output.
 run "a package is usable with no weft" sh tools/verify-pack.sh
