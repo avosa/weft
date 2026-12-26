@@ -493,7 +493,11 @@ pub fn ts_type(ty: &Type) -> String {
         // name a colour prop read back as a word and lost its token default.
         Type::Token { kind } => kind.written().to_owned(),
         Type::List { of } => format!("{}[]", ts_type(of)),
-        Type::Optional { of } => format!("{} | undefined", ts_type(of)),
+        // An optional says a value may be absent, and the web has two words for absent: a prop
+        // left off is undefined, and an api that says a thing is not there says null. A component
+        // that took only one of them made every caller convert the other, which is the component
+        // being stricter than it means.
+        Type::Optional { of } => format!("{} | null | undefined", ts_type(of)),
         Type::Callback { params } => {
             let parameters: Vec<String> = params
                 .iter()
