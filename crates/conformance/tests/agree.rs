@@ -71,19 +71,8 @@ fn every_component_reads_the_same_in_every_language() {
 #[test]
 #[ignore = "a reading aid, not a check"]
 fn dump() {
-    for name in ["greeting", "list"] {
-        let directory = root().join(name);
-        let component = std::fs::read_dir(&directory)
-            .unwrap()
-            .filter_map(Result::ok)
-            .find_map(|entry| {
-                entry
-                    .file_name()
-                    .to_str()
-                    .and_then(|file| file.strip_suffix(".ui.vue"))
-                    .map(ToOwned::to_owned)
-            })
-            .unwrap();
+    // Every component, not a list that goes stale the moment one is added.
+    for (directory, component) in components() {
         let registry = registry::build();
         let suite = conformance::Suite::load(&directory, &component, &registry).unwrap();
         for one in &suite.read(&registry).unwrap() {

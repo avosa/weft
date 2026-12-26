@@ -603,6 +603,7 @@ impl Checker<'_> {
 
     fn check_element(&mut self, element: &Element, parent: Option<Primitive>) {
         self.check_keywords(element);
+        self.check_disabled(element);
         match &element.kind {
             ElementKind::Component { name } if name != "template" => {
                 // A name is either another component in the project or an adapter the app writes.
@@ -692,6 +693,26 @@ impl Checker<'_> {
     }
 
     /// A control with no text of its own needs a label, and an image is described or hidden.
+    /// Unreachable is said on the thing that answers, not around it.
+    ///
+    /// Every platform disables a control differently, and only one of the three passes it down to
+    /// what it holds, so the same line on a container would draw three different screens. Weft
+    /// refuses it there instead.
+    fn check_disabled(&mut self, element: &Element) {
+        let Some(disabled) = element.attribute("disabled") else {
+            return;
+        };
+        if element.handler("tap").is_some() {
+            return;
+        }
+        self.diagnostics.push(
+            Diagnostic::error(Code::DisabledWithoutTap)
+                .message("`disabled` is said on something that answers a tap")
+                .at(self.path(), disabled.span, "written here")
+                .help("move it to the element carrying the tap, or dim the group with `opacity`"),
+        );
+    }
+
     fn check_accessibility(&mut self, element: &Element, primitive: Primitive) {
         if primitive.is_interactive()
             && element.a11y.label.is_none()

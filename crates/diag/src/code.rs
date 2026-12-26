@@ -247,6 +247,13 @@ codes! {
          desktop monitor. That is usually an oversight.\n\nGive one property a responsive value, \
          or mark the component `fixed-layout` to confirm it is intended.";
 
+    DisabledWithoutTap = 504, "only something that answers a tap can be unreachable",
+        "`disabled` says a control is there and cannot be acted on. On a plain container there is \
+         nothing to stop: SwiftUI would pass it down to every child, Compose has nothing to put it \
+         on, and the browser ignores it outside a form control — three different results from one \
+         line, which is the thing Weft exists to prevent.\n\nSay it on the element that carries \
+         the tap. To dim a whole group, use `opacity`.";
+
     // Accessibility.
     MissingAccessibilityLabel = 600, "this control has no accessibility label",
         "An interactive element with no text needs a label, or it is unusable with VoiceOver, \

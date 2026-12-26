@@ -34,6 +34,9 @@ fun Modifier.horizontalScroll(state: ScrollState): Modifier = this
 fun Modifier.clickable(
     interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
     indication: Any? = null,
+    // Whether the tap is answered at all. Compose says unreachable on the gesture itself, which is
+    // the one place that both stops the tap and tells accessibility.
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = this
 

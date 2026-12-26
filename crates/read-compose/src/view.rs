@@ -466,6 +466,18 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // A button says unreachable as the one argument that both stops the tap and tells
+            // accessibility. Weft writes it as the negation of what the component said, so reading
+            // it back takes that negation off again.
+            Some("enabled") => {
+                let mut value = self.responsive(value)?;
+                Self::unnegated(&mut value);
+                element.attributes.push(Attribute {
+                    name: "disabled".to_owned(),
+                    value,
+                    span: node.span(),
+                });
+            }
             // A grid states the same gap on both axes, so the second one says nothing new.
             //
             // Content held at the far end — `Arrangement.Bottom`, or the second argument of a
@@ -596,6 +608,10 @@ impl View<'_> {
                 | "scale" => {
                     self.valued(element, &link)?;
                 }
+                // Compose says unreachable on the gesture itself, as the one argument that both
+                // stops the tap and tells accessibility. Weft writes it as the negation of what
+                // the source said, so reading it back drops that negation again.
+                "clickable" => self.unreachable(element, &link)?,
                 "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
                     self.sized(element, &link)?;
                 }
@@ -765,6 +781,48 @@ impl View<'_> {
             });
         }
         Ok(())
+    }
+
+    /// `enabled = !(x)` on a gesture, read back as the `x` it was written from.
+    ///
+    /// Everything else a tap carries — the interaction source it remembers, the indication it
+    /// turns off — is how Weft spells a tap at all and says nothing a component wrote.
+    fn unreachable(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
+        let Some(argument) = link
+            .arguments
+            .iter()
+            .find(|node| node.text().trim_start().starts_with("enabled"))
+        else {
+            return Ok(());
+        };
+        let mut value = self.responsive(*argument)?;
+        Self::unnegated(&mut value);
+        element.attributes.push(Attribute {
+            name: "disabled".to_owned(),
+            value,
+            span: link.span,
+        });
+        Ok(())
+    }
+
+    /// The negation Weft puts in front of `enabled` is Weft's own, not the component's, so it
+    /// comes back off when the file is read.
+    fn unnegated(value: &mut Responsive<Value>) {
+        for one in value.values_mut() {
+            if let Value::Expr {
+                expr:
+                    Expr::Unary {
+                        op: ir::UnaryOp::Not,
+                        operand,
+                        ..
+                    },
+            } = one
+            {
+                *one = Value::Expr {
+                    expr: (**operand).clone(),
+                };
+            }
+        }
     }
 
     fn valued(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
