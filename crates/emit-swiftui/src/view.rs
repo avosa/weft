@@ -404,9 +404,32 @@ impl View<'_> {
         }
     }
 
-    /// Whether an attribute is Weft's own word about the box around an element rather than
-    /// something the element itself declares.
+    /// A hairline drawn over the element in the same shape its corners have, so a rounded card
+    /// gets a rounded edge rather than a square one over round corners.
     ///
+    /// An edge drawn in dashes says the shape of something that is not there yet, which a solid
+    /// one would read as a thing in its own right.
+    fn bordered(&self, element: &Element, attribute: &Attribute) -> String {
+        let width = element
+            .attribute("border-width")
+            .map_or_else(|| "1".to_owned(), |found| self.value(found));
+        let shape = element.attribute("radius").map_or_else(
+            || "Rectangle()".to_owned(),
+            |radius| format!("RoundedRectangle(cornerRadius: {})", self.value(radius)),
+        );
+        let style = element.attribute("border-dash").map_or_else(
+            || format!("lineWidth: {width}"),
+            |dash| {
+                let length = self.value(dash);
+                format!("style: StrokeStyle(lineWidth: {width}, dash: [{length}])")
+            },
+        );
+        format!(
+            ".overlay({shape}.stroke({}, {style}))",
+            self.value(attribute)
+        )
+    }
+
     /// Every modifier an element's attributes and accessibility ask for, in a stable order.
     fn modifiers(&self, element: &Element) -> Vec<String> {
         let mut out = Vec::new();
@@ -431,8 +454,8 @@ impl View<'_> {
                 // Said in the call rather than as a modifier, or said by something else: the
                 // value a motion follows rides with the motion itself.
                 "spacing" | "align" | "url" | "name" | "fit" | "axis" | "anchor" | "key"
-                | "slot" | "index" | "columns" | "border-width" | "motion-value"
-                | "shadow-radius" => {}
+                | "slot" | "index" | "columns" | "border-width" | "border-dash"
+                | "motion-value" | "shadow-radius" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
@@ -465,19 +488,7 @@ impl View<'_> {
                 }
                 // A hairline is drawn over the element in the same shape its corners have, so a
                 // rounded card gets a rounded edge rather than a square one over round corners.
-                "border" => {
-                    let width = element
-                        .attribute("border-width")
-                        .map_or_else(|| "1".to_owned(), |found| self.value(found));
-                    let shape = element.attribute("radius").map_or_else(
-                        || "Rectangle()".to_owned(),
-                        |radius| format!("RoundedRectangle(cornerRadius: {})", self.value(radius)),
-                    );
-                    out.push(format!(
-                        ".overlay({shape}.stroke({}, lineWidth: {width}))",
-                        self.value(attribute)
-                    ));
-                }
+                "border" => out.push(self.bordered(element, attribute)),
                 "opacity" => out.push(format!(".opacity({})", self.value(attribute))),
                 // Where it is drawn relative to where the layout put it, and the depth under it.
                 // Both axes of a nudge ride one modifier, so the first of them writes it.

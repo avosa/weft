@@ -458,8 +458,10 @@ fn modifier_name(name: &str) -> Option<&'static str> {
         "padding-x" => Some("padding-x"),
         "padding-y" => Some("padding-y"),
         "border" => Some("border"),
-        // The width rides with the colour it draws, so it is never an argument of its own.
+        // The width it is drawn at and how long each dash is both ride with the colour they
+        // draw, so neither is ever a modifier of its own.
         "border-width" => Some("border-width"),
+        "border-dash" => Some("border-dash"),
         "background" => Some("background"),
         "opacity" => Some("alpha"),
         "rotation" => Some("rotate"),
@@ -508,7 +510,7 @@ fn modifier_chain(element: &Element) -> Vec<String> {
         let Some(modifier) = modifier_name(&attribute.name) else {
             continue;
         };
-        if modifier == "border-width" {
+        if modifier == "border-width" || modifier == "border-dash" {
             continue;
         }
         // Both axes of a nudge ride one modifier, and so do the three parts of a shadow, so each
@@ -567,8 +569,7 @@ fn modifier_chain(element: &Element) -> Vec<String> {
                      ambientColor = {colour}, spotColor = {colour})"
                 )
             }
-            // Compose puts the width first and the colour second.
-            "border" => format!(".border({}.dp, {written})", border_width(element)),
+            "border" => bordered(element, &written),
             side if side.starts_with("padding-") => {
                 format!(".padding({} = {written})", kotlin_edge(side))
             }
@@ -618,6 +619,24 @@ fn written(value: &Responsive<Value>) -> String {
 }
 
 /// The hairline's width, which rides with the colour rather than standing on its own.
+/// A hairline, which Compose puts the width before the colour of.
+///
+/// Compose's own edge is solid, so a dashed one is the drawn edge the support file holds, and it
+/// takes the corner it follows as well.
+fn bordered(element: &Element, colour: &str) -> String {
+    let width = border_width(element);
+    match element.attribute("border-dash") {
+        Some(dash) => format!(
+            ".weftDashedBorder({width}.dp, {colour}, {}, {}.dp)",
+            element
+                .attribute("radius")
+                .map_or_else(|| "0.dp".to_owned(), |radius| written(&radius.value)),
+            written(&dash.value)
+        ),
+        None => format!(".border({width}.dp, {colour})"),
+    }
+}
+
 fn border_width(element: &Element) -> String {
     element
         .attribute("border-width")

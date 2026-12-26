@@ -417,11 +417,23 @@ fn modifiers(element: &Element) -> Vec<String> {
             "shadow" => shadowed(element),
             "aspect" => format!(".aspectRatio({written}, contentMode: .fill)"),
             "radius" => format!(".clipShape(.rect(cornerRadius: {written}))"),
-            "border" => format!(".weftBorder({written}, width: {})", border_width(element)),
+            "border" => format!(
+                ".weftBorder({written}, {}{})",
+                border_width(element),
+                // How long each dash is rides the edge, after its width.
+                element
+                    .attribute("border-dash")
+                    .map_or_else(String::new, |dash| format!(
+                        ", {}",
+                        self::written(&dash.value)
+                    ))
+            ),
             // The width rides with the colour it draws, and the value a motion follows rides
             // with the motion itself.
             // Each of these rides with the attribute it belongs to, so none is written twice.
-            "border-width" | "motion-value" | "shadow-radius" | "nudge-y" => String::new(),
+            "border-width" | "border-dash" | "motion-value" | "shadow-radius" | "nudge-y" => {
+                String::new()
+            }
             other => format!(".{}({written})", emit::lower_camel(other)),
         });
     }

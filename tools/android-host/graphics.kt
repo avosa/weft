@@ -24,3 +24,10 @@ class Brush {
 
 /** A plain rectangle, which is the shape a shadow takes under something with no corners. */
 object RectangleShape
+
+/** How a drawn line is broken up, which is what makes an edge dashed. */
+class PathEffect {
+    companion object {
+        fun dashPathEffect(intervals: FloatArray, phase: Float = 0f): PathEffect = PathEffect()
+    }
+}

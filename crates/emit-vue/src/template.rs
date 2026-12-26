@@ -487,13 +487,21 @@ impl Template<'_> {
             .attribute("border-width")
             .map_or_else(|| "1".to_owned(), Self::value);
         let colour = Self::value(attribute);
+        // An edge drawn in dashes says the shape of something that is not there yet. CSS takes
+        // the dash as a style rather than a length, so how long each dash is rides a second
+        // property the browser reads off the same edge.
+        let kind = if element.attribute("border-dash").is_some() {
+            "dashed"
+        } else {
+            "solid"
+        };
         if width.chars().all(|c| c.is_ascii_digit())
             && colour.starts_with('\'')
             && colour.ends_with('\'')
         {
-            format!("'border': '{width}px solid {}'", colour.trim_matches('\''))
+            format!("'border': '{width}px {kind} {}'", colour.trim_matches('\''))
         } else {
-            format!("'border': `${{{width}}}px solid ${{{colour}}}`")
+            format!("'border': `${{{width}}}px {kind} ${{{colour}}}`")
         }
     }
 
@@ -518,7 +526,8 @@ impl Template<'_> {
                 // which way a scroll goes is already the class it carries.
                 (
                     _,
-                    "slot" | "key" | "index" | "border-width" | "motion-value" | "shadow-radius",
+                    "slot" | "key" | "index" | "border-width" | "border-dash" | "motion-value"
+                    | "shadow-radius",
                 )
                 | (true, "axis" | "anchor") => {}
 

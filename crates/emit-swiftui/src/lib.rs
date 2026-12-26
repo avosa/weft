@@ -391,7 +391,10 @@ impl SwiftUi {
             // starts for somebody who asked for less movement.
             for state in &component.state {
                 let ir::Expr::Turn {
-                    duration, turning, ..
+                    duration,
+                    turning,
+                    after,
+                    ..
                 } = &state.initial
                 else {
                     continue;
@@ -400,8 +403,12 @@ impl SwiftUi {
                     w.line("guard !weftStillPreferred else { return }");
                     w.block(
                         format!(
-                            "withAnimation({}) {{",
-                            swift_turn(*turning, &expr::write(duration))
+                            "withAnimation({}{}) {{",
+                            swift_turn(*turning, &expr::write(duration)),
+                            match after {
+                                Some(after) => format!(".delay({})", expr::write(after)),
+                                None => String::new(),
+                            }
                         ),
                         "}",
                         |w| {

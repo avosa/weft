@@ -26,3 +26,19 @@ fun Modifier.shadow(
 
 /** Turned once and left there, in degrees clockwise. */
 fun Modifier.rotate(degrees: Float): Modifier = this
+
+/** What a dashed edge is drawn inside: the scope a modifier draws behind an element with. */
+class DrawScope {
+    fun Dp.toPx(): Float = 0f
+
+    fun drawRoundRect(
+        color: Color,
+        cornerRadius: androidx.compose.ui.geometry.CornerRadius =
+            androidx.compose.ui.geometry.CornerRadius(0f),
+        style: androidx.compose.ui.graphics.drawscope.Stroke =
+            androidx.compose.ui.graphics.drawscope.Stroke(),
+    ) {
+    }
+}
+
+fun Modifier.drawBehind(block: DrawScope.() -> Unit): Modifier = this

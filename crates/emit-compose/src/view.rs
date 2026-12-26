@@ -746,10 +746,23 @@ impl View<'_> {
                     || "RectangleShape".to_owned(),
                     |radius| format!("RoundedCornerShape({})", self.value(radius)),
                 );
-            parts.push(format!(
-                ".border({width}.dp, {}, {shape})",
-                self.value(border)
-            ));
+            // An edge drawn in dashes is drawn rather than set, which the support file holds.
+            if let Some(dash) = element.attribute("border-dash") {
+                let corner = element
+                    .attribute("radius")
+                    .or(element.attribute("corner-radius"))
+                    .map_or_else(|| "0".to_owned(), |radius| self.value(radius));
+                parts.push(format!(
+                    ".weftDashedBorder({width}.dp, {}, {corner}, {}.dp)",
+                    self.value(border),
+                    self.value(dash)
+                ));
+            } else {
+                parts.push(format!(
+                    ".border({width}.dp, {}, {shape})",
+                    self.value(border)
+                ));
+            }
         }
         parts.extend(self.placed(element));
         if let Some(opacity) = element.attribute("opacity") {

@@ -641,6 +641,7 @@ impl View<'_> {
                         });
                     }
                 }
+                "weftDashedBorder" => self.dashed(element, &link)?,
                 "semantics" => self.semantics(element, &link)?,
                 "clearAndSetSemantics" => element.a11y.hidden = true,
                 // The platform minimum, which every emitter writes itself.
@@ -927,6 +928,25 @@ impl View<'_> {
             }
         }
         node
+    }
+
+    /// An edge drawn in dashes, which Compose draws rather than sets: the width, the colour, the
+    /// corner it follows and how long each dash is.
+    ///
+    /// The corner is the element's own, which the clip around it has already said, so that
+    /// argument says nothing new here.
+    fn dashed(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
+        for (at, name) in [(0, "border-width"), (1, "border"), (3, "border-dash")] {
+            let Some(argument) = link.arguments.get(at) else {
+                continue;
+            };
+            element.attributes.push(Attribute {
+                name: name.to_owned(),
+                value: self.responsive(*argument)?,
+                span: link.span,
+            });
+        }
+        Ok(())
     }
 
     /// The accessibility properties a `semantics` block sets.

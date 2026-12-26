@@ -10,8 +10,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+
+/**
+ * An edge drawn in dashes of the given length, in the same shape the corners have. A solid edge
+ * says a thing is there; a dashed one says the shape of what is coming.
+ */
+fun Modifier.weftDashedBorder(
+    width: Dp,
+    colour: Color,
+    corner: Dp,
+    dash: Dp,
+): Modifier = drawBehind {
+    val line = width.toPx()
+    val step = dash.toPx()
+    drawRoundRect(
+        color = colour,
+        cornerRadius = CornerRadius(corner.toPx()),
+        style = Stroke(
+            width = line,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(step, step)),
+        ),
+    )
+}
 
 /**
  * The appearance in force. A preview sets it explicitly; everywhere else it follows the system,

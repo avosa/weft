@@ -233,11 +233,18 @@ impl Vue {
             // A value that keeps turning is read from the page's own clock, which holds it still
             // for somebody who asked for less movement.
             if let ir::Expr::Turn {
-                duration, turning, ..
+                duration,
+                turning,
+                after,
+                ..
             } = &state.initial
             {
+                let waited = match after {
+                    Some(after) => format!(", {}", expr::write(after)),
+                    None => String::new(),
+                };
                 w.line(format!(
-                    "const {} = useWeftLoop({}, '{}')",
+                    "const {} = useWeftLoop({}, '{}'{waited})",
                     state.name,
                     expr::write(duration),
                     Self::turning_word(*turning)

@@ -562,17 +562,29 @@ fn turning(property: Node<'_>, span: Span, path: &Path) -> Result<Expr, Diagnost
         .as_ref()
         .and_then(|call| turning_of(call.text().trim_start()))
         .unwrap_or_default();
-    let argument = call
-        .and_then(|call| call.find("value_argument"))
-        .ok_or_else(|| {
-            Diagnostic::error(Code::StateTypeUnsupported)
-                .message("a loop is not told how long one turn takes")
-                .at(path, span, "here")
-                .help("write `val phase = weftLoop(WeftDuration.settle)`")
-        })?;
+    // How long one turn takes, and after it how long it waits before the first one.
+    let given: Vec<Node<'_>> = call
+        .and_then(|call| call.find("value_arguments"))
+        .map(|arguments| arguments.children_of("value_argument"))
+        .unwrap_or_default();
+    let argument = given.first().copied().ok_or_else(|| {
+        Diagnostic::error(Code::StateTypeUnsupported)
+            .message("a turn is not told how long one turn takes")
+            .at(path, span, "here")
+            .help("write `val phase = weftLoop(WeftDuration.settle)`")
+    })?;
+    let after = match given.get(1) {
+        Some(node) => Some(Box::new(expr::read(
+            *node,
+            &read_tree::Scope::default(),
+            path,
+        )?)),
+        None => None,
+    };
     expr::read(argument, &read_tree::Scope::default(), path).map(|duration| Expr::Turn {
         duration: Box::new(duration),
         turning: which,
+        after,
         span,
     })
 }
