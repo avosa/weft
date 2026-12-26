@@ -21,12 +21,6 @@ struct Named<Mark: View, Trailing: View>: View {
     }
 }
 
-extension Named where Mark == EmptyView, Trailing == EmptyView {
-    init(title: String) {
-        self.init(title: title, mark: { EmptyView() }, trailing: { EmptyView() })
-    }
-}
-
 // Previews at every width class, in both appearances. A component that only looks right on a
 // phone fails here before it fails on a tablet.
 #if DEBUG

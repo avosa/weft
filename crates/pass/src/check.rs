@@ -563,6 +563,43 @@ impl Checker<'_> {
     }
 
     /// Check one element: what it is, what it takes, and what it tells a screen reader.
+    /// What an adapter takes, where its declaration says.
+    ///
+    /// Weft cannot read a hand-written signature, so an adapter that declares nothing is taken at
+    /// its word. One that says what it takes has what it is handed checked against that, rather
+    /// than producing a call the platform's own compiler then refuses.
+    fn check_adapter_arguments(&mut self, name: &str, element: &Element) {
+        if self.siblings.iter().any(|sibling| sibling.name == *name) {
+            return;
+        }
+        let Some(adapter) = self.adapters.get(name) else {
+            return;
+        };
+        if adapter.takes.is_empty() {
+            return;
+        }
+        let takes = adapter.takes.clone();
+        for attribute in &element.attributes {
+            if ir::placement(&attribute.name) || takes.contains(&attribute.name) {
+                continue;
+            }
+            let diagnostic = Diagnostic::error(Code::AdapterArgumentUnknown)
+                .message(format!(
+                    "`{name}` is not given `{}` by anything that declares it",
+                    attribute.name
+                ))
+                .at(self.path(), attribute.span, "handed here");
+            let diagnostic = match diag::closest(&attribute.name, takes.iter().map(String::as_str)) {
+                Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+                None => diagnostic.help(format!(
+                    "`{name}` takes {}; say the rest around it, in a box of its own",
+                    takes.join(", ")
+                )),
+            };
+            self.diagnostics.push(diagnostic);
+        }
+    }
+
     fn check_element(&mut self, element: &Element, parent: Option<Primitive>) {
         self.check_keywords(element);
         match &element.kind {
@@ -572,6 +609,7 @@ impl Checker<'_> {
                 if let Some(sibling) = sibling {
                     self.check_use_of(sibling, element);
                 }
+                self.check_adapter_arguments(name, element);
                 if sibling.is_none() && !self.adapters.contains(name) {
                     let known: Vec<&str> = self
                         .adapters

@@ -45,6 +45,15 @@ pub struct Adapter {
     /// What the component is for, carried into the generated code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
+    /// What it takes, where the declaration says.
+    ///
+    /// An adapter is written by hand on each platform, so Weft cannot read its signature — but a
+    /// declaration can say what it takes, and then a component handing it anything else is a
+    /// diagnostic rather than generated code that does not compile. An adapter that declares
+    /// nothing is taken at its word and checked by the platform's own compiler, which is where
+    /// every adapter started.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub takes: Vec<String>,
     /// The symbol to write on each target.
     #[serde(flatten)]
     symbols: BTreeMap<Target, String>,
@@ -55,6 +64,7 @@ impl Adapter {
     pub fn new(kind: Kind) -> Self {
         Self {
             kind,
+            takes: Vec::new(),
             doc: None,
             symbols: BTreeMap::new(),
         }

@@ -126,23 +126,28 @@ impl Emitter for SwiftUi {
         }
         // A component that draws a caller's children is generic over whatever they pass, which is
         // how every container in `SwiftUI` is written.
-        let slots = component.slot_names();
-        let head = if !slots.is_empty() {
-            // Each named slot is generic over whatever the caller puts in it, so one slot holding
-            // a label and another holding a button stay two different types.
-            let parameters: Vec<String> = slots
+        // Each slot is generic over whatever the caller puts in it, so one slot holding a label and
+        // another holding a button stay two different types. A component can take both a nameless
+        // slot and named ones — a pile names its mark and fills a slot per face — so both are
+        // declared rather than one standing for the other.
+        let mut parameters: Vec<String> = Vec::new();
+        if component.takes_content() {
+            parameters.push("Content: View".to_owned());
+        }
+        parameters.extend(
+            component
+                .slot_names()
                 .iter()
-                .map(|name| format!("{}: View", generic_of(name)))
-                .collect();
+                .map(|name| format!("{}: View", generic_of(name))),
+        );
+        let head = if parameters.is_empty() {
+            format!("struct {}: View {{", component.name)
+        } else {
             format!(
                 "struct {}<{}>: View {{",
                 component.name,
                 parameters.join(", ")
             )
-        } else if component.takes_content() {
-            format!("struct {}<Content: View>: View {{", component.name)
-        } else {
-            format!("struct {}: View {{", component.name)
         };
         w.block(head, "}", |w| {
             Self::signature(w, component);
@@ -217,17 +222,7 @@ impl SwiftUi {
                 ignoring(event.params.len())
             ));
         }
-        let slots = component.slot_names();
-        if !slots.is_empty() {
-            // One property per named slot, each built the way every `SwiftUI` container takes its
-            // children.
-            for name in &slots {
-                w.line(format!(
-                    "@ViewBuilder var {name}: () -> {}",
-                    generic_of(name)
-                ));
-            }
-        } else if component.takes_content() {
+        if component.takes_content() {
             // The children a caller passes, built the way every `SwiftUI` container takes them.
             // A slot drawn once per item is handed which item it is drawing.
             if component.content_takes_index() {
@@ -235,6 +230,14 @@ impl SwiftUi {
             } else {
                 w.line("@ViewBuilder var content: Content");
             }
+        }
+        // One property per named slot, each built the way every `SwiftUI` container takes its
+        // children.
+        for name in &component.slot_names() {
+            w.line(format!(
+                "@ViewBuilder var {name}: () -> {}",
+                generic_of(name)
+            ));
         }
     }
 

@@ -88,6 +88,14 @@ codes! {
          protocol each platform implements.\n\nThis declaration could not be read, says nothing \
          about what it is for, or names a type Weft does not write.";
 
+    AdapterArgumentUnknown = 10, "an adapter is handed something it does not take",
+        "An adapter is written by hand on each platform, so Weft cannot read its signature. A \
+         declaration that says what it takes gets what it is handed checked against that, \
+         instead of producing a call the platform's own compiler then refuses.\n\nWhat is said \
+         around an element — where it sits, how big it is, what it is padded by — is never an \
+         argument, so a ground or a corner on an adapter belongs to a box around it rather than \
+         to the adapter itself.";
+
     // Reading a source file.
     SyntaxError = 100, "this file could not be parsed",
         "The authoring language's own parser rejected this file, so Weft never reached the \
