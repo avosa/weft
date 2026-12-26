@@ -67,6 +67,8 @@ pub struct Audit {
     files: usize,
     /// Which directory each view came from, so duplication can name the clients.
     roots: BTreeMap<PathBuf, String>,
+    /// Every name the project's adapters claim, which is meant to be written once per client.
+    adapters: BTreeSet<String>,
 }
 
 impl Audit {
@@ -179,7 +181,10 @@ impl Audit {
         let shared = self.shared();
         let mut seen: Vec<(&str, &str)> = Vec::new();
         for view in &self.views {
-            if view.kind == Kind::Weft || shared.contains(view.name.as_str()) {
+            if view.kind == Kind::Weft
+                || shared.contains(view.name.as_str())
+                || self.adapters.contains(view.name.as_str())
+            {
                 continue;
             }
             let Some(root) = self.root_of(&view.path) else {
@@ -246,6 +251,10 @@ impl Audit {
             // platform's by the division Weft draws, so it will never be one definition and
             // listing it as work is listing work nobody should do.
             if view.kind == Kind::Platform {
+                continue;
+            }
+            // An adapter is meant to be written once per client; that is what an adapter is for.
+            if self.adapters.contains(view.name.as_str()) {
                 continue;
             }
             // A view that draws a shared component is the mapping between the app's own data and
@@ -323,6 +332,11 @@ const FEEL: [(&str, &str); 6] = [
 pub fn audit(directories: &[(PathBuf, String)], language: Option<&Language>) -> Audit {
     let registry = registry::build();
     let mut audit = Audit::default();
+    // A project says what its adapters are, and an adapter is meant to be written once per
+    // client, so those names are read before anything is counted as written twice.
+    for (directory, _) in directories {
+        audit.adapters.extend(adapter_names(directory));
+    }
     for (directory, name) in directories {
         audit.roots.insert(directory.clone(), name.clone());
         let mut found = Vec::new();
@@ -408,6 +422,74 @@ pub fn audit(directories: &[(PathBuf, String)], language: Option<&Language>) -> 
         }
     }
     audit
+}
+
+/// Every name a project's adapters claim: the adapter itself and the symbol each target maps it
+/// to, as that target writes it.
+///
+/// An adapter is meant to be written once per client — that is the whole point of one — so its
+/// implementations are the architecture working, not duplication. A project writes them down, so
+/// the audit reads them rather than guessing.
+fn adapter_names(start: &Path) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut quiet = Report::new();
+    // A codebase keeps its Weft project beside its clients as often as above them: the audit is
+    // pointed at `ios` and `android`, and the project is their sibling. So each directory above
+    // is asked, and each of its own children too.
+    let mut tried: Vec<PathBuf> = vec![start.to_path_buf()];
+    for parent in start.ancestors() {
+        let Ok(entries) = std::fs::read_dir(parent) else {
+            continue;
+        };
+        for entry in entries.filter_map(Result::ok) {
+            let path = entry.path();
+            if path.join("weft.config").is_file() {
+                tried.push(path);
+            }
+        }
+    }
+    let Some(project) = tried
+        .iter()
+        .find_map(|held| config::load(held, &config::Defaults::default(), &mut quiet))
+    else {
+        return out;
+    };
+    let directory = project.root.join(&project.config.project.adapters);
+    let Ok(entries) = std::fs::read_dir(&directory) else {
+        return out;
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+        if path.extension().is_none_or(|held| held != "toml") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        for line in text.lines() {
+            let line = line.trim();
+            // A table names the adapter; a target line names what that target calls it, which is
+            // the view a client actually holds.
+            if let Some(name) = line
+                .strip_prefix('[')
+                .and_then(|rest| rest.strip_suffix(']'))
+            {
+                out.insert(name.to_owned());
+            } else if let Some((_, symbol)) = line.split_once(" = ") {
+                let symbol = symbol.trim().trim_matches('"');
+                if let Some(last) = symbol
+                    .rsplit(['.', '/'])
+                    .next()
+                    .map(|held| held.trim_end_matches(".vue"))
+                    && !last.is_empty()
+                    && last.starts_with(|first: char| first.is_ascii_uppercase())
+                {
+                    out.insert(last.to_owned());
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Every name a view reaches for, read as the words it calls with a capital letter in front of a
