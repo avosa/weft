@@ -6,3 +6,32 @@ package androidx.compose.animation.core
 class FiniteAnimationSpec<T>
 
 fun <T> tween(durationMillis: Int = 0): FiniteAnimationSpec<T> = FiniteAnimationSpec()
+
+/** How a change repeats. Weft writes one that restarts rather than reversing. */
+enum class RepeatMode { Restart, Reverse }
+
+/** A spec that never finishes, which is what a value going round is made of. */
+class InfiniteRepeatableSpec<T>
+
+fun <T> infiniteRepeatable(
+    animation: FiniteAnimationSpec<T>,
+    repeatMode: RepeatMode = RepeatMode.Restart,
+): InfiniteRepeatableSpec<T> = InfiniteRepeatableSpec()
+
+/** A value a transition hands back, read through `value`. */
+class State<T>(val value: T)
+
+/** The endless transition a composable keeps while it is drawn. */
+class InfiniteTransition
+
+/** Compose reads a turning value off the transition, which is why it is imported by name. */
+@androidx.compose.runtime.Composable
+fun InfiniteTransition.animateFloat(
+    initialValue: Float,
+    targetValue: Float,
+    animationSpec: InfiniteRepeatableSpec<Float>,
+    label: String = "",
+): State<Float> = State(initialValue)
+
+@androidx.compose.runtime.Composable
+fun rememberInfiniteTransition(label: String = ""): InfiniteTransition = InfiniteTransition()

@@ -234,7 +234,71 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     window_width_reader(&mut w);
     w.blank();
     still_preferred(&mut w);
+    w.blank();
+    turning(&mut w);
     w.finish()
+}
+
+/// A value that goes from nothing to one over a length of time and begins again, for as long as
+/// the page holds it. A loading sweep and a pulsing dot are the same thing: one number going
+/// round, with the arrangement reading it.
+fn turning(w: &mut Writer) {
+    w.line(
+        "/** How long a length of time is in milliseconds, given the way a token writes one: a \
+         custom property to look up, or a time with its unit. */",
+    );
+    w.block(
+        "function weftMilliseconds(written: string): number {",
+        "}",
+        |w| {
+            w.line("const named = written.trim().match(/^var\\((--[^),]+)/)");
+            w.block("const value = named", "", |w| {
+                w.line(
+                "? getComputedStyle(document.documentElement).getPropertyValue(named[1]).trim()",
+            );
+                w.line(": written.trim()");
+            });
+            w.line("const number = Number.parseFloat(value)");
+            w.line("if (Number.isNaN(number)) return 0");
+            w.line("return value.endsWith('ms') ? number : number * 1000");
+        },
+    );
+    w.blank();
+    w.line(
+        "/** A number going from 0 to 1 over the given time, again and again. It stays at 0 \
+         for somebody who asked for less movement. */",
+    );
+    w.block(
+        "export function useWeftLoop(duration: string | number): Ref<number> {",
+        "}",
+        |w| {
+            w.line("const turn = ref(0)");
+            w.line("let frame = 0");
+            w.line("let started = 0");
+            w.line("let length = 0");
+            w.blank();
+            w.block("const step = (now: number) => {", "}", |w| {
+                w.line("if (started === 0) started = now");
+                w.line("turn.value = ((now - started) % length) / length");
+                w.line("frame = requestAnimationFrame(step)");
+            });
+            w.blank();
+            w.block("onMounted(() => {", "})", |w| {
+                w.line("if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return");
+                w.line(
+                    "length = Math.max(typeof duration === 'number' ? duration * 1000 : \
+                     weftMilliseconds(duration), 1)",
+                );
+                w.line("frame = requestAnimationFrame(step)");
+            });
+            w.blank();
+            w.block("onUnmounted(() => {", "})", |w| {
+                w.line("if (frame !== 0) cancelAnimationFrame(frame)");
+            });
+            w.blank();
+            w.line("return turn");
+        },
+    );
 }
 
 /// Whether the person using the browser asked for less movement. Weft carries motion, so it

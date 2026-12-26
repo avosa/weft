@@ -320,6 +320,12 @@ impl SwiftUi {
     /// Local state and derived values.
     fn state(w: &mut Writer, component: &Component) {
         for state in &component.state {
+            // A value that keeps turning starts where a turn starts; what moves it is written on
+            // the body, because SwiftUI animates a change rather than a view.
+            if let ir::Expr::Loop { .. } = state.initial {
+                w.line(format!("@State private var {} = 0.0", state.name));
+                continue;
+            }
             // State that starts empty says nothing about what it will hold, so the type is
             // written beside it. State that starts from a value already says it.
             let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
@@ -373,10 +379,34 @@ impl SwiftUi {
                     view.node(w, &component.body);
                 }
             };
-            if responsive {
-                w.block("WeftWidthReader { weftWidth in", "}", inner);
-            } else {
-                inner(w);
+            let turning = |w: &mut Writer| {
+                if responsive {
+                    w.block("WeftWidthReader { weftWidth in", "}", inner);
+                } else {
+                    inner(w);
+                }
+            };
+            turning(w);
+            // A value that keeps turning is set going once the view appears, and left where it
+            // starts for somebody who asked for less movement.
+            for state in &component.state {
+                let ir::Expr::Loop { duration, .. } = &state.initial else {
+                    continue;
+                };
+                w.block(".onAppear {", "}", |w| {
+                    w.line("guard !weftStillPreferred else { return }");
+                    w.block(
+                        format!(
+                            "withAnimation(.linear(duration: {}).repeatForever(autoreverses: \
+                             false)) {{",
+                            expr::write(duration)
+                        ),
+                        "}",
+                        |w| {
+                            w.line(format!("{} = 1", state.name));
+                        },
+                    );
+                });
             }
         });
     }

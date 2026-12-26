@@ -20,7 +20,12 @@ pub fn write(expr: &Expr) -> String {
             items.iter().map(write).collect::<Vec<_>>().join(", ")
         ),
         Expr::Inset { edge, .. } => format!("weftSafe{}", emit::upper_camel(edge)),
+        // The value itself is declared beside the component, so where it is read it is a name.
         Expr::StillPreferred { .. } => "weftStillPreferred".to_owned(),
+        // A loop is what a piece of state starts as, and the state is written with the
+        // platform's own repeating animation; where it is read, it is read by its own name. This
+        // is the value before the first turn, which is where a loop begins.
+        Expr::Loop { .. } => "0".to_owned(),
         Expr::Translation { key, holes, .. } => {
             let key = quoted(key);
             if holes.is_empty() {

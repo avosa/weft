@@ -24,7 +24,12 @@ pub fn write(expr: &Expr) -> String {
         // variable is a string where it stands: a style binding is a JavaScript object, and a
         // bare `var(...)` there is a call to a function nobody wrote.
         Expr::Inset { edge, .. } => single_quoted(&format!("var(--weft-safe-{edge})")),
+        // The value itself is declared beside the component, so where it is read it is a name.
         Expr::StillPreferred { .. } => "weftStillPreferred".to_owned(),
+        // A loop is what a piece of state starts as, and the state is written with the
+        // platform's own repeating animation; where it is read, it is read by its own name. This
+        // is the value before the first turn, which is where a loop begins.
+        Expr::Loop { .. } => "0".to_owned(),
         Expr::Translation { key, holes, .. } => {
             let key = single_quoted(key);
             if holes.is_empty() {

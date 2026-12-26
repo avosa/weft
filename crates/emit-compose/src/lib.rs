@@ -242,6 +242,30 @@ impl Compose {
     /// Local state and derived values.
     fn state(w: &mut Writer, component: &Component) {
         for state in &component.state {
+            // A value that keeps turning is Compose's own endless transition, which hands back
+            // where the turn has got to. Somebody who asked for less movement is given the value
+            // at rest instead, so nothing on the screen moves.
+            if let ir::Expr::Loop { duration, .. } = &state.initial {
+                let span = expr::write(duration);
+                w.line(format!(
+                    "val {} = if (weftStillPreferred) 0.0 else",
+                    state.name
+                ));
+                w.indented(|w| {
+                    w.line("rememberInfiniteTransition(label = \"turn\").animateFloat(");
+                    w.indented(|w| {
+                        w.line("initialValue = 0f,");
+                        w.line("targetValue = 1f,");
+                        w.line(format!(
+                            "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
+                             RepeatMode.Restart),"
+                        ));
+                        w.line("label = \"turn\",");
+                    });
+                    w.line(").value.toDouble()");
+                });
+                continue;
+            }
             // State that starts empty says nothing about what it will hold, so the type is
             // written on the call. State that starts from a value already says it.
             let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
@@ -523,6 +547,25 @@ const MOTION_IMPORTS: [&str; 5] = [
     "androidx.compose.animation.togetherWith",
 ];
 
+/// What Compose's own endless transition brings with it, for a component that keeps a value
+/// turning. Nothing, for one that does not.
+fn turning_imports(component: &Component) -> &'static [&'static str] {
+    if component
+        .state
+        .iter()
+        .any(|state| matches!(state.initial, ir::Expr::Loop { .. }))
+    {
+        return &[
+            "androidx.compose.animation.core.RepeatMode",
+            "androidx.compose.animation.core.animateFloat",
+            "androidx.compose.animation.core.infiniteRepeatable",
+            "androidx.compose.animation.core.rememberInfiniteTransition",
+            "androidx.compose.animation.core.tween",
+        ];
+    }
+    &[]
+}
+
 fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     use ir::Primitive;
 
@@ -596,6 +639,9 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         {
             add(import);
         }
+    }
+    for import in turning_imports(component) {
+        add(import);
     }
     // A spacer in a box fills it, which is a layout modifier of its own.
     if spacer_in_box(component) {

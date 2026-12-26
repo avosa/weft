@@ -119,3 +119,41 @@ export function useWeftStillPreferred(): Ref<boolean> {
 
   return current
 }
+
+/** How long a length of time is in milliseconds, given the way a token writes one: a custom property to look up, or a time with its unit. */
+function weftMilliseconds(written: string): number {
+  const named = written.trim().match(/^var\((--[^),]+)/)
+  const value = named
+    ? getComputedStyle(document.documentElement).getPropertyValue(named[1]).trim()
+    : written.trim()
+
+  const number = Number.parseFloat(value)
+  if (Number.isNaN(number)) return 0
+  return value.endsWith('ms') ? number : number * 1000
+}
+
+/** A number going from 0 to 1 over the given time, again and again. It stays at 0 for somebody who asked for less movement. */
+export function useWeftLoop(duration: string | number): Ref<number> {
+  const turn = ref(0)
+  let frame = 0
+  let started = 0
+  let length = 0
+
+  const step = (now: number) => {
+    if (started === 0) started = now
+    turn.value = ((now - started) % length) / length
+    frame = requestAnimationFrame(step)
+  }
+
+  onMounted(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    length = Math.max(typeof duration === 'number' ? duration * 1000 : weftMilliseconds(duration), 1)
+    frame = requestAnimationFrame(step)
+  })
+
+  onUnmounted(() => {
+    if (frame !== 0) cancelAnimationFrame(frame)
+  })
+
+  return turn
+}

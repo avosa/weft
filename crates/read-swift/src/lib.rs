@@ -280,10 +280,22 @@ fn read_state(
     report: &mut Report,
 ) {
     let span = property.span();
-    let initial = property
-        .children()
-        .into_iter()
-        .find_map(|child| literal(child, span));
+    // A loop is what a value starts as when it is to keep turning: `weftLoop(WeftDuration.settle)`
+    // is a number going from nothing to one over that time, again and again.
+    let turned = match turning(property, span, path) {
+        Some(Ok(expr)) => Some(expr),
+        Some(Err(problem)) => {
+            report.push(problem);
+            return;
+        }
+        None => None,
+    };
+    let initial = turned.or_else(|| {
+        property
+            .children()
+            .into_iter()
+            .find_map(|child| literal(child, span))
+    });
     let Some(initial) = initial else {
         report.push(
             Diagnostic::error(Code::StateTypeUnsupported)
@@ -295,7 +307,8 @@ fn read_state(
     };
     let ty = match &initial {
         Expr::Int { .. } => Type::Int,
-        Expr::Number { .. } => Type::Number,
+        // A turn of a loop is a share of the way round, from nothing to one.
+        Expr::Number { .. } | Expr::Loop { .. } => Type::Number,
         Expr::Text { .. } => Type::Text,
         // Nothing says nothing about what the value will hold, so the annotation is what says it:
         // `@State private var theyAreHere: Bool? = nil`.
@@ -493,6 +506,29 @@ fn token(node: Node<'_>, span: Span) -> Option<Expr> {
         token: ir::TokenRef::new(kind, rest.to_owned()),
         span,
     })
+}
+
+/// `weftLoop(d)` where a value starts, which is a loop rather than a starting number.
+fn turning(property: Node<'_>, span: Span, path: &Path) -> Option<Result<Expr, Diagnostic>> {
+    let call = property
+        .find_all("call_expression")
+        .into_iter()
+        .find(|call| call.text().trim_start().starts_with("weftLoop("))?;
+    let Some(argument) = call
+        .find("value_argument")
+        .or_else(|| call.find("value_arguments"))
+    else {
+        return Some(Err(Diagnostic::error(Code::StateTypeUnsupported)
+            .message("a loop is not told how long one turn takes")
+            .at(path, span, "here")
+            .help("write `weftLoop(WeftDuration.settle)`")));
+    };
+    Some(
+        expr::read(argument, &Scope::default(), path).map(|duration| Expr::Loop {
+            duration: Box::new(duration),
+            span,
+        }),
+    )
 }
 
 fn literal(node: Node<'_>, span: Span) -> Option<Expr> {

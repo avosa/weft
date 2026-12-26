@@ -51,6 +51,15 @@ pub fn write(component: &Component) -> String {
             out.line("val weftFixedLayout = true");
         }
         for state in &component.state {
+            // A value that keeps turning is the loop itself, not a value held in a box.
+            if let ir::Expr::Loop { .. } = state.initial {
+                out.line(format!(
+                    "val {} = {}",
+                    state.name,
+                    expression(&state.initial, KOTLIN)
+                ));
+                continue;
+            }
             // State that starts empty says nothing about what it will hold, so the type is
             // written on the call. State that starts from a value already says it.
             let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {

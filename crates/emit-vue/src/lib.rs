@@ -172,7 +172,11 @@ impl Vue {
         }
         let window = component.reads_window_width();
         let still = component.reads_still_preferred();
-        if responsive || window || still {
+        let turning = component
+            .state
+            .iter()
+            .any(|state| matches!(state.initial, ir::Expr::Loop { .. }));
+        if responsive || window || still || turning {
             let mut helpers: Vec<&str> = Vec::new();
             if responsive {
                 helpers.push("useWeftWidth");
@@ -182,6 +186,9 @@ impl Vue {
             }
             if still {
                 helpers.push("useWeftStillPreferred");
+            }
+            if turning {
+                helpers.push("useWeftLoop");
             }
             if responsive {
                 helpers.push("weftPick");
@@ -208,6 +215,34 @@ impl Vue {
             || !kinds.is_empty()
         {
             w.blank();
+        }
+    }
+
+    /// Every piece of local state, each declared the way what it holds asks for.
+    fn state(w: &mut Writer, component: &ir::Component) {
+        for state in &component.state {
+            // A value that keeps turning is read from the page's own clock, which holds it still
+            // for somebody who asked for less movement.
+            if let ir::Expr::Loop { duration, .. } = &state.initial {
+                w.line(format!(
+                    "const {} = useWeftLoop({})",
+                    state.name,
+                    expr::write(duration)
+                ));
+                continue;
+            }
+            // State that starts empty says nothing about what it will hold, so the type is
+            // written on the call. State that starts from a value already says it.
+            let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+                format!("<{}>", ts_type(&state.ty))
+            } else {
+                String::new()
+            };
+            w.line(format!(
+                "const {} = ref{held}({})",
+                state.name,
+                expr::write(&state.initial)
+            ));
         }
     }
 
@@ -296,20 +331,7 @@ impl Vue {
             w.line("}>()");
         }
 
-        for state in &component.state {
-            // State that starts empty says nothing about what it will hold, so the type is
-            // written on the call. State that starts from a value already says it.
-            let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
-                format!("<{}>", ts_type(&state.ty))
-            } else {
-                String::new()
-            };
-            w.line(format!(
-                "const {} = ref{held}({})",
-                state.name,
-                expr::write(&state.initial)
-            ));
-        }
+        Self::state(w, component);
         for computed in &component.computed {
             w.line(format!(
                 "const {} = computed(() => {})",
