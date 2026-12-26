@@ -292,7 +292,10 @@ fn generated(text: &str) -> bool {
 /// Kotlin a `@Composable fun`. Anything else is a model, a service or a test, and is not UI.
 fn view_name(file: &str, text: &str) -> Option<String> {
     let stem = file.split('.').next().unwrap_or(file);
-    let ending = file.rsplit_once('.').map(|(_, end)| end).unwrap_or_default();
+    let ending = file
+        .rsplit_once('.')
+        .map(|(_, end)| end)
+        .unwrap_or_default();
     if ending.eq_ignore_ascii_case("vue") {
         return text.contains("<template").then(|| stem.to_owned());
     }
