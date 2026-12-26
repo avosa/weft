@@ -56,7 +56,9 @@ without_weft="$(printf '%s' "$PATH" | tr ':' '\n' \
     | grep -vx "$(dirname "$weft")" \
     | grep -vx "$HOME/.cargo/bin" \
     | paste -sd: -)"
-if command -v swift > /dev/null 2>&1; then
+# `SwiftUI` is a Mac framework, and Swift on Linux has no such module, so this needs Xcode rather
+# than a Swift toolchain — the same guard every other native check here uses.
+if command -v xcrun > /dev/null 2>&1 && command -v swift > /dev/null 2>&1; then
     (cd "$work/packages/ios" && env PATH="$without_weft" WEFT= \
         swift build > "$work/swift.log" 2>&1) || {
         tail -30 "$work/swift.log" >&2
@@ -65,7 +67,7 @@ if command -v swift > /dev/null 2>&1; then
     }
     echo "verify-pack: the Swift package compiled with Weft off PATH"
 else
-    echo "verify-pack: no Swift here; the package build was skipped" >&2
+    echo "verify-pack: no Xcode here; the package build was skipped" >&2
 fi
 
 # The npm package resolves and type-checks what it exports.
