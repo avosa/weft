@@ -838,21 +838,7 @@ pub fn run(
     let wanted: Vec<(PathBuf, String)> = if directories.is_empty() {
         guess(root)
     } else {
-        directories
-            .iter()
-            .map(|directory| {
-                let full = if directory.is_absolute() {
-                    directory.clone()
-                } else {
-                    root.join(directory)
-                };
-                let name = directory.components().next().map_or_else(
-                    || full.display().to_string(),
-                    |c| c.as_os_str().to_string_lossy().into_owned(),
-                );
-                (full, name)
-            })
-            .collect()
+        named(directories, root)
     };
     let missing: Vec<&(PathBuf, String)> =
         wanted.iter().filter(|(path, _)| !path.is_dir()).collect();
@@ -947,4 +933,52 @@ fn words_of(name: &str) -> Vec<String> {
         out.push(held);
     }
     out
+}
+
+/// Each directory given on the command line, as a full path and the name a reader knows it by.
+///
+/// The name is the directory's own, taken from the end of the path. Taken from the start, every
+/// client named by full path was called `/`, because the first component of an absolute path is the
+/// root — and with one name between them, nothing was ever written in more than one of them, so the
+/// whole duplication report came back empty, which reads as good news.
+fn named(directories: &[PathBuf], root: &Path) -> Vec<(PathBuf, String)> {
+    directories
+        .iter()
+        .map(|directory| {
+            let full = if directory.is_absolute() {
+                directory.clone()
+            } else {
+                root.join(directory)
+            };
+            let name = full.file_name().map_or_else(
+                || full.display().to_string(),
+                |one| one.to_string_lossy().into_owned(),
+            );
+            (full, name)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A client named by its full path is still named after itself.
+    #[test]
+    fn a_client_given_by_full_path_is_named_after_its_own_directory() {
+        let root = Path::new("/work/goss");
+        let found = named(
+            &[
+                PathBuf::from("/work/goss/ios"),
+                PathBuf::from("/work/goss/android"),
+                PathBuf::from("web"),
+            ],
+            root,
+        );
+        let names: Vec<&str> = found.iter().map(|(_, name)| name.as_str()).collect();
+        assert_eq!(names, ["ios", "android", "web"]);
+        // Three clients, three names: a view in two of them is in two roots, which is the whole
+        // basis of the duplication report.
+        assert_eq!(found[2].0, root.join("web"));
+    }
 }
