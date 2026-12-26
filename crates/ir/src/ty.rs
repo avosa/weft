@@ -73,7 +73,7 @@ impl TokenKind {
             Self::Typography => "TextStyle",
             Self::Dimension => "Dp",
             Self::Radius => "WeftCorner",
-            Self::Duration => "WeftSeconds",
+            Self::Duration => "WeftMillis",
             Self::Gradient => "WeftFill",
             Self::Number => "Double",
         }

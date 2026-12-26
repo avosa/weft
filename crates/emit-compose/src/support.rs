@@ -90,7 +90,9 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
 fn aliases(w: &mut Writer, has_gradient: bool) {
     for (kind, underlying) in [
         (TokenKind::Radius, "Dp"),
-        (TokenKind::Duration, "Double"),
+        // A length of time on Android is whole milliseconds, which is what its own
+        // animations take and what the tokens are written as.
+        (TokenKind::Duration, "Int"),
         (TokenKind::Gradient, "Brush"),
     ] {
         // Nothing unused: a project with no gradient never sees the brush, so it never names it.
