@@ -471,7 +471,55 @@ fn ternary(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr
             span: node.span(),
         };
     }
+    // The grammar also nests `a ? x : b ? y : z` to the left — as `(a ? x : b) ? y : z` — which is
+    // not what Swift reads it as. A choice is only ever a condition when somebody bracketed it,
+    // and the source says whether they did.
+    if !node.text().trim_start().starts_with('(') {
+        folded = rightward(folded, node.span());
+    }
     Ok(folded)
+}
+
+/// Re-associate a choice whose condition is itself a choice, which is the grammar's nesting rather
+/// than the language's.
+fn rightward(expr: Expr, span: Span) -> Expr {
+    let Expr::Conditional {
+        condition,
+        then,
+        otherwise,
+        ..
+    } = expr
+    else {
+        return expr;
+    };
+    let Expr::Conditional {
+        condition: inner_condition,
+        then: inner_then,
+        otherwise: inner_otherwise,
+        ..
+    } = *condition
+    else {
+        return Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            span,
+        };
+    };
+    rightward(
+        Expr::Conditional {
+            condition: inner_condition,
+            then: inner_then,
+            otherwise: Box::new(Expr::Conditional {
+                condition: inner_otherwise,
+                then,
+                otherwise,
+                span,
+            }),
+            span,
+        },
+        span,
+    )
 }
 
 /// The text a string literal holds, with its quotes and interpolation removed.
