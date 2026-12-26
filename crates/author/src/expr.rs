@@ -137,8 +137,19 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
         Expr::StillPreferred { .. } => "weftStillPreferred".to_owned(),
         // A sweep starts over and a breath comes back the way it went; the name says which.
         Expr::Turn {
-            duration, turning, ..
-        } => format!("{}({})", turning.written(), write(duration, dialect)),
+            duration,
+            turning,
+            after,
+            ..
+        } => match after {
+            Some(after) => format!(
+                "{}({}, {})",
+                turning.written(),
+                write(duration, dialect),
+                write(after, dialect)
+            ),
+            None => format!("{}({})", turning.written(), write(duration, dialect)),
+        },
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref { name, path, .. } => {
             // Kotlin reads `when` as one of its own words wherever it stands, the body as much as

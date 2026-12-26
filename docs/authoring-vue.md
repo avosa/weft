@@ -170,6 +170,19 @@ Each platform answers with its own — `repeatForever`, an endless transition, t
 and for a value that goes once, an animation that settles at its end. A person who asked for less
 movement is given the value at rest, so nothing on their screen moves, and no component has to ask.
 
+## An edge drawn in dashes
+
+A solid edge says a thing is there. An edge drawn in dashes says the shape of what is coming,
+which is what an empty state is made of:
+
+```vue
+<VStack :border="color.border" :border-width="1" :border-dash="6" :radius="radius.lg">
+```
+
+How long each dash is rides with the colour, the way its width does. SwiftUI strokes it, the
+browser sets a border style, and Compose — whose own edge is only ever solid — draws it, from one
+helper Weft writes beside the components rather than into each of them.
+
 ## Sizing
 
 How wide or how tall is usually a number, and sometimes something only known as the component

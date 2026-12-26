@@ -246,17 +246,27 @@ impl Compose {
             // where the turn has got to. Somebody who asked for less movement is given the value
             // at rest instead, so nothing on the screen moves.
             if let ir::Expr::Turn {
-                duration, turning, ..
+                duration,
+                turning,
+                after,
+                ..
             } = &state.initial
             {
                 let span = expr::write(duration);
+                let waited = after.as_ref().map(|after| expr::write(after));
                 // A value that goes once is an ordinary animation settling at its end; one that
                 // keeps going is the endless transition, restarting or reversing.
                 if *turning == ir::Turning::Once {
                     w.line(format!("val {} = animateFloatAsState(", state.name));
                     w.indented(|w| {
                         w.line("targetValue = if (weftStillPreferred) 0f else 1f,");
-                        w.line(format!("animationSpec = tween(({span}).toInt()),"));
+                        w.line(match &waited {
+                            Some(after) => format!(
+                                "animationSpec = tween(({span}).toInt(), delayMillis = \
+                                 ({after}).toInt()),"
+                            ),
+                            None => format!("animationSpec = tween(({span}).toInt()),"),
+                        });
                         w.line("label = \"turn\",");
                     });
                     w.line(").value.toDouble()");
@@ -276,10 +286,16 @@ impl Compose {
                     w.indented(|w| {
                         w.line("initialValue = 0f,");
                         w.line("targetValue = 1f,");
-                        w.line(format!(
-                            "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
-                             RepeatMode.{mode}),"
-                        ));
+                        w.line(match &waited {
+                            Some(after) => format!(
+                                "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
+                                 RepeatMode.{mode}, StartOffset(({after}).toInt())),"
+                            ),
+                            None => format!(
+                                "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
+                                 RepeatMode.{mode}),"
+                            ),
+                        });
                         w.line("label = \"turn\",");
                     });
                     w.line(").value.toDouble()");
@@ -593,6 +609,7 @@ fn turning_imports(component: &Component) -> Vec<&'static str> {
         out.push("androidx.compose.animation.core.RepeatMode");
         out.push("androidx.compose.animation.core.animateFloat");
         out.push("androidx.compose.animation.core.infiniteRepeatable");
+        out.push("androidx.compose.animation.core.StartOffset");
         out.push("androidx.compose.animation.core.rememberInfiniteTransition");
         out.push("androidx.compose.animation.core.tween");
     }

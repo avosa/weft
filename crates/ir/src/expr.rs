@@ -423,6 +423,13 @@ pub enum Expr {
         /// Which way it turns: round and round, out and back, or once and done.
         #[serde(default, skip_serializing_if = "Turning::is_over")]
         turning: Turning,
+        /// How long it waits before it starts, where it waits at all.
+        ///
+        /// Five bars breathing in lockstep read as one bar; the same five started a moment apart
+        /// read as sound. Every platform can hold a turn back, so Weft says how long rather than
+        /// leaving each platform to desynchronise them its own way.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<Box<Expr>>,
         /// Where it was written.
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
@@ -779,8 +786,14 @@ impl fmt::Display for Expr {
             }
             Self::StillPreferred { .. } => f.write_str("weftStillPreferred"),
             Self::Turn {
-                duration, turning, ..
-            } => write!(f, "{}({duration})", turning.written()),
+                duration,
+                turning,
+                after,
+                ..
+            } => match after {
+                Some(after) => write!(f, "{}({duration}, {after})", turning.written()),
+                None => write!(f, "{}({duration})", turning.written()),
+            },
             Self::List { items, .. } => {
                 f.write_str("[")?;
                 for (at, item) in items.iter().enumerate() {

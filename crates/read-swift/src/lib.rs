@@ -517,19 +517,29 @@ fn turning(property: Node<'_>, span: Span, path: &Path) -> Option<Result<Expr, D
         .into_iter()
         .find(|call| turning_of(call.text().trim_start()).is_some())?;
     let which = turning_of(call.text().trim_start()).unwrap_or_default();
-    let Some(argument) = call
-        .find("value_argument")
-        .or_else(|| call.find("value_arguments"))
-    else {
+    // How long one turn takes, and after it how long it waits before the first one.
+    let given: Vec<Node<'_>> = call
+        .find("value_arguments")
+        .map(|arguments| arguments.children_of("value_argument"))
+        .unwrap_or_default();
+    let Some(argument) = given.first().copied() else {
         return Some(Err(Diagnostic::error(Code::StateTypeUnsupported)
-            .message("a loop is not told how long one turn takes")
+            .message("a turn is not told how long one turn takes")
             .at(path, span, "here")
             .help("write `weftLoop(WeftDuration.settle)`")));
+    };
+    let after = match given.get(1) {
+        Some(node) => match expr::read(*node, &Scope::default(), path) {
+            Ok(after) => Some(Box::new(after)),
+            Err(problem) => return Some(Err(problem)),
+        },
+        None => None,
     };
     Some(
         expr::read(argument, &Scope::default(), path).map(|duration| Expr::Turn {
             duration: Box::new(duration),
             turning: which,
+            after,
             span,
         }),
     )

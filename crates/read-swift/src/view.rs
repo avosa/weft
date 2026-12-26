@@ -684,6 +684,15 @@ impl View<'_> {
                 span: modifier.span,
             });
         }
+        // An edge drawn in dashes says the shape of something that is not there yet, and how long
+        // each dash is rides the edge the way its width does.
+        if let Some(dash) = modifier.arguments.get(2) {
+            element.attributes.push(Attribute {
+                name: "border-dash".to_owned(),
+                value: self.responsive(*dash)?,
+                span: modifier.span,
+            });
+        }
         Ok(())
     }
 

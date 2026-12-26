@@ -133,14 +133,19 @@ function weftMilliseconds(written: string): number {
 }
 
 /** A number going from 0 to 1 over the given time, again and again, or out and back again where it is told to come back the way it went. It stays at 0 for somebody who asked for less movement. */
-export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | 'once' = 'over'): Ref<number> {
+export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | 'once' = 'over', after: string | number = 0): Ref<number> {
   const turn = ref(0)
   let frame = 0
   let started = 0
   let length = 0
+  let waited = 0
 
   const step = (now: number) => {
-    if (started === 0) started = now
+    if (started === 0) started = now + waited
+    if (now < started) {
+      frame = requestAnimationFrame(step)
+      return
+    }
     if (turning === 'once') {
       turn.value = Math.min((now - started) / length, 1)
       if (turn.value >= 1) {
@@ -158,6 +163,7 @@ export function useWeftLoop(duration: string | number, turning: 'over' | 'back' 
   onMounted(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     length = Math.max(typeof duration === 'number' ? duration * 1000 : weftMilliseconds(duration), 1)
+    waited = typeof after === 'number' ? after * 1000 : weftMilliseconds(after)
     frame = requestAnimationFrame(step)
   })
 

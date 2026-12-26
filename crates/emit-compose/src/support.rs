@@ -571,11 +571,20 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
         "androidx.compose.runtime.CompositionLocalProvider",
         "androidx.compose.runtime.compositionLocalOf",
         "androidx.compose.ui.Modifier",
+        "androidx.compose.ui.draw.drawBehind",
+        "androidx.compose.ui.geometry.CornerRadius",
+        "androidx.compose.ui.graphics.Color",
+        "androidx.compose.ui.graphics.PathEffect",
+        "androidx.compose.ui.graphics.drawscope.Stroke",
         "androidx.compose.ui.layout.ContentScale",
         "androidx.compose.ui.res.painterResource",
+        "androidx.compose.ui.unit.Dp",
     ] {
         w.line(format!("import {import}"));
     }
+    w.blank();
+
+    dashed_border(&mut w);
     w.blank();
 
     w.block_comment(
@@ -834,4 +843,42 @@ fn model_name(ty: &ir::Type) -> Option<String> {
         ir::Type::List { of } | ir::Type::Optional { of } => model_name(of),
         _ => None,
     }
+}
+
+/// An edge drawn in dashes, which says the shape of something that is not there yet.
+///
+/// Compose's own border is solid, so a dashed one is drawn: it is the one place a target needs
+/// more than a modifier, and it is written here rather than into every component that asks.
+fn dashed_border(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "An edge drawn in dashes of the given length, in the same shape the corners have. A          solid edge says a thing is there; a dashed one says the shape of what is coming.",
+    );
+    w.line("fun Modifier.weftDashedBorder(");
+    w.indented(|w| {
+        w.line("width: Dp,");
+        w.line("colour: Color,");
+        w.line("corner: Dp,");
+        w.line("dash: Dp,");
+    });
+    w.line("): Modifier = drawBehind {");
+    w.indented(|w| {
+        w.line("val line = width.toPx()");
+        w.line("val step = dash.toPx()");
+        w.line("drawRoundRect(");
+        w.indented(|w| {
+            w.line("color = colour,");
+            w.line("cornerRadius = CornerRadius(corner.toPx()),");
+            w.line("style = Stroke(");
+            w.indented(|w| {
+                w.line("width = line,");
+                w.line("pathEffect = PathEffect.dashPathEffect(floatArrayOf(step, step)),");
+            });
+            w.line("),");
+        });
+        w.line(")");
+    });
+    w.line("}");
 }

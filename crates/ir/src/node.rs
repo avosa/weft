@@ -427,6 +427,7 @@ fn around(name: &str) -> bool {
             | "background"
             | "border"
             | "border-width"
+            | "border-dash"
             | "radius"
             | "corner-radius"
             | "shadow"

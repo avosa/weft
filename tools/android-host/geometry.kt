@@ -9,3 +9,6 @@ data class Offset(val x: Float, val y: Float) {
         val Infinite: Offset = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
     }
 }
+
+/** How round a drawn corner is. */
+class CornerRadius(val x: Float = 0f, val y: Float = x)

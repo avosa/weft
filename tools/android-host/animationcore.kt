@@ -5,7 +5,8 @@ package androidx.compose.animation.core
 /** How a change moves over time. The host needs its name and nothing behind it. */
 class FiniteAnimationSpec<T>
 
-fun <T> tween(durationMillis: Int = 0): FiniteAnimationSpec<T> = FiniteAnimationSpec()
+fun <T> tween(durationMillis: Int = 0, delayMillis: Int = 0): FiniteAnimationSpec<T> =
+    FiniteAnimationSpec()
 
 /** How a change repeats. Weft writes one that restarts rather than reversing. */
 enum class RepeatMode { Restart, Reverse }
@@ -16,6 +17,7 @@ class InfiniteRepeatableSpec<T>
 fun <T> infiniteRepeatable(
     animation: FiniteAnimationSpec<T>,
     repeatMode: RepeatMode = RepeatMode.Restart,
+    initialStartOffset: StartOffset = StartOffset(),
 ): InfiniteRepeatableSpec<T> = InfiniteRepeatableSpec()
 
 /** A value a transition hands back, read through `value`. */
@@ -43,3 +45,6 @@ fun animateFloatAsState(
     animationSpec: FiniteAnimationSpec<Float> = tween(),
     label: String = "",
 ): State<Float> = State(targetValue)
+
+/** How long a repeating animation waits before its first turn. */
+class StartOffset(val offsetMillis: Int = 0)

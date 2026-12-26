@@ -271,16 +271,21 @@ fn turning(w: &mut Writer) {
     );
     w.block(
         "export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | \
-         'once' = 'over'): Ref<number> {",
+         'once' = 'over', after: string | number = 0): Ref<number> {",
         "}",
         |w| {
             w.line("const turn = ref(0)");
             w.line("let frame = 0");
             w.line("let started = 0");
             w.line("let length = 0");
+            w.line("let waited = 0");
             w.blank();
             w.block("const step = (now: number) => {", "}", |w| {
-                w.line("if (started === 0) started = now");
+                w.line("if (started === 0) started = now + waited");
+                w.block("if (now < started) {", "}", |w| {
+                    w.line("frame = requestAnimationFrame(step)");
+                    w.line("return");
+                });
                 // A value that goes once stops at the end rather than starting again; one that
                 // comes back the way it went reads the far half of the cycle as the near half in
                 // reverse.
@@ -305,6 +310,12 @@ fn turning(w: &mut Writer) {
                 w.line(
                     "length = Math.max(typeof duration === 'number' ? duration * 1000 : \
                      weftMilliseconds(duration), 1)",
+                );
+                // Five bars breathing in lockstep read as one bar; started a moment apart they
+                // read as sound.
+                w.line(
+                    "waited = typeof after === 'number' ? after * 1000 : \
+                     weftMilliseconds(after)",
                 );
                 w.line("frame = requestAnimationFrame(step)");
             });

@@ -495,7 +495,7 @@ fn read_loop(
     let Some(argument) = call.arguments.first().and_then(|a| a.as_expression()) else {
         report.push(
             Diagnostic::error(Code::StateTypeUnsupported)
-                .message("a loop is not told how long one turn takes")
+                .message("a turn is not told how long one turn takes")
                 .at(path, span, "here")
                 .help("write `weftLoop(duration.settle)`"),
         );
@@ -508,6 +508,17 @@ fn read_loop(
             return;
         }
     };
+    // After how long one turn takes comes how long it waits before the first one.
+    let mut after = None;
+    if let Some(held) = call.arguments.get(1).and_then(|a| a.as_expression()) {
+        match expr::lower_parsed(held, "", span, &script.scope, path) {
+            Ok(waited) => after = Some(Box::new(waited)),
+            Err(problem) => {
+                report.push(problem);
+                return;
+            }
+        }
+    }
     if declared(script, name) {
         report.push(duplicate(path, name, span));
         return;
@@ -519,6 +530,7 @@ fn read_loop(
         initial: Expr::Turn {
             duration: Box::new(duration),
             turning,
+            after,
             span,
         },
         span,
