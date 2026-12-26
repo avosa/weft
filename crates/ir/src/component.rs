@@ -300,6 +300,39 @@ impl Component {
     }
 
     /// Every prop and piece of state that already holds text, by name. A value that is text does
+    /// Every name in scope that already holds a length.
+    ///
+    /// A size worked out while drawing has its units put on it, and a value that is already a
+    /// design length has them: asking for a length in units it already carries is what a target
+    /// refuses.
+    pub fn length_names(&self) -> Vec<String> {
+        let dimension = |ty: &Type| {
+            matches!(
+                ty,
+                Type::Token {
+                    kind: crate::TokenKind::Dimension
+                }
+            )
+        };
+        self.props
+            .iter()
+            .filter(|prop| dimension(&prop.ty))
+            .map(|prop| prop.name.clone())
+            .chain(
+                self.state
+                    .iter()
+                    .filter(|one| dimension(&one.ty))
+                    .map(|one| one.name.clone()),
+            )
+            .chain(
+                self.computed
+                    .iter()
+                    .filter(|one| one.ty.as_ref().is_some_and(dimension))
+                    .map(|one| one.name.clone()),
+            )
+            .collect()
+    }
+
     /// not need a template around it to be drawn as text.
     pub fn text_names(&self) -> Vec<String> {
         self.props

@@ -339,6 +339,7 @@ impl Compose {
             tokens: context.tokens,
             optionals: &component.optional_names(),
             texts: &component.text_names(),
+            lengths: &component.length_names(),
             in_box: false,
         };
         // The space the parent gave, not the window, so a component adapts to its container. A

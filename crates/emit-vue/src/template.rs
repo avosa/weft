@@ -19,6 +19,9 @@ pub struct Template<'a> {
     pub adapters: &'a Adapters,
     /// Every prop and derived value that may be absent, so text drawn from one falls back.
     pub optionals: &'a [String],
+    /// Every name that already holds a length, so a size worked out from one is not given units
+    /// it already carries.
+    pub lengths: &'a [String],
     /// What this component is called, which its own root element carries as a class so a
     /// stylesheet or a test can address one shared component rather than a stack in general.
     pub name: &'a str,
@@ -186,7 +189,7 @@ impl Template<'_> {
         // A `<slot>` is a place, not a box: it takes no style of its own, so anything said about
         // how the children sit is said by a box around it.
         if element.kind.primitive() == Some(Primitive::Slot) {
-            let (styles, _) = Self::styled(element);
+            let (styles, _) = self.styled(element);
             if !styles.is_empty() {
                 let mut inner = element.clone();
                 inner
@@ -319,7 +322,7 @@ impl Template<'_> {
             if primitive == Primitive::Slot
                 && let Some(index) = element.attribute("index")
             {
-                attributes.push(Written::bound("index", Self::value(index)));
+                attributes.push(Written::bound("index", self.value(index)));
             }
             // A named slot is a named slot in Vue too, which is what the whole idea is borrowed
             // from: `<template #mark>` fills it at the call site.
@@ -351,7 +354,7 @@ impl Template<'_> {
                 .to_owned()
         };
 
-        let (style, more) = Self::styled(element);
+        let (style, more) = self.styled(element);
         attributes.extend(more);
         if !style.is_empty() {
             attributes.push(Written::bound(
@@ -391,33 +394,33 @@ impl Template<'_> {
     /// How solid a thing is, is a fraction of one rather than a length: a literal written as
     /// `0.8px` is a value the browser throws away, and the thing stayed solid wherever a
     /// component named a number instead of a prop.
-    fn measured(attribute: &Attribute) -> String {
+    fn measured(&self, attribute: &Attribute) -> String {
         let written = if attribute.name == "opacity" {
-            Self::value(attribute)
+            self.value(attribute)
         } else {
-            Self::length(attribute)
+            self.length(attribute)
         };
         format!("'{}': {written}", css_property(&attribute.name))
     }
 
     /// One property of how text is set, named after itself.
-    fn typeset(attribute: &Attribute) -> String {
+    fn typeset(&self, attribute: &Attribute) -> String {
         match attribute.name.as_str() {
             "weight" => format!("'font-weight': {}", css_weight(attribute)),
-            "columns" => format!("'--weft-columns': {}", Self::value(attribute)),
-            "line-spacing" | "tracking" => Self::spaced(attribute),
-            _ => format!("'font': {}", Self::value(attribute)),
+            "columns" => format!("'--weft-columns': {}", self.value(attribute)),
+            "line-spacing" | "tracking" => self.spaced(attribute),
+            _ => format!("'font': {}", self.value(attribute)),
         }
     }
 
     /// A turn and a nudge as one transform, which is how the browser takes both.
-    fn transformed(element: &Element) -> String {
+    fn transformed(&self, element: &Element) -> String {
         let mut pieces: Vec<Piece> = Vec::new();
         if element.attribute("nudge-x").is_some() || element.attribute("nudge-y").is_some() {
             pieces.push(Piece::Fixed("translate(".to_owned()));
-            pieces.push(Self::length_piece(element, "nudge-x"));
+            pieces.push(self.length_piece(element, "nudge-x"));
             pieces.push(Piece::Fixed("px, ".to_owned()));
-            pieces.push(Self::length_piece(element, "nudge-y"));
+            pieces.push(self.length_piece(element, "nudge-y"));
             pieces.push(Piece::Fixed("px)".to_owned()));
         }
         if element.attribute("rotation").is_some() {
@@ -425,7 +428,7 @@ impl Template<'_> {
                 pieces.push(Piece::Fixed(" ".to_owned()));
             }
             pieces.push(Piece::Fixed("rotate(".to_owned()));
-            pieces.push(Self::length_piece(element, "rotation"));
+            pieces.push(self.length_piece(element, "rotation"));
             pieces.push(Piece::Fixed("deg)".to_owned()));
         }
         // Drawn bigger or smaller than the room it was given, which is a transform like the rest.
@@ -434,30 +437,30 @@ impl Template<'_> {
                 pieces.push(Piece::Fixed(" ".to_owned()));
             }
             pieces.push(Piece::Fixed("scale(".to_owned()));
-            pieces.push(Self::length_piece(element, "scale"));
+            pieces.push(self.length_piece(element, "scale"));
             pieces.push(Piece::Fixed(")".to_owned()));
         }
         Self::joined("transform", &pieces)
     }
 
     /// The depth under something, as the one property the browser takes it as.
-    fn shadowed(element: &Element, colour: &Attribute) -> String {
+    fn shadowed(&self, element: &Element, colour: &Attribute) -> String {
         // Where a shadow falls is each platform's own: the browser's own convention is straight
         // down from the thing, which is what no offset and a spread says.
         let pieces = vec![
             Piece::Fixed("0 0 ".to_owned()),
-            Self::length_piece(element, "shadow-radius"),
+            self.length_piece(element, "shadow-radius"),
             Piece::Fixed("px ".to_owned()),
-            Piece::written(Self::value(colour)),
+            Piece::written(self.value(colour)),
         ];
         Self::joined("box-shadow", &pieces)
     }
 
     /// One part of a built property: the value where the element carries it, and zero where not.
-    fn length_piece(element: &Element, name: &str) -> Piece {
+    fn length_piece(&self, element: &Element, name: &str) -> Piece {
         element.attribute(name).map_or_else(
             || Piece::Fixed("0".to_owned()),
-            |found| Piece::written(Self::value(found)),
+            |found| Piece::written(self.value(found)),
         )
     }
 
@@ -482,11 +485,11 @@ impl Template<'_> {
 
     /// A hairline as one CSS property: one plain string where both the width and the colour are
     /// fixed, and a template only where something in it actually changes.
-    fn bordered(element: &Element, attribute: &Attribute) -> String {
+    fn bordered(&self, element: &Element, attribute: &Attribute) -> String {
         let width = element
             .attribute("border-width")
-            .map_or_else(|| "1".to_owned(), Self::value);
-        let colour = Self::value(attribute);
+            .map_or_else(|| "1".to_owned(), |found| self.value(found));
+        let colour = self.value(attribute);
         // An edge drawn in dashes says the shape of something that is not there yet. CSS takes
         // the dash as a style rather than a length, so how long each dash is rides a second
         // property the browser reads off the same edge.
@@ -505,7 +508,7 @@ impl Template<'_> {
         }
     }
 
-    fn styled(element: &Element) -> (Vec<String>, Vec<Written>) {
+    fn styled(&self, element: &Element) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
         // A stack aligns its children across the cross axis; a paragraph aligns its own lines.
@@ -543,7 +546,7 @@ impl Template<'_> {
                 | (
                     true,
                     "spacing" | "background" | "foreground" | "color" | "radius" | "corner-radius",
-                ) => style.push(Self::measured(attribute)),
+                ) => style.push(self.measured(attribute)),
                 // One word heavier than its line, the typography token that carries a whole style,
                 // the columns a grid's own rule reads, and how far apart a paragraph's lines and
                 // letters sit. Each is one property named after itself.
@@ -551,65 +554,62 @@ impl Template<'_> {
                     true,
                     "weight" | "type" | "text-style" | "columns" | "line-spacing" | "tracking",
                 ) => {
-                    style.push(Self::typeset(attribute));
+                    style.push(self.typeset(attribute));
                 }
                 // What moves when something changes: the browser moves every drawn property of
                 // its own accord once it is told how long to take. The value the motion follows
                 // is the natives' to key on; here the change itself is what the browser sees.
-                (_, "motion") => style.push(Self::moving(attribute)),
+                (_, "motion") => style.push(self.moving(attribute)),
                 (true, "line-limit") => {
-                    style.push(format!("'--weft-line-limit': {}", Self::value(attribute)));
+                    style.push(format!("'--weft-line-limit': {}", self.value(attribute)));
                 }
                 // How big anything draws is the layout around it, and for a component Vue hands
                 // the style straight to its own root element.
-                (_, "width") => style.extend(Self::width_style(attribute)),
-                (_, "height") => style.extend(Self::height_style(attribute)),
+                (_, "width") => style.extend(self.width_style(attribute)),
+                (_, "height") => style.extend(self.height_style(attribute)),
                 (_, "aspect") => {
-                    style.push(format!("'aspect-ratio': {}", Self::value(attribute)));
+                    style.push(format!("'aspect-ratio': {}", self.value(attribute)));
                 }
                 // A share of the parent is a percentage, which is what a browser lays out with.
                 (_, "width-share") => {
-                    style.push(format!("'width': `${{{} * 100}}%`", Self::value(attribute)));
+                    style.push(format!("'width': `${{{} * 100}}%`", self.value(attribute)));
                 }
                 (_, "height-share") => {
-                    style.push(format!(
-                        "'height': `${{{} * 100}}%`",
-                        Self::value(attribute)
-                    ));
+                    style.push(format!("'height': `${{{} * 100}}%`", self.value(attribute)));
                 }
                 (_, "visible") => {
-                    attributes.push(Written::plain("v-show", Self::value(attribute)));
+                    attributes.push(Written::plain("v-show", self.value(attribute)));
                 }
                 // A hairline, in the colour it is given; the width rides with it.
-                (true, "border") => style.push(Self::bordered(element, attribute)),
+                (true, "border") => style.push(self.bordered(element, attribute)),
                 // Turned, scaled and nudged from where the layout put it: one transform carries
                 // all three, so whichever is written first says the whole of it and the rest say
                 // nothing.
                 (_, "rotation" | "scale" | "nudge-x" | "nudge-y") => {
                     if !said_transform {
                         said_transform = true;
-                        style.push(Self::transformed(element));
+                        style.push(self.transformed(element));
                     }
                 }
                 // The depth under something, which rides with how far it spreads and falls.
-                (_, "shadow") => style.push(Self::shadowed(element, attribute)),
+                (_, "shadow") => style.push(self.shadowed(element, attribute)),
 
                 (true, "align") if is_text => {
                     let value = match Self::literal_text(attribute).as_deref() {
                         Some("leading") => "'left'".to_owned(),
                         Some("trailing") => "'right'".to_owned(),
                         Some("center") => "'center'".to_owned(),
-                        _ => Self::value(attribute),
+                        _ => self.value(attribute),
                     };
                     style.push(format!("'text-align': {value}"));
                 }
-                (true, "align") => style.extend(Self::alignment(attribute)),
+                (true, "align") => style.extend(self.alignment(attribute)),
                 (true, "url" | "name") => {
                     // A literal source is a plain attribute; binding one would be a detour
                     // through the expression compiler for a value that never changes.
                     attributes.push(match Self::literal_text(attribute) {
                         Some(text) => Written::plain("src", text),
-                        None => Written::bound("src", Self::value(attribute)),
+                        None => Written::bound("src", self.value(attribute)),
                     });
                 }
                 (true, "fit") => {
@@ -618,12 +618,12 @@ impl Template<'_> {
                     let value = match Self::literal_text(attribute).as_deref() {
                         Some("fill") => "'cover'".to_owned(),
                         Some("fit") => "'contain'".to_owned(),
-                        _ => Self::value(attribute),
+                        _ => self.value(attribute),
                     };
                     style.push(format!("'object-fit': {value}"));
                 }
                 (true, other) => {
-                    attributes.push(Written::bound(other, Self::value(attribute)));
+                    attributes.push(Written::bound(other, self.value(attribute)));
                 }
                 (false, other) => match attribute.value.base() {
                     // A name from a fixed set reads better as a plain attribute than as a bound
@@ -631,7 +631,7 @@ impl Template<'_> {
                     Some(Value::Keyword { keyword }) if attribute.is_uniform() => {
                         attributes.push(Written::plain(other, keyword.clone()));
                     }
-                    _ => attributes.push(Written::bound(other, Self::value(attribute))),
+                    _ => attributes.push(Written::bound(other, self.value(attribute))),
                 },
             }
         }
@@ -641,7 +641,7 @@ impl Template<'_> {
     /// Where a stack puts its children. The cross axis is the one it does not run along, so the same
     /// word means the near edge on either: a column leads at the left, a row at the top. A box
     /// aligns on both axes at once, which is two properties.
-    fn alignment(attribute: &Attribute) -> Vec<String> {
+    fn alignment(&self, attribute: &Attribute) -> Vec<String> {
         let word =
             Self::literal_text(attribute).map(|text| text.to_lowercase().replace(['-', '_'], ""));
         let (cross, main) = match word.as_deref() {
@@ -652,7 +652,7 @@ impl Template<'_> {
             Some("toptrailing") => ("'flex-end'".to_owned(), Some("'flex-start'")),
             Some("bottomleading") => ("'flex-start'".to_owned(), Some("'flex-end'")),
             Some("bottomtrailing") => ("'flex-end'".to_owned(), Some("'flex-end'")),
-            _ => (Self::value(attribute), None),
+            _ => (self.value(attribute), None),
         };
         let mut out = vec![format!("'align-items': {cross}")];
         if let Some(main) = main {
@@ -662,7 +662,7 @@ impl Template<'_> {
     }
 
     /// The style entries a height asks for.
-    fn height_style(attribute: &Attribute) -> Vec<String> {
+    fn height_style(&self, attribute: &Attribute) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
@@ -675,7 +675,7 @@ impl Template<'_> {
                 }
                 // Worked out as the page draws, so the pixels are joined on at that point.
                 Width::Given { value } => {
-                    vec![format!("'height': {}", Self::given(value))]
+                    vec![format!("'height': {}", self.given(value))]
                 }
             },
             _ => Vec::new(),
@@ -683,7 +683,7 @@ impl Template<'_> {
     }
 
     /// The width, in the CSS a browser lays out with.
-    fn width_style(attribute: &Attribute) -> Vec<String> {
+    fn width_style(&self, attribute: &Attribute) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
@@ -698,7 +698,7 @@ impl Template<'_> {
                     vec![format!("'width': '{}px'", emit::number(*value))]
                 }
                 Width::Given { value } => {
-                    vec![format!("'width': {}", Self::given(value))]
+                    vec![format!("'width': {}", self.given(value))]
                 }
             },
             _ => Vec::new(),
@@ -706,17 +706,17 @@ impl Template<'_> {
     }
 
     /// One attribute's value, reading the width class when it differs by one.
-    fn value(attribute: &Attribute) -> String {
+    fn value(&self, attribute: &Attribute) -> String {
         if attribute.is_uniform() {
             return attribute
                 .value
                 .base()
-                .map_or_else(|| "undefined".to_owned(), Self::one);
+                .map_or_else(|| "undefined".to_owned(), |held| self.one(held));
         }
         let arms: Vec<String> = attribute
             .value
             .entries()
-            .map(|(class, value)| format!("{}: {}", class.as_str(), Self::one(value)))
+            .map(|(class, value)| format!("{}: {}", class.as_str(), self.one(value)))
             .collect();
         format!("weftPick({{ {} }}, weftWidth)", arms.join(", "))
     }
@@ -726,8 +726,8 @@ impl Template<'_> {
     /// A token names one length, and the transition is then one string. A length that depends on
     /// something — whether the person asked for less movement, most of all — is worked out as the
     /// page draws, so the string is built around it rather than written whole.
-    fn moving(attribute: &Attribute) -> String {
-        let held = Self::length(attribute);
+    fn moving(&self, attribute: &Attribute) -> String {
+        let held = self.length(attribute);
         if held.starts_with('\'') && held.ends_with('\'') && !held[1..held.len() - 1].contains('\'')
         {
             return format!("'transition': 'all {} ease'", held.trim_matches('\''));
@@ -736,30 +736,33 @@ impl Template<'_> {
     }
 
     /// How far apart a paragraph's lines sit, or its letters, as the one CSS property each is.
-    fn spaced(attribute: &Attribute) -> String {
+    fn spaced(&self, attribute: &Attribute) -> String {
         let property = if attribute.name == "tracking" {
             "letter-spacing"
         } else {
             "line-height"
         };
-        format!("'{property}': {}", Self::length(attribute))
+        format!("'{property}': {}", self.length(attribute))
     }
 
     /// A size worked out as the page draws, written as the CSS a browser lays out with.
     ///
     /// A design token is already a length with its own units on it; a number worked out from
     /// anything else is a count of pixels and has to say so.
-    fn given(value: &ir::Expr) -> String {
-        if matches!(value, ir::Expr::Token { .. }) {
-            return expr::write(value);
+    fn given(&self, value: &ir::Expr) -> String {
+        let written = expr::write(value);
+        let holds = matches!(value, ir::Expr::Token { .. })
+            || matches!(value, ir::Expr::Ref { name, .. } if self.lengths.contains(name));
+        if holds {
+            return written;
         }
-        format!("`${{{}}}px`", expr::write(value))
+        format!("`${{{written}}}px`")
     }
 
     /// One attribute's value where CSS wants a length. A token already names one; a plain number
     /// written in the source is points, and CSS reads a bare number as nothing.
-    fn length(attribute: &Attribute) -> String {
-        let rendered = Self::value(attribute);
+    fn length(&self, attribute: &Attribute) -> String {
+        let rendered = self.value(attribute);
         if is_plain_number(attribute) {
             // A number the source wrote out is a length CSS can read as written.
             format!("'{rendered}px'")
@@ -769,7 +772,7 @@ impl Template<'_> {
     }
 
     /// One value, whatever kind it is.
-    fn one(value: &Value) -> String {
+    fn one(&self, value: &Value) -> String {
         match value {
             Value::Token { token }
             | Value::Expr {
@@ -782,7 +785,7 @@ impl Template<'_> {
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     expr::single_quoted(&format!("{}px", emit::number(*limit)))
                 }
-                Width::Given { value } => Self::given(value),
+                Width::Given { value } => self.given(value),
             },
         }
     }
