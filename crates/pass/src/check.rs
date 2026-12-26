@@ -589,7 +589,8 @@ impl Checker<'_> {
                     attribute.name
                 ))
                 .at(self.path(), attribute.span, "handed here");
-            let diagnostic = match diag::closest(&attribute.name, takes.iter().map(String::as_str)) {
+            let diagnostic = match diag::closest(&attribute.name, takes.iter().map(String::as_str))
+            {
                 Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
                 None => diagnostic.help(format!(
                     "`{name}` takes {}; say the rest around it, in a box of its own",

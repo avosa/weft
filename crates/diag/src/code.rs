@@ -116,6 +116,13 @@ codes! {
         "The end tag does not match the element that is open here. Check for a tag closed twice, \
          or one closed in the wrong order.";
 
+    NotAComponent = 106, "this file declares no Weft component",
+        "A file that declares no component is not a broken component: most of any codebase is \
+         models, services and tests, and a view that has not been converted yet is a view that has \
+         not been converted yet.\n\n`weft audit` counts these apart from the files it could not \
+         read, because a number that lumps them together says a codebase is nought per cent ready \
+         when it is nothing of the kind.";
+
     // The subset.
     RawHtmlTag = 200, "raw HTML tags are not part of the Weft subset",
         "A Weft template uses only Weft primitives and components you have registered, because a \

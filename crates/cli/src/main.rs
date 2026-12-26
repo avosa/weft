@@ -94,8 +94,8 @@ enum Command {
     Check,
     /// Read an existing codebase and report what already fits the subset. Changes nothing.
     Audit {
-        /// The directory to look in.
-        directory: PathBuf,
+        /// The directories holding UI. Left out, the ones a client usually sits in are looked for.
+        directories: Vec<PathBuf>,
 
         /// Only look at files one language claims.
         #[arg(long)]
@@ -255,9 +255,9 @@ fn main() -> ExitCode {
         Command::Init { force, language } => init::run(&root, color, force, language.as_deref()),
         Command::Check => check::run(&root, color),
         Command::Audit {
-            directory,
+            directories,
             language,
-        } => audit::run(&root, &directory, language, color),
+        } => audit::run(&root, &directories, language, color),
         Command::Dev { once } => dev::run(&root, color, once),
         Command::Build {
             ir,

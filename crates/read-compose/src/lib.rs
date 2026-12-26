@@ -49,7 +49,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
     let root = cursor.root();
     let Some(declaration) = composable(root) else {
         report.push(
-            Diagnostic::error(Code::MissingTemplate)
+            Diagnostic::error(Code::NotAComponent)
                 .message("this file declares no Weft component")
                 .at(path, root.span(), "here")
                 .help("a component is a `@Composable fun` whose name matches its file"),

@@ -156,9 +156,10 @@ impl Emitter for SwiftUi {
             Self::body(w, context);
         });
 
-        // A caller with nothing to put inside still calls it by name alone, so the generic is
-        // given the empty view for them.
-        if component.takes_content() {
+        // A caller with nothing to put inside still calls it by name alone, so every generic is
+        // given the empty view for them — the nameless slot and the named ones alike, because a
+        // component with only named slots is just as uncallable without them.
+        if component.takes_content() || !component.slot_names().is_empty() {
             w.blank();
             Self::empty_content_init(&mut w, component);
         }
@@ -272,18 +273,21 @@ impl SwiftUi {
             arguments.push(format!("{name}: {name}"));
         }
         let slots = component.slot_names();
-        let bound = if slots.is_empty() {
-            "Content == EmptyView".to_owned()
-        } else {
+        // Every generic the component declares is pinned to the empty view, the nameless one and
+        // the named ones alike: a component that takes both leaves neither unbound.
+        let mut bounds: Vec<String> = Vec::new();
+        if component.takes_content() {
+            bounds.push("Content == EmptyView".to_owned());
+        }
+        bounds.extend(
             slots
                 .iter()
-                .map(|slot| format!("{} == EmptyView", generic_of(slot)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
+                .map(|slot| format!("{} == EmptyView", generic_of(slot))),
+        );
+        let bound = bounds.join(", ");
         // A slot drawn once per item still takes the item, and draws nothing with it; a named
         // slot is filled by name, so every one of them is handed an empty view by name too.
-        let tail = if !slots.is_empty() {
+        let tail = if !component.takes_content() {
             String::from(")")
         } else if component.content_takes_index() {
             String::from(") { _ in EmptyView() }")
