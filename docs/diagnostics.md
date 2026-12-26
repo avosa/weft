@@ -53,6 +53,7 @@ by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 | `E0502` | an Adaptive element needs at least one class |
 | `E0503` | this component looks the same at every width |
 | `E0504` | only something that answers a tap can be unreachable |
+| `E0505` | a length of time is named, not worked out |
 | `E0600` | this control has no accessibility label |
 | `E0601` | this touch target is below the platform minimum |
 | `E0602` | an image is either described or marked decorative |

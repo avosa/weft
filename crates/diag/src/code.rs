@@ -254,6 +254,14 @@ codes! {
          line, which is the thing Weft exists to prevent.\n\nSay it on the element that carries \
          the tap. To dim a whole group, use `opacity`.";
 
+    DurationArithmetic = 505, "a length of time is named, not worked out",
+        "A duration reaches each platform as that platform's own kind of value — seconds on iOS, \
+         whole milliseconds on Android, a custom property on the web — and only two of those three \
+         can be multiplied. On the web the result is a string times a number, which is nothing at \
+         all, and only the web would show it.\n\nName the value you want in the token set. A \
+         stagger, a delay and a dwell are design decisions somebody should be able to retune in \
+         one file, not arithmetic spread through components.";
+
     // Accessibility.
     MissingAccessibilityLabel = 600, "this control has no accessibility label",
         "An interactive element with no text needs a label, or it is unusable with VoiceOver, \

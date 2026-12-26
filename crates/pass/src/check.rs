@@ -228,6 +228,7 @@ impl Checker<'_> {
 
         self.check_enum_comparisons(expr);
         self.check_number_comparisons(expr);
+        self.check_duration_arithmetic(expr);
 
         for (name, span) in unknown {
             let mut candidates: Vec<&str> = self.declared.iter().map(String::as_str).collect();
@@ -299,6 +300,45 @@ impl Checker<'_> {
                 None => diagnostic.help(format!("it holds {}", cases.join(" or "))),
             };
             self.diagnostics.push(diagnostic);
+        }
+    }
+
+    /// A length of time with arithmetic done to it.
+    ///
+    /// A duration reaches each platform as that platform's own kind of value — seconds on iOS,
+    /// whole milliseconds on Android, a custom property on the web — and only two of the three can
+    /// be multiplied. On the web the result is a string times a number, which is nothing at all,
+    /// and only the web would ever show it.
+    fn check_duration_arithmetic(&mut self, expr: &Expr) {
+        let mut wrong: Vec<(String, Span)> = Vec::new();
+        expr.visit(&mut |inner| {
+            let Expr::Binary {
+                op, left, right, ..
+            } = inner
+            else {
+                return;
+            };
+            // A comparison of two lengths of time is a question, not a new length, and every
+            // platform can answer it.
+            if op.is_comparison() || op.is_logical() {
+                return;
+            }
+            for side in [left, right] {
+                if let Expr::Token { token, span } = side.as_ref()
+                    && token.kind == ir::TokenKind::Duration
+                {
+                    wrong.push((token.name.clone(), *span));
+                }
+            }
+        });
+
+        for (token, span) in wrong {
+            self.diagnostics.push(
+                Diagnostic::error(Code::DurationArithmetic)
+                    .message(format!("`{token}` is a length of time, worked out here"))
+                    .at(self.path(), span, "used in arithmetic")
+                    .help("name the value you want in the token set instead"),
+            );
         }
     }
 
