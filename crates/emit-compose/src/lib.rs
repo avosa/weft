@@ -242,6 +242,30 @@ impl Compose {
     /// Local state and derived values.
     fn state(w: &mut Writer, component: &Component) {
         for state in &component.state {
+            // A value that keeps turning is Compose's own endless transition, which hands back
+            // where the turn has got to. Somebody who asked for less movement is given the value
+            // at rest instead, so nothing on the screen moves.
+            if let ir::Expr::Loop { duration, .. } = &state.initial {
+                let span = expr::write(duration);
+                w.line(format!(
+                    "val {} = if (weftStillPreferred) 0.0 else",
+                    state.name
+                ));
+                w.indented(|w| {
+                    w.line("rememberInfiniteTransition(label = \"turn\").animateFloat(");
+                    w.indented(|w| {
+                        w.line("initialValue = 0f,");
+                        w.line("targetValue = 1f,");
+                        w.line(format!(
+                            "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
+                             RepeatMode.Restart),"
+                        ));
+                        w.line("label = \"turn\",");
+                    });
+                    w.line(").value.toDouble()");
+                });
+                continue;
+            }
             // State that starts empty says nothing about what it will hold, so the type is
             // written on the call. State that starts from a value already says it.
             let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
@@ -405,7 +429,13 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     // Every composable Weft writes takes a modifier, because positioning one is the caller's to
     // do, so the type is always named.
     add("androidx.compose.ui.Modifier");
-    if !component.state.is_empty() {
+    // State held in a box is remembered and read through; a value that keeps turning is the
+    // transition itself and needs none of that vocabulary.
+    if component
+        .state
+        .iter()
+        .any(|state| !matches!(state.initial, ir::Expr::Loop { .. }))
+    {
         add("androidx.compose.runtime.getValue");
         add("androidx.compose.runtime.mutableStateOf");
         add("androidx.compose.runtime.remember");
@@ -523,6 +553,25 @@ const MOTION_IMPORTS: [&str; 5] = [
     "androidx.compose.animation.togetherWith",
 ];
 
+/// What Compose's own endless transition brings with it, for a component that keeps a value
+/// turning. Nothing, for one that does not.
+fn turning_imports(component: &Component) -> &'static [&'static str] {
+    if component
+        .state
+        .iter()
+        .any(|state| matches!(state.initial, ir::Expr::Loop { .. }))
+    {
+        return &[
+            "androidx.compose.animation.core.RepeatMode",
+            "androidx.compose.animation.core.animateFloat",
+            "androidx.compose.animation.core.infiniteRepeatable",
+            "androidx.compose.animation.core.rememberInfiniteTransition",
+            "androidx.compose.animation.core.tween",
+        ];
+    }
+    &[]
+}
+
 fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     use ir::Primitive;
 
@@ -588,17 +637,17 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if aligns(component, true) {
         add("androidx.compose.ui.text.style.TextAlign");
     }
-    // A prop whose type is a colour token is a Color in Kotlin, which needs its own import even
-    // when nothing in the body names a colour.
-    if component.props.iter().any(|prop| {
-        matches!(
-            prop.ty,
-            ir::Type::Token {
-                kind: ir::TokenKind::Color
-            }
-        )
-    }) {
-        add("androidx.compose.ui.graphics.Color");
+    // A prop whose type is a design token names a Kotlin type, which needs its own import even
+    // when nothing in the body names one of that kind.
+    for prop in &component.props {
+        if let ir::Type::Token { kind } = prop.ty
+            && let Some(import) = kind.kotlin_import()
+        {
+            add(import);
+        }
+    }
+    for import in turning_imports(component) {
+        add(import);
     }
     // A spacer in a box fills it, which is a layout modifier of its own.
     if spacer_in_box(component) {

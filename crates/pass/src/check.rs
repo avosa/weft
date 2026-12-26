@@ -877,8 +877,9 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
     Some(match expr {
         Expr::Text { .. } | Expr::Translation { .. } => Type::Text,
         Expr::Int { .. } => Type::Int,
-        // The room a device takes at an edge is a length, which is a number of points.
-        Expr::Number { .. } | Expr::Inset { .. } => Type::Number,
+        // The room a device takes at an edge is a length, which is a number of points, and a turn
+        // of a loop is a share of the way round, from nothing to one.
+        Expr::Number { .. } | Expr::Inset { .. } | Expr::Loop { .. } => Type::Number,
         // Whether somebody asked for less movement is a yes or a no.
         Expr::Bool { .. } | Expr::StillPreferred { .. } => Type::Bool,
         Expr::Token { token, .. } => Type::Token { kind: token.kind },

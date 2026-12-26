@@ -425,6 +425,12 @@ fn read_state(path: &Path, body: Node<'_>, signature: &mut Signature, report: &m
         }
 
         let text = property.text();
+        // A loop is what a value starts as when it is to keep turning: `weftLoop(WeftDuration
+        // .settle)` is a number going from nothing to one over that time, again and again.
+        if text.contains("weftLoop(") {
+            read_turning(path, property, &name, span, signature, report);
+            continue;
+        }
         if text.contains("mutableStateOf") {
             let initial = property
                 .find_all("value_argument")
@@ -512,6 +518,48 @@ pub(crate) fn event_of(name: &str) -> String {
 }
 
 /// A literal starting value for a piece of state.
+/// One value that keeps turning, which is state whose starting value is a loop.
+fn read_turning(
+    path: &Path,
+    property: Node<'_>,
+    name: &str,
+    span: Span,
+    signature: &mut Signature,
+    report: &mut Report,
+) {
+    match turning(property, span, path) {
+        Ok(initial) => {
+            signature.scope.bind(name, Binding::State);
+            signature.state.push(State {
+                name: name.to_owned(),
+                ty: Type::Number,
+                initial,
+                span,
+            });
+        }
+        Err(problem) => report.push(problem),
+    }
+}
+
+/// How long one turn of a loop takes, read from the `weftLoop(d)` a value starts as.
+fn turning(property: Node<'_>, span: Span, path: &Path) -> Result<Expr, Diagnostic> {
+    let argument = property
+        .find_all("call_expression")
+        .into_iter()
+        .find(|call| call.text().trim_start().starts_with("weftLoop("))
+        .and_then(|call| call.find("value_argument"))
+        .ok_or_else(|| {
+            Diagnostic::error(Code::StateTypeUnsupported)
+                .message("a loop is not told how long one turn takes")
+                .at(path, span, "here")
+                .help("write `val phase = weftLoop(WeftDuration.settle)`")
+        })?;
+    expr::read(argument, &read_tree::Scope::default(), path).map(|duration| Expr::Loop {
+        duration: Box::new(duration),
+        span,
+    })
+}
+
 /// What a state call says it will hold, read from the type written on `mutableStateOf`.
 fn held(property: Node<'_>) -> Result<Type, String> {
     property

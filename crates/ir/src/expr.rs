@@ -378,6 +378,19 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
     },
+    /// A value that travels from nothing to one over a length of time and begins again, for as
+    /// long as the element is drawn.
+    ///
+    /// A loading sweep, a pulsing dot and a breathing badge are the same thing: one number going
+    /// round, with the arrangement reading it. Weft carries motion, so Weft carries the loop, and
+    /// a person who asked for less movement is given the value at rest instead.
+    Loop {
+        /// How long one turn takes.
+        duration: Box<Expr>,
+        /// Where it was written.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        span: Span,
+    },
     /// Whether the person using the device asked for less movement. Weft carries motion, so Weft
     /// carries the one setting that governs it: a component reads it by name and each platform
     /// answers from its own accessibility settings.
@@ -571,6 +584,7 @@ impl Expr {
             | Self::List { span, .. }
             | Self::Inset { span, .. }
             | Self::StillPreferred { span, .. }
+            | Self::Loop { span, .. }
             | Self::Conditional { span, .. } => *span,
         }
     }
@@ -728,6 +742,7 @@ impl fmt::Display for Expr {
                 }
             }
             Self::StillPreferred { .. } => f.write_str("weftStillPreferred"),
+            Self::Loop { duration, .. } => write!(f, "weftLoop({duration})"),
             Self::List { items, .. } => {
                 f.write_str("[")?;
                 for (at, item) in items.iter().enumerate() {

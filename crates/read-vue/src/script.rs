@@ -181,6 +181,13 @@ fn read_declarator(
                 read_state(path, &name, call, at, script, report);
             }
         }
+        // A loop is what a value starts as when it is to keep turning: `weftLoop(duration.settle)`
+        // is a number going from nothing to one over that time, again and again.
+        "weftLoop" => {
+            if let Some(name) = name {
+                read_loop(path, &name, call, at, script, report);
+            }
+        }
         "computed" => {
             if let Some(name) = name {
                 read_computed(&name, call, at, block, script, report);
@@ -464,6 +471,48 @@ fn read_events(
         script.scope.bind(&name, Binding::Prop);
         script.events.push(Event { name, params, span });
     }
+}
+
+/// `const phase = weftLoop(duration.settle)`: a number going round for as long as it is drawn.
+fn read_loop(
+    path: &Path,
+    name: &str,
+    call: &ast::CallExpression,
+    at: &impl Fn(oxc_span::Span) -> Span,
+    script: &mut Script,
+    report: &mut Report,
+) {
+    let span = at(call.span);
+    let Some(argument) = call.arguments.first().and_then(|a| a.as_expression()) else {
+        report.push(
+            Diagnostic::error(Code::StateTypeUnsupported)
+                .message("a loop is not told how long one turn takes")
+                .at(path, span, "here")
+                .help("write `weftLoop(duration.settle)`"),
+        );
+        return;
+    };
+    let duration = match expr::lower_parsed(argument, "", span, &script.scope, path) {
+        Ok(duration) => duration,
+        Err(problem) => {
+            report.push(problem);
+            return;
+        }
+    };
+    if declared(script, name) {
+        report.push(duplicate(path, name, span));
+        return;
+    }
+    script.scope.bind(name, Binding::State);
+    script.state.push(State {
+        name: name.to_owned(),
+        ty: Type::Number,
+        initial: Expr::Loop {
+            duration: Box::new(duration),
+            span,
+        },
+        span,
+    });
 }
 
 /// `const expanded = ref(false)`.

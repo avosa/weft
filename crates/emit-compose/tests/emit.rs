@@ -389,3 +389,34 @@ const props = defineProps<{ post: Post }>()
     // Kotlin imports the type, not the package it is in.
     assert!(written.contains("import com.app.models.Post"), "{written}");
 }
+
+/// A prop typed as a design token names a Kotlin type whether or not the body mentions one of
+/// that kind, so the import follows the kind. Only a colour was covered before, and a component
+/// taking a text style, a length or anything else named a type Kotlin had never heard of.
+#[test]
+fn a_token_prop_brings_the_type_it_names() {
+    let kotlin = emit(
+        r#"
+<script setup lang="ts">
+// A word, set and spaced the way a caller asks.
+const props = withDefaults(defineProps<{ said: string; style?: TypeStyle; room?: Length }>(), {
+  style: 'type.body',
+  room: 'space.md',
+})
+</script>
+
+<template>
+  <Text :type="props.style" :padding="props.room">{{ said }}</Text>
+</template>
+"#,
+        false,
+    );
+    assert!(
+        kotlin.contains("import androidx.compose.ui.text.TextStyle"),
+        "{kotlin}"
+    );
+    assert!(
+        kotlin.contains("import androidx.compose.ui.unit.Dp"),
+        "{kotlin}"
+    );
+}

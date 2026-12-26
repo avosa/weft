@@ -119,6 +119,39 @@ Column(verticalArrangement = Arrangement.spacedBy(weftWidth.pick(compact = WeftS
 
 `weftWindowWidth` in place of `weftWidth` is what `by-window` is in Vue.
 
+## Motion
+
+A change that should be eased rather than jumped states how long it takes and what it watches:
+
+```vue
+<VStack :motion="duration.settle" :motion-value="open">
+```
+
+How long it takes can depend on something. The one thing it usually depends on is whether the
+person asked for less movement, which every platform knows and Weft reads by name:
+
+```vue
+<VStack :motion="weftStillPreferred ? duration.quick : duration.settle" :motion-value="open">
+```
+
+Something that moves for as long as it is on screen — a loading sweep, a pulsing dot — is a value
+going round, with the arrangement reading it. One turn takes the time it is given, and the value
+travels from `0` to `1` and begins again:
+
+```vue
+<script setup lang="ts">
+const phase = weftLoop(duration.settle)
+</script>
+
+<template>
+  <VStack :opacity="0.4 + phase * 0.3" width="fill" :background="color.surface" />
+</template>
+```
+
+Each platform answers with its own: `repeatForever` on iOS, an endless transition on Android, the
+page's own clock on the web. A person who asked for less movement is given the value at rest, so
+nothing on their screen moves, and no component has to ask.
+
 ## Handlers
 
 An event handler reports an event or changes local state, and nothing else:

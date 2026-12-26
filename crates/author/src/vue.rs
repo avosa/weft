@@ -104,6 +104,15 @@ fn script(out: &mut Writer, component: &Component) {
         ));
     }
     for state in &component.state {
+        // A value that keeps turning is the loop itself, not a value held in a box.
+        if let ir::Expr::Loop { .. } = state.initial {
+            out.line(format!(
+                "const {} = {}",
+                state.name,
+                expression(&state.initial, TS)
+            ));
+            continue;
+        }
         // State that starts empty says nothing about what it will hold, so the type is written on
         // the call. State that starts from a value already says it.
         let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {

@@ -877,19 +877,26 @@ impl View<'_> {
         }
         // Anything else is the value it came from, converted. The conversion is Compose's, not
         // the component's, so what is read back is the value inside it.
-        let wanted = text
-            .strip_suffix(".toFloat()")
-            .unwrap_or(text)
-            .trim()
-            .trim_matches(['(', ')'])
-            .trim();
-        expr::read(Self::holding(node, wanted), self.scope, self.path)
+        let converted = text.strip_suffix(".toFloat()").unwrap_or(text).trim();
+        let wanted = unwrapped(converted);
+        // A value the conversion wrapped in brackets is held by the node those brackets are on,
+        // which is the one to read when nothing inside it is written exactly that way.
+        let held = Self::holding(node, wanted);
+        let held = if held.text().trim() == text {
+            Self::holding(node, converted)
+        } else {
+            held
+        };
+        expr::read(held, self.scope, self.path)
     }
 
     /// The innermost node whose text is `wanted`, so a value wrapped in a conversion the platform
     /// needed is read as the value rather than as the wrapping.
     fn holding<'t>(node: Node<'t>, wanted: &str) -> Node<'t> {
-        if node.text().trim() == wanted {
+        // The brackets a conversion needed around the value are the platform's, not the
+        // component's, so a node is the one wanted whether or not it still wears them.
+        let here = node.text().trim();
+        if here == wanted {
             return node;
         }
         for child in node.children() {
@@ -1118,6 +1125,20 @@ impl View<'_> {
                 .ok_or_else(|| self.needs(node, "a value"))?
         } else {
             node
+        };
+        // Compose takes a `Float` where Weft carries a number, so a value reaching one of those
+        // is written converted. The conversion is Compose's, not the component's, so the value
+        // read back is the one inside it.
+        let inner = match inner.text().trim().strip_suffix(".toFloat()") {
+            Some(converted) => {
+                let held = Self::holding(inner, unwrapped(converted.trim()));
+                if held.text().trim() == inner.text().trim() {
+                    Self::holding(inner, converted.trim())
+                } else {
+                    held
+                }
+            }
+            None => inner,
         };
         // A `.dp` suffix is a length written in place rather than a token.
         let text = inner.text().trim();

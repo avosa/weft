@@ -88,6 +88,15 @@ fn members(out: &mut Writer, component: &Component) {
         ));
     }
     for state in &component.state {
+        // A value that keeps turning is the loop itself, which says its own type.
+        if let ir::Expr::Loop { .. } = state.initial {
+            out.line(format!(
+                "@State private var {} = {}",
+                state.name,
+                expression(&state.initial, SWIFT)
+            ));
+            continue;
+        }
         // State that starts empty says nothing about what it will hold, so the type is written
         // beside it. State that starts from a value already says it.
         let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
