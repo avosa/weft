@@ -379,6 +379,15 @@ pub fn audit(directories: &[(PathBuf, String)], language: Option<&Language>) -> 
                 });
                 continue;
             }
+            // A composable that only raises an effect and remembers a token draws nothing: it is
+            // work the app does while a screen is up, not a view anybody could share.
+            if draws
+                .iter()
+                .all(|held| EFFECTS.contains(&held.as_str()) || held.starts_with("remember"))
+            {
+                audit.not_ui += 1;
+                continue;
+            }
             let (kind, reason) = match reader {
                 None => (Kind::Blocked, None),
                 Some(reader) => {
@@ -492,6 +501,22 @@ fn adapter_names(start: &Path) -> BTreeSet<String> {
     out
 }
 
+/// What a composable reaches for when it is doing work rather than drawing: an effect, a value it
+/// remembers, a scope it keeps.
+///
+/// A composable that reaches for nothing else draws nothing, however capitalised its name is, so
+/// it is not a view and counting it as one asks somebody to share something with no arrangement
+/// in it.
+const EFFECTS: [&str; 7] = [
+    "SideEffect",
+    "DisposableEffect",
+    "LaunchedEffect",
+    "Unit",
+    "String",
+    "Boolean",
+    "UUID",
+];
+
 /// Every name a view reaches for, read as the words it calls with a capital letter in front of a
 /// bracket.
 ///
@@ -598,6 +623,12 @@ fn strip_literal<'a>(line: &'a str, prefix: &str) -> Option<&'a str> {
 /// Swift `struct` conforms to `View` at all.
 fn matches_tail(tail: &str, after: &str) -> bool {
     if after.contains("View") {
+        // `ViewModifier` is not a view: it says what to do to one, and a type conforming to it
+        // draws nothing of its own. Reading it as a view asks somebody to share an arrangement
+        // that is not there.
+        if tail.contains("ViewModifier") {
+            return false;
+        }
         return tail.contains(": View")
             || tail.contains(":View")
             || tail.contains("WeftComponent")

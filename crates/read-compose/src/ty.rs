@@ -57,7 +57,7 @@ fn user(node: Node<'_>) -> Result<Type, String> {
         "WeftCorner" => Type::Token {
             kind: ir::TokenKind::Radius,
         },
-        "WeftSeconds" => Type::Token {
+        "WeftMillis" => Type::Token {
             kind: ir::TokenKind::Duration,
         },
         "WeftFill" => Type::Token {

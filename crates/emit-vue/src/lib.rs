@@ -311,11 +311,12 @@ impl Vue {
             }
             w.indented(|w| {
                 for prop in &component.props {
-                    // An optional prop is marked once, by the question mark: writing
-                    // `| undefined` as well says the same thing twice.
+                    // An optional prop is marked by the question mark, which already says it may
+                    // be left off. It also takes null, because an api saying a thing is not there
+                    // says null, and a component that refused that made every caller convert it.
                     match &prop.ty {
                         Type::Optional { of } => {
-                            w.line(format!("{}?: {}", prop.name, ts_type(of)));
+                            w.line(format!("{}?: {} | null", prop.name, ts_type(of)));
                         }
                         ty if prop.default.is_some() => {
                             w.line(format!("{}?: {}", prop.name, ts_type(ty)));

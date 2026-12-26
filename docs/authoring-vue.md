@@ -233,6 +233,11 @@ kind = "extern"
 An `extern` component is declared in Weft and written by hand on each platform. Weft generates
 the Swift protocol, the Kotlin interface and the Vue prop types; your app implements them.
 
+An adapter you write by hand takes a shared component's values straight, so on the web **a prop
+that may be absent accepts `null` as well as being left off** — an api that says a thing is not
+there says `null`, and Weft passes that through rather than converting it at every call. A prop
+your adapter gives a default is never absent inside it, so that one stays a single type.
+
 ## Vue, Nuxt and everything else built on Vue
 
 The Vue target writes plain Vue 3 single-file components with `<script setup lang="ts">`, and

@@ -518,10 +518,21 @@ impl View<'_> {
             parts.push(format!(".scale({})", self.fraction(scale)));
         }
         if element.attribute("nudge-x").is_some() || element.attribute("nudge-y").is_some() {
+            // The units go on the whole of what says how far, not on the end of it: a value that
+            // is one thing or another put `.dp` on only the last branch, and the two branches then
+            // held different kinds.
             let at = |name: &str| {
-                element
-                    .attribute(name)
-                    .map_or_else(|| "0".to_owned(), |found| self.value(found))
+                element.attribute(name).map_or_else(
+                    || "0".to_owned(),
+                    |found| {
+                        let written = self.value(found);
+                        if written.contains("if ") {
+                            format!("({written})")
+                        } else {
+                            written
+                        }
+                    },
+                )
             };
             parts.push(format!(
                 ".offset(x = {}.dp, y = {}.dp)",

@@ -388,6 +388,28 @@ impl Template<'_> {
         (tag, attributes.iter().map(Written::text).collect())
     }
 
+    /// One value where what reads it takes a value left off but not a null: the browser's own
+    /// attributes, and an adapter a client wrote.
+    ///
+    /// A component's optional prop takes either word for absent, because an api says null and a
+    /// caller who leaves a prop off says undefined. Where a value crosses into something that
+    /// knows only one of them, it is said that way.
+    fn absent_as_undefined(&self, attribute: &Attribute) -> String {
+        let written = self.value(attribute);
+        let optional = attribute
+            .value
+            .base()
+            .and_then(|held| match held {
+                Value::Expr { expr } => Some(expr),
+                _ => None,
+            })
+            .is_some_and(|expr| ir::draws_optional(expr, self.optionals));
+        if optional {
+            return format!("{written} ?? undefined");
+        }
+        written
+    }
+
     /// Every style entry an element's attributes ask for, and the plain attributes among them.
     /// One property whose value is a measurement, named after itself.
     ///
@@ -609,7 +631,11 @@ impl Template<'_> {
                     // through the expression compiler for a value that never changes.
                     attributes.push(match Self::literal_text(attribute) {
                         Some(text) => Written::plain("src", text),
-                        None => Written::bound("src", self.value(attribute)),
+                        // A picture whose address may be absent is bound through one word for
+                        // absent rather than two: the browser's own attribute takes a value left
+                        // off, and a value an api gave as null is the same absence said the other
+                        // way.
+                        None => Written::bound("src", self.absent_as_undefined(attribute)),
                     });
                 }
                 (true, "fit") => {
