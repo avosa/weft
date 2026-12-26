@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import Welcome from '@baseline/ui/Welcome.vue'
 const props = defineProps<{
-  said: string
+    said: string
 }>()
 </script>
 

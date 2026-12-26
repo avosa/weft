@@ -5,7 +5,7 @@
 -->
 <script setup lang="ts">
 const props = defineProps<{
-  count: string
+    count: string
 }>()
 </script>
 

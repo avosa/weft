@@ -5,10 +5,10 @@
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  said: string
-  chosen?: boolean
+    said: string
+    chosen?: boolean
 }>(), {
-  chosen: false,
+    chosen: false,
 })
 </script>
 

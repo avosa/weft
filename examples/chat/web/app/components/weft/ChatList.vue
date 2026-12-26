@@ -9,11 +9,11 @@ import type { Conversation } from '@chat/models'
 import { useWeftWidth, weftPick } from './weft-width'
 
 const props = defineProps<{
-  rows: Conversation[]
-  unread: boolean
+    rows: Conversation[]
+    unread: boolean
 }>()
 const emit = defineEmits<{
-  open: [id: string]
+    open: [id: string]
 }>()
 const weftWidth = useWeftWidth()
 </script>

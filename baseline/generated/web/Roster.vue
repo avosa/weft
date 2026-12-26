@@ -7,11 +7,11 @@
 import { ref } from 'vue'
 
 const props = defineProps<{
-  names: string[]
-  total: number
+    names: string[]
+    total: number
 }>()
 const emit = defineEmits<{
-  pick: [value0: string]
+    pick: [value0: string]
 }>()
 const expanded = ref(false)
 </script>

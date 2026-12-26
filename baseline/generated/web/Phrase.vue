@@ -6,7 +6,7 @@
 <script setup lang="ts">
 import { t } from '@baseline/i18n'
 const props = defineProps<{
-  name: string
+    name: string
 }>()
 </script>
 

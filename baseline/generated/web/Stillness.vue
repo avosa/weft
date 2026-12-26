@@ -6,10 +6,10 @@
 <script setup lang="ts">
 import { useWeftStillPreferred } from './weft-width'
 const props = withDefaults(defineProps<{
-  said: string
-  chosen?: boolean
+    said: string
+    chosen?: boolean
 }>(), {
-  chosen: false,
+    chosen: false,
 })
 const weftStillPreferred = useWeftStillPreferred()
 </script>

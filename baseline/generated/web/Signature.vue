@@ -7,20 +7,20 @@
 import { ref, computed } from 'vue'
 
 const props = withDefaults(defineProps<{
-  title: string
-  count: number
-  ratio: number
-  live: boolean
-  names: string[]
-  note?: string
-  size: 'small' | 'large'
-  compact?: boolean
+    title: string
+    count: number
+    ratio: number
+    live: boolean
+    names: string[]
+    note?: string
+    size: 'small' | 'large'
+    compact?: boolean
 }>(), {
-  compact: false,
+    compact: false,
 })
 const emit = defineEmits<{
-  pick: [value0: string, value1: number]
-  close: []
+    pick: [value0: string, value1: number]
+    close: []
 }>()
 const expanded = ref(false)
 const total = computed(() => props.count + props.names.length)

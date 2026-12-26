@@ -5,8 +5,8 @@
 -->
 <script setup lang="ts">
 const props = defineProps<{
-  word: string
-  names: string[]
+    word: string
+    names: string[]
 }>()
 </script>
 

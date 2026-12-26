@@ -5,9 +5,9 @@
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  said?: string
+    said?: string
 }>(), {
-  said: '',
+    said: '',
 })
 </script>
 

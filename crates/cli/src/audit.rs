@@ -52,6 +52,8 @@ struct View {
     reason: Option<(Code, String)>,
     /// What only a platform can draw, where it holds any.
     feel: Vec<&'static str>,
+    /// Every name it draws, which is how a mapping is told from a copy.
+    draws: BTreeSet<String>,
 }
 
 /// What an audit found.
@@ -166,13 +168,39 @@ impl Audit {
         shapes
     }
 
+    /// Every name Weft writes, which is what a mapping maps onto.
+    fn shared(&self) -> BTreeSet<&str> {
+        self.views
+            .iter()
+            .filter(|view| view.kind == Kind::Weft)
+            .map(|view| view.name.as_str())
+            .collect()
+    }
+
     /// Every name that is a view in more than one of the directories audited, with those
     /// directories. One component written three times is what this compiler exists to stop, and a
     /// name standing in three clients at once is how it looks from outside.
     fn written_more_than_once(&self) -> Vec<(String, Vec<String>)> {
+        let shared = self.shared();
         let mut by_name: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
         for view in &self.views {
             if view.kind == Kind::Weft {
+                continue;
+            }
+            // A view that holds a canvas, a gesture, a camera, a player or text entry is the
+            // platform's by the division Weft draws, so it will never be one definition and
+            // listing it as work is listing work nobody should do.
+            if view.kind == Kind::Platform {
+                continue;
+            }
+            // A view that draws a shared component is the mapping between the app's own data and
+            // one arrangement, which is where that mapping belongs. Counting it as a copy would
+            // ask somebody to remove the very thing one source needs.
+            if view
+                .draws
+                .iter()
+                .any(|drawn| shared.contains(drawn.as_str()))
+            {
                 continue;
             }
             let Some(root) = self.root_of(&view.path) else {
@@ -270,6 +298,7 @@ pub fn audit(directories: &[(PathBuf, String)], language: Option<&Language>) -> 
                 .filter(|(_, pattern)| matches(&text, pattern))
                 .map(|(what, _)| *what)
                 .collect();
+            let draws = reaches_for(&text);
             if generated(&text) {
                 audit.views.push(View {
                     path,
@@ -277,6 +306,7 @@ pub fn audit(directories: &[(PathBuf, String)], language: Option<&Language>) -> 
                     kind: Kind::Weft,
                     reason: None,
                     feel,
+                    draws,
                 });
                 continue;
             }
@@ -318,10 +348,36 @@ pub fn audit(directories: &[(PathBuf, String)], language: Option<&Language>) -> 
                 kind,
                 reason,
                 feel,
+                draws,
             });
         }
     }
     audit
+}
+
+/// Every name a view reaches for, read as the words it calls with a capital letter in front of a
+/// bracket.
+///
+/// A reader would see the real tree; this is looking only for which components a view draws, which
+/// is all that is needed to tell a mapping from a copy.
+fn reaches_for(text: &str) -> BTreeSet<String> {
+    let held: Vec<char> = text.chars().collect();
+    let mut out = BTreeSet::new();
+    let mut at = 0;
+    while at < held.len() {
+        if !held[at].is_ascii_uppercase() {
+            at += 1;
+            continue;
+        }
+        let start = at;
+        while at < held.len() && (held[at].is_alphanumeric() || held[at] == '_') {
+            at += 1;
+        }
+        if at < held.len() && held[at] == '(' && at - start > 1 {
+            out.insert(held[start..at].iter().collect());
+        }
+    }
+    out
 }
 
 /// Whether a file was written by Weft, which its own header says.

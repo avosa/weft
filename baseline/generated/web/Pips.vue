@@ -5,8 +5,8 @@
 -->
 <script setup lang="ts">
 const props = defineProps<{
-  places: number
-  label: string
+    places: number
+    label: string
 }>()
 </script>
 

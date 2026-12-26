@@ -791,10 +791,7 @@ impl View<'_> {
                     vec![format!(".widthIn(max = {}.dp)", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".width({}.dp)", number(*value))],
-                // Worked out as it draws, so the units are put on the value rather than a number.
-                Width::Given { value } => {
-                    vec![format!(".width(({}).dp)", expr::write(value))]
-                }
+                Width::Given { value } => vec![format!(".width({})", given(value))],
             },
             _ => Vec::new(),
         }
@@ -821,9 +818,7 @@ impl View<'_> {
                     vec![format!(".heightIn(max = {}.dp)", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".height({}.dp)", number(*value))],
-                Width::Given { value } => {
-                    vec![format!(".height(({}).dp)", expr::write(value))]
-                }
+                Width::Given { value } => vec![format!(".height({})", given(value))],
             },
             _ => Vec::new(),
         }
@@ -1165,4 +1160,15 @@ fn pascal(class: WidthClass) -> String {
 /// `Center` from `center`, and `SpaceBetween` from `space-between`.
 fn pascal_word(word: &str) -> String {
     emit::upper_camel(word)
+}
+
+/// A size worked out as a component draws, written as the length Compose takes.
+///
+/// A design token is already a `Dp`; a number worked out from anything else is a count of units
+/// and has to be told so.
+fn given(value: &ir::Expr) -> String {
+    if matches!(value, ir::Expr::Token { .. }) {
+        return expr::write(value);
+    }
+    format!("({}).dp", expr::write(value))
 }

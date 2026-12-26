@@ -8,7 +8,7 @@ import { ref } from 'vue'
 import { useWeftLoop } from './weft-width'
 
 const props = defineProps<{
-  said: string
+    said: string
 }>()
 const landed = useWeftLoop('var(--weft-duration-quick)', 'once')
 </script>

@@ -5,10 +5,10 @@
 -->
 <script setup lang="ts">
 const props = defineProps<{
-  names: string[]
+    names: string[]
 }>()
 const emit = defineEmits<{
-  pick: [value0: string]
+    pick: [value0: string]
 }>()
 </script>
 

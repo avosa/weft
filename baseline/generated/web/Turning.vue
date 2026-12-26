@@ -9,9 +9,9 @@ import { useWeftLoop } from './weft-width'
 import type { Corner } from './weft-width'
 
 const props = withDefaults(defineProps<{
-  corner?: Corner
+    corner?: Corner
 }>(), {
-  corner: 'var(--weft-radius-sm)',
+    corner: 'var(--weft-radius-sm)',
 })
 const phase = useWeftLoop('var(--weft-duration-settle)', 'over')
 </script>
