@@ -427,7 +427,10 @@ fn read_state(path: &Path, body: Node<'_>, signature: &mut Signature, report: &m
         let text = property.text();
         // A loop is what a value starts as when it is to keep turning: `weftLoop(WeftDuration
         // .settle)` is a number going from nothing to one over that time, again and again.
-        if text.contains("weftLoop(") {
+        if ["weftLoop(", "weftSway(", "weftOnce("]
+            .iter()
+            .any(|name| text.contains(name))
+        {
             read_turning(path, property, &name, span, signature, report);
             continue;
         }
@@ -541,12 +544,25 @@ fn read_turning(
     }
 }
 
-/// How long one turn of a loop takes, read from the `weftLoop(d)` a value starts as.
+/// Which way a call says a value turns, or nothing where the call is not one of them.
+fn turning_of(written: &str) -> Option<ir::Turning> {
+    [ir::Turning::Over, ir::Turning::Back, ir::Turning::Once]
+        .into_iter()
+        .find(|turning| written.starts_with(&format!("{}(", turning.written())))
+}
+
+/// How long one turn takes, read from the call a value starts as.
 fn turning(property: Node<'_>, span: Span, path: &Path) -> Result<Expr, Diagnostic> {
-    let argument = property
+    // A sweep starts over and a breath comes back the way it went; the name says which.
+    let call = property
         .find_all("call_expression")
         .into_iter()
-        .find(|call| call.text().trim_start().starts_with("weftLoop("))
+        .find(|call| turning_of(call.text().trim_start()).is_some());
+    let which = call
+        .as_ref()
+        .and_then(|call| turning_of(call.text().trim_start()))
+        .unwrap_or_default();
+    let argument = call
         .and_then(|call| call.find("value_argument"))
         .ok_or_else(|| {
             Diagnostic::error(Code::StateTypeUnsupported)
@@ -554,8 +570,9 @@ fn turning(property: Node<'_>, span: Span, path: &Path) -> Result<Expr, Diagnost
                 .at(path, span, "here")
                 .help("write `val phase = weftLoop(WeftDuration.settle)`")
         })?;
-    expr::read(argument, &read_tree::Scope::default(), path).map(|duration| Expr::Loop {
+    expr::read(argument, &read_tree::Scope::default(), path).map(|duration| Expr::Turn {
         duration: Box::new(duration),
+        turning: which,
         span,
     })
 }

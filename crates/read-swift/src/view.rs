@@ -585,6 +585,7 @@ impl View<'_> {
             "clipShape" => self.radius(element, modifier)?,
             "weftBorder" => self.border(element, modifier)?,
             "weftTurn" => self.turn(element, modifier)?,
+            "scaleEffect" => self.scaled(element, modifier)?,
             "weftNudge" => self.nudge(element, modifier)?,
             "weftShadow" => self.shadow(element, modifier)?,
             "frame" => self.frame(element, modifier)?,
@@ -705,6 +706,23 @@ impl View<'_> {
         Ok(())
     }
 
+    /// How much bigger or smaller something is drawn than the room it was given, which is what a
+    /// badge breathing on a bar is made of.
+    fn scaled(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        let factor = modifier
+            .arguments
+            .first()
+            .copied()
+            .ok_or_else(|| self.needs(modifier.node, "how much bigger or smaller"))
+            .and_then(|node| self.responsive(node))?;
+        element.attributes.push(Attribute {
+            name: "scale".to_owned(),
+            value: factor,
+            span: modifier.span,
+        });
+        Ok(())
+    }
+
     /// How far something sits from where the layout put it, which is how a fan is drawn.
     fn nudge(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
         for argument in &modifier.arguments {
@@ -764,12 +782,7 @@ impl View<'_> {
                         limit: self.length_of(*argument, modifier)?,
                     },
                 ),
-                "width" => (
-                    "width",
-                    Width::Fixed {
-                        value: self.length_of(*argument, modifier)?,
-                    },
-                ),
+                "width" => ("width", self.sized(*argument)?),
                 "maxHeight" if text.contains("infinity") => ("height", Width::Fill),
                 "maxHeight" => (
                     "height",
@@ -777,12 +790,7 @@ impl View<'_> {
                         limit: self.length_of(*argument, modifier)?,
                     },
                 ),
-                "height" => (
-                    "height",
-                    Width::Fixed {
-                        value: self.length_of(*argument, modifier)?,
-                    },
-                ),
+                "height" => ("height", self.sized(*argument)?),
                 // A minimum is the platform's touch target, which every emitter writes itself.
                 _ => continue,
             };
@@ -891,9 +899,27 @@ impl View<'_> {
         Ok(())
     }
 
-    /// A length inside a `frame`, which Weft reads as a number and nothing else. A size that
-    /// comes from a prop or a conditional has no place in the IR yet, and writing a zero for one
-    /// would move a layout without saying so, so it is refused here instead.
+    /// How wide or how tall a `frame` says, which is a number where one is written and otherwise
+    /// a value worked out as the component draws.
+    ///
+    /// A literal stays a literal: a fixed size is checked against a phone-only design and a size
+    /// worked out while drawing cannot be.
+    fn sized(&self, argument: Node<'_>) -> Result<Width, Diagnostic> {
+        if let Some(value) = number(argument) {
+            return Ok(Width::Fixed { value });
+        }
+        let held = argument
+            .children()
+            .into_iter()
+            .next_back()
+            .unwrap_or(argument);
+        Ok(Width::Given {
+            value: Box::new(expr::read(held, self.scope, self.path)?),
+        })
+    }
+
+    /// A length Weft reads as a number and nothing else, which is what a limit takes: a maximum
+    /// worked out while drawing would let a layout change without anybody saying so.
     fn length_of(&self, argument: Node<'_>, modifier: &Modifier<'_>) -> Result<f64, Diagnostic> {
         number(argument).ok_or_else(|| {
             Diagnostic::error(Code::UnknownDirective)

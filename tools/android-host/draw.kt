@@ -10,6 +10,8 @@ fun Modifier.alpha(value: Float): Modifier = this
 
 fun Modifier.clip(shape: Any): Modifier = this
 
+fun Modifier.scale(scale: Float): Modifier = this
+
 /**
  * The depth under something. Compose takes how far it spreads as an elevation and tints the two
  * lights it casts with, which is the nearest thing it has to a coloured shadow.

@@ -165,6 +165,15 @@ pub enum Width {
         /// The width, in density-independent units.
         value: f64,
     },
+    /// Exactly as wide as a value says, worked out as the component draws.
+    ///
+    /// A bar whose height is the beat it is on, or a block a caller sizes: the number is not known
+    /// when the component is written, only when it is drawn. A literal stays a literal, because a
+    /// fixed width is checked against a phone-only design and a worked-out one cannot be.
+    Given {
+        /// What says how wide, in density-independent units.
+        value: Box<crate::expr::Expr>,
+    },
 }
 
 impl Width {
@@ -379,6 +388,7 @@ pub fn placement(name: &str) -> bool {
             | "opacity"
             | "visible"
             | "rotation"
+            | "scale"
             | "nudge-x"
             | "nudge-y"
             | "shadow"
@@ -424,6 +434,7 @@ fn around(name: &str) -> bool {
             | "opacity"
             | "visible"
             | "rotation"
+            | "scale"
             | "nudge-x"
             | "nudge-y"
             | "motion"

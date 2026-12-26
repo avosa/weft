@@ -245,8 +245,28 @@ impl Compose {
             // A value that keeps turning is Compose's own endless transition, which hands back
             // where the turn has got to. Somebody who asked for less movement is given the value
             // at rest instead, so nothing on the screen moves.
-            if let ir::Expr::Loop { duration, .. } = &state.initial {
+            if let ir::Expr::Turn {
+                duration, turning, ..
+            } = &state.initial
+            {
                 let span = expr::write(duration);
+                // A value that goes once is an ordinary animation settling at its end; one that
+                // keeps going is the endless transition, restarting or reversing.
+                if *turning == ir::Turning::Once {
+                    w.line(format!("val {} = animateFloatAsState(", state.name));
+                    w.indented(|w| {
+                        w.line("targetValue = if (weftStillPreferred) 0f else 1f,");
+                        w.line(format!("animationSpec = tween(({span}).toInt()),"));
+                        w.line("label = \"turn\",");
+                    });
+                    w.line(").value.toDouble()");
+                    continue;
+                }
+                let mode = if *turning == ir::Turning::Back {
+                    "Reverse"
+                } else {
+                    "Restart"
+                };
                 w.line(format!(
                     "val {} = if (weftStillPreferred) 0.0 else",
                     state.name
@@ -258,7 +278,7 @@ impl Compose {
                         w.line("targetValue = 1f,");
                         w.line(format!(
                             "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
-                             RepeatMode.Restart),"
+                             RepeatMode.{mode}),"
                         ));
                         w.line("label = \"turn\",");
                     });
@@ -395,7 +415,7 @@ fn attribute_imports(component: &Component) -> Vec<String> {
                 add("androidx.compose.foundation.layout.widthIn");
                 add("androidx.compose.ui.unit.dp");
             }
-            ir::Width::Fixed { .. } => {
+            ir::Width::Fixed { .. } | ir::Width::Given { .. } => {
                 add("androidx.compose.foundation.layout.width");
                 add("androidx.compose.ui.unit.dp");
             }
@@ -409,7 +429,7 @@ fn attribute_imports(component: &Component) -> Vec<String> {
                 add("androidx.compose.foundation.layout.heightIn");
                 add("androidx.compose.ui.unit.dp");
             }
-            ir::Width::Fixed { .. } => {
+            ir::Width::Fixed { .. } | ir::Width::Given { .. } => {
                 add("androidx.compose.foundation.layout.height");
                 add("androidx.compose.ui.unit.dp");
             }
@@ -434,7 +454,7 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     if component
         .state
         .iter()
-        .any(|state| !matches!(state.initial, ir::Expr::Loop { .. }))
+        .any(|state| !matches!(state.initial, ir::Expr::Turn { .. }))
     {
         add("androidx.compose.runtime.getValue");
         add("androidx.compose.runtime.mutableStateOf");
@@ -553,23 +573,30 @@ const MOTION_IMPORTS: [&str; 5] = [
     "androidx.compose.animation.togetherWith",
 ];
 
-/// What Compose's own endless transition brings with it, for a component that keeps a value
-/// turning. Nothing, for one that does not.
-fn turning_imports(component: &Component) -> &'static [&'static str] {
-    if component
+/// What each way of turning brings with it, for a component that keeps a value moving. A value
+/// that goes once is an ordinary animation; one that keeps going is the endless transition.
+fn turning_imports(component: &Component) -> Vec<&'static str> {
+    let ways: Vec<ir::Turning> = component
         .state
         .iter()
-        .any(|state| matches!(state.initial, ir::Expr::Loop { .. }))
-    {
-        return &[
-            "androidx.compose.animation.core.RepeatMode",
-            "androidx.compose.animation.core.animateFloat",
-            "androidx.compose.animation.core.infiniteRepeatable",
-            "androidx.compose.animation.core.rememberInfiniteTransition",
-            "androidx.compose.animation.core.tween",
-        ];
+        .filter_map(|state| match state.initial {
+            ir::Expr::Turn { turning, .. } => Some(turning),
+            _ => None,
+        })
+        .collect();
+    let mut out = Vec::new();
+    if ways.contains(&ir::Turning::Once) {
+        out.push("androidx.compose.animation.core.animateFloatAsState");
+        out.push("androidx.compose.animation.core.tween");
     }
-    &[]
+    if ways.iter().any(|way| *way != ir::Turning::Once) {
+        out.push("androidx.compose.animation.core.RepeatMode");
+        out.push("androidx.compose.animation.core.animateFloat");
+        out.push("androidx.compose.animation.core.infiniteRepeatable");
+        out.push("androidx.compose.animation.core.rememberInfiniteTransition");
+        out.push("androidx.compose.animation.core.tween");
+    }
+    out
 }
 
 fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
@@ -758,10 +785,13 @@ fn aligns(component: &Component, text: bool) -> bool {
     found
 }
 
-/// Whether anything is given an accessibility label.
-/// What a turn, a nudge and a shadow need imported, each only where the component asks for it.
+/// What a turn, a scale, a nudge and a shadow need imported, each only where the component asks
+/// for it.
 fn placement_imports(component: &Component) -> Vec<&'static str> {
     let mut out = Vec::new();
+    if mentions(component, "scale") {
+        out.push("androidx.compose.ui.draw.scale");
+    }
     if mentions(component, "rotation") {
         out.push("androidx.compose.ui.draw.rotate");
     }
@@ -832,6 +862,7 @@ fn hints_anything(component: &Component) -> bool {
     found
 }
 
+/// Whether anything is given an accessibility label.
 fn labels_anything(component: &Component) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {

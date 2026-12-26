@@ -35,3 +35,11 @@ fun InfiniteTransition.animateFloat(
 
 @androidx.compose.runtime.Composable
 fun rememberInfiniteTransition(label: String = ""): InfiniteTransition = InfiniteTransition()
+
+/** An animation that runs once and settles where it was going. */
+@androidx.compose.runtime.Composable
+fun animateFloatAsState(
+    targetValue: Float,
+    animationSpec: FiniteAnimationSpec<Float> = tween(),
+    label: String = "",
+): State<Float> = State(targetValue)

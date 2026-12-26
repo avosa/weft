@@ -89,7 +89,7 @@ fn members(out: &mut Writer, component: &Component) {
     }
     for state in &component.state {
         // A value that keeps turning is the loop itself, which says its own type.
-        if let ir::Expr::Loop { .. } = state.initial {
+        if let ir::Expr::Turn { .. } = state.initial {
             out.line(format!(
                 "@State private var {} = {}",
                 state.name,
@@ -409,6 +409,7 @@ fn modifiers(element: &Element) -> Vec<String> {
             "tracking" => format!(".tracking({written})"),
             "opacity" => format!(".opacity({written})"),
             "rotation" => format!(".weftTurn({written})"),
+            "scale" => format!(".scaleEffect({written})"),
             // Both axes ride one modifier, so whichever comes first writes the whole of it.
             "nudge-x" => nudged(element),
             "nudge-y" if element.attribute("nudge-x").is_none() => nudged(element),
@@ -454,6 +455,8 @@ fn frame(width: &Width) -> String {
         Width::Fill => ".frame(maxWidth: .infinity)".to_owned(),
         Width::Max { limit } => format!(".frame(maxWidth: {})", emit::number(*limit)),
         Width::Fixed { value } => format!(".frame(width: {})", emit::number(*value)),
+        // Worked out as it draws, so what is written is the value rather than a number.
+        Width::Given { value } => format!(".frame(width: {})", expression(value, SWIFT)),
     }
 }
 
@@ -464,6 +467,7 @@ fn frame_height(width: &Width) -> String {
         Width::Fill => ".frame(maxHeight: .infinity)".to_owned(),
         Width::Max { limit } => format!(".frame(maxHeight: {})", emit::number(*limit)),
         Width::Fixed { value } => format!(".frame(height: {})", emit::number(*value)),
+        Width::Given { value } => format!(".frame(height: {})", expression(value, SWIFT)),
     }
 }
 

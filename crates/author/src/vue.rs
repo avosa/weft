@@ -105,7 +105,7 @@ fn script(out: &mut Writer, component: &Component) {
     }
     for state in &component.state {
         // A value that keeps turning is the loop itself, not a value held in a box.
-        if let ir::Expr::Loop { .. } = state.initial {
+        if let ir::Expr::Turn { .. } = state.initial {
             out.line(format!(
                 "const {} = {}",
                 state.name,
@@ -302,6 +302,8 @@ fn width(width: &Width) -> String {
         Width::Fill => "fill".to_owned(),
         Width::Max { limit } => format!("max({})", emit::number(*limit)),
         Width::Fixed { value } => format!("fixed({})", emit::number(*value)),
+        // Worked out as the page draws, which the reader reads back as the value it was given.
+        Width::Given { value } => format!("given({})", expression(value, TS)),
     }
 }
 

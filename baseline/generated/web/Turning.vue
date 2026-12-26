@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   corner: 'var(--weft-radius-sm)',
 })
-const phase = useWeftLoop('var(--weft-duration-settle)')
+const phase = useWeftLoop('var(--weft-duration-settle)', 'over')
 </script>
 
 <template>

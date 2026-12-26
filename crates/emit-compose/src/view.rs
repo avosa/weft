@@ -509,6 +509,10 @@ impl View<'_> {
         if let Some(rotation) = element.attribute("rotation") {
             parts.push(format!(".rotate({})", self.fraction(rotation)));
         }
+        // Drawn bigger or smaller than the room it was given, which is not a layout change.
+        if let Some(scale) = element.attribute("scale") {
+            parts.push(format!(".scale({})", self.fraction(scale)));
+        }
         if element.attribute("nudge-x").is_some() || element.attribute("nudge-y").is_some() {
             let at = |name: &str| {
                 element
@@ -774,6 +778,10 @@ impl View<'_> {
                     vec![format!(".widthIn(max = {}.dp)", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".width({}.dp)", number(*value))],
+                // Worked out as it draws, so the units are put on the value rather than a number.
+                Width::Given { value } => {
+                    vec![format!(".width(({}).dp)", expr::write(value))]
+                }
             },
             _ => Vec::new(),
         }
@@ -800,6 +808,9 @@ impl View<'_> {
                     vec![format!(".heightIn(max = {}.dp)", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".height({}.dp)", number(*value))],
+                Width::Given { value } => {
+                    vec![format!(".height(({}).dp)", expr::write(value))]
+                }
             },
             _ => Vec::new(),
         }
@@ -877,6 +888,7 @@ impl View<'_> {
             Value::Keyword { keyword } => quoted(keyword),
             Value::Width { width } => match width {
                 Width::Fit | Width::Fill => "Dp.Unspecified".to_owned(),
+                Width::Given { value } => expr::write(value),
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     format!("{}.dp", number(*limit))
                 }

@@ -483,6 +483,7 @@ impl View<'_> {
                 // Both axes of a nudge ride one modifier, so the first of them writes it.
                 // The second axis of a nudge says nothing: the first already wrote both.
                 "nudge-y" if element.attribute("nudge-x").is_some() => {}
+                "scale" => out.push(format!(".scaleEffect({})", self.value(attribute))),
                 "rotation" | "nudge-x" | "nudge-y" | "shadow" => {
                     out.push(self.placed(element, attribute));
                 }
@@ -550,6 +551,13 @@ impl View<'_> {
                 Width::Fixed { value } => {
                     out.push(format!(".frame(width: {}{minimum})", number(*value)));
                 }
+                // Worked out as it draws, so what is written is the value rather than a number.
+                Width::Given { value } => {
+                    out.push(format!(
+                        ".frame(width: {}{minimum})",
+                        crate::expr::write(value)
+                    ));
+                }
             },
             _ => out.push(format!(".frame(maxWidth: {})", self.value(attribute))),
         }
@@ -567,6 +575,9 @@ impl View<'_> {
                     vec![format!(".frame(maxHeight: {})", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".frame(height: {})", number(*value))],
+                Width::Given { value } => {
+                    vec![format!(".frame(height: {})", crate::expr::write(value))]
+                }
             },
             _ => vec![format!(".frame(maxHeight: {})", self.value(attribute))],
         }
@@ -595,6 +606,7 @@ impl View<'_> {
             Value::Width { width } => match width {
                 Width::Fit | Width::Fill => ".infinity".to_owned(),
                 Width::Max { limit } | Width::Fixed { value: limit } => number(*limit),
+                Width::Given { value } => expr::write(value),
             },
         }
     }
