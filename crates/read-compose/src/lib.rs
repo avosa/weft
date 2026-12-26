@@ -530,7 +530,7 @@ fn read_turning(
     signature: &mut Signature,
     report: &mut Report,
 ) {
-    match turning(property, span, path) {
+    match turning(property, span, path, &signature.scope) {
         Ok(initial) => {
             signature.scope.bind(name, Binding::State);
             signature.state.push(State {
@@ -552,7 +552,12 @@ fn turning_of(written: &str) -> Option<ir::Turning> {
 }
 
 /// How long one turn takes, read from the call a value starts as.
-fn turning(property: Node<'_>, span: Span, path: &Path) -> Result<Expr, Diagnostic> {
+fn turning(
+    property: Node<'_>,
+    span: Span,
+    path: &Path,
+    scope: &read_tree::Scope,
+) -> Result<Expr, Diagnostic> {
     // A sweep starts over and a breath comes back the way it went; the name says which.
     let call = property
         .find_all("call_expression")
@@ -581,7 +586,7 @@ fn turning(property: Node<'_>, span: Span, path: &Path) -> Result<Expr, Diagnost
         )?)),
         None => None,
     };
-    expr::read(argument, &read_tree::Scope::default(), path).map(|duration| Expr::Turn {
+    expr::read(argument, scope, path).map(|duration| Expr::Turn {
         duration: Box::new(duration),
         turning: which,
         after,
