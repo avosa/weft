@@ -566,6 +566,7 @@ impl View<'_> {
             | "lineSpacing"
             | "tracking"
             | "defaultScrollAnchor"
+            | "disabled"
             | "opacity") => {
                 element.attributes.push(Attribute {
                     name: plain_name(said).to_owned(),
@@ -1228,6 +1229,7 @@ fn plain_name(said: &str) -> &'static str {
         "lineSpacing" => "line-spacing",
         "tracking" => "tracking",
         "defaultScrollAnchor" => "anchor",
+        "disabled" => "disabled",
         _ => "opacity",
     }
 }

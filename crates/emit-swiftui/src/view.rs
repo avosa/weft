@@ -519,6 +519,10 @@ impl View<'_> {
                     // `v-show` keeps the element in the tree and hides it, as it does on the web.
                     out.push(format!(".opacity({} ? 1 : 0)", self.value(attribute)));
                 }
+                // A control that is there but cannot be acted on. It is said here and not left to
+                // the app because whether a row answers is part of what the row says: a seat
+                // already taken is drawn, and drawn unreachable, in one place.
+                "disabled" => out.push(format!(".disabled({})", self.value(attribute))),
                 "width" => out.extend(self.width(attribute, interactive)),
                 // A share of the container. `SwiftUI` has no fraction of its own, so it reads the
                 // length from the container it is in.

@@ -82,7 +82,12 @@ impl Suite {
         for other in rest {
             let found = normalised(other);
             if found != expected {
-                return Err(difference(&expected, &found, other.language.as_str()));
+                return Err(difference(
+                    &expected,
+                    &found,
+                    first.language.as_str(),
+                    other.language.as_str(),
+                ));
             }
         }
         Ok(())
@@ -162,7 +167,7 @@ fn strip(value: &mut serde_json::Value) {
 }
 
 /// The first line that differs, with a little either side.
-fn difference(left: &str, right: &str, language: &str) -> String {
+fn difference(left: &str, right: &str, first: &str, language: &str) -> String {
     let left_lines: Vec<&str> = left.lines().collect();
     let right_lines: Vec<&str> = right.lines().collect();
     for (i, (a, b)) in left_lines.iter().zip(&right_lines).enumerate() {
@@ -173,14 +178,14 @@ fn difference(left: &str, right: &str, language: &str) -> String {
                 .map(|line| format!("  {line}"))
                 .collect();
             return format!(
-                "vue and {language} disagree at line {}:\n{}\n  vue      {a}\n  {language} {b}",
+                "{first} and {language} disagree at line {}:\n{}\n  {first} {a}\n  {language} {b}",
                 i + 1,
                 context.join("\n")
             );
         }
     }
     format!(
-        "vue has {} lines and {language} has {}",
+        "{first} has {} lines and {language} has {}",
         left_lines.len(),
         right_lines.len()
     )

@@ -274,8 +274,15 @@ impl View<'_> {
                     .handler("tap")
                     .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
                 let mut parts = modifier.clone();
+                // A control that is there but cannot be acted on: Compose says it on the gesture
+                // itself, which is the one place that both stops the tap and tells accessibility.
+                let enabled = element
+                    .attribute("disabled")
+                    .map_or_else(String::new, |disabled| {
+                        format!("enabled = !({}), ", self.value(disabled))
+                    });
                 let clickable = format!(
-                    ".clickable(interactionSource = remember {{ MutableInteractionSource() }}, \
+                    ".clickable({enabled}interactionSource = remember {{ MutableInteractionSource() }}, \
                      indication = null, onClick = {action})"
                 );
                 match parts

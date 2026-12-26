@@ -130,6 +130,12 @@ compiling.
 component written in Swift, Kotlin or Vue generates the same output on every platform, and the
 conformance suite proves it.
 
+**One line, one screen.** A property Weft carries has to mean the same thing on all three
+platforms, or it is refused rather than written. `disabled` is said on the element that answers a
+tap, because that is the one place all three agree: SwiftUI would otherwise pass it down to every
+child, Compose has nothing to put it on, and the browser ignores it outside a form control. Where
+three platforms would disagree, Weft says no and names the thing to write instead.
+
 **Profiles, not guesses.** An emitter never uses an API newer than the team's declared minimum
 operating system without an availability check, and never writes syntax the declared language
 version cannot compile.

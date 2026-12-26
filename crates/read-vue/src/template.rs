@@ -632,6 +632,18 @@ impl<'a> Parser<'a> {
                     *condition = Some((attribute.name.clone(), Some(expr), attribute.span));
                 }
             }
+            // There and not to be acted on. The browser says it on the control; the pointer rule
+            // and the word for assistive technology Weft writes alongside are the same attribute
+            // said twice more, so only the one is read back.
+            "disabled" => {
+                if let Some(expr) = self.value_expr(attribute) {
+                    element.attributes.push(Attribute::uniform(
+                        "disabled",
+                        Value::Expr { expr },
+                        attribute.span,
+                    ));
+                }
+            }
             "else" => *condition = Some(("else".to_owned(), None, attribute.span)),
             "for" => {
                 if let Some((item, index, list)) = self.parse_for(attribute) {

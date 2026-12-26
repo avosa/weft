@@ -530,6 +530,22 @@ impl Template<'_> {
         }
     }
 
+    /// There and not to be acted on.
+    ///
+    /// On a button the attribute is the whole of it; on anything else the browser has no such idea,
+    /// so the pointer is taken away and assistive technology is told, which is what it means.
+    fn unreachable(
+        &self,
+        attribute: &Attribute,
+        style: &mut Vec<String>,
+        attributes: &mut Vec<Written>,
+    ) {
+        let said = self.value(attribute);
+        attributes.push(Written::bound("disabled", said.clone()));
+        attributes.push(Written::bound("aria-disabled", said.clone()));
+        style.push(format!("'pointer-events': {said} ? 'none' : 'auto'"));
+    }
+
     fn styled(&self, element: &Element) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
@@ -602,6 +618,10 @@ impl Template<'_> {
                 (_, "visible") => {
                     attributes.push(Written::plain("v-show", self.value(attribute)));
                 }
+                // A control that is there but cannot be acted on. On a button the attribute is the
+                // whole of it; on anything else the browser has no such idea, so the pointer is
+                // taken away and assistive technology is told, which is what the attribute means.
+                (_, "disabled") => self.unreachable(attribute, &mut style, &mut attributes),
                 // A hairline, in the colour it is given; the width rides with it.
                 (true, "border") => style.push(self.bordered(element, attribute)),
                 // Turned, scaled and nudged from where the layout put it: one transform carries
