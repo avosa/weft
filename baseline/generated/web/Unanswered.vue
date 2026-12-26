@@ -9,7 +9,7 @@ import { ref } from 'vue'
 const props = defineProps<{
     question: string
 }>()
-const said = ref<boolean | undefined>(undefined)
+const said = ref<boolean | null | undefined>(undefined)
 </script>
 
 <template>

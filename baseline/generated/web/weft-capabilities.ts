@@ -20,5 +20,5 @@ export interface WeftCapabilities {
   pay(pence: number, reason: string, signal?: AbortSignal): Promise<Receipt | PayProblem>
 
   // Open the camera and come back with what was taken, or nothing if it was closed.
-  takePhoto(signal?: AbortSignal): Promise<Photo | undefined | TakePhotoProblem>
+  takePhoto(signal?: AbortSignal): Promise<Photo | null | undefined | TakePhotoProblem>
 }

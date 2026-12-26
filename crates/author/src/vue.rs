@@ -377,7 +377,9 @@ fn ts_type(ty: &Type) -> String {
         // Vue and back keeps the colour its prop takes rather than reading back as a word.
         Type::Token { kind } => kind.written().to_owned(),
         Type::List { of } => format!("{}[]", ts_type(of)),
-        Type::Optional { of } => format!("{} | undefined", ts_type(of)),
+        // Absent has two words on the web: a prop left off, and an api saying a thing is not
+        // there. A component takes both, which is what an optional means.
+        Type::Optional { of } => format!("{} | null | undefined", ts_type(of)),
         Type::Callback { params } => {
             let parameters: Vec<String> = params
                 .iter()
