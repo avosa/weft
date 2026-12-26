@@ -422,7 +422,7 @@ fn guess(root: &Path) -> Vec<(PathBuf, String)> {
 
 /// What the audit found, said plainly: the shape of a codebase's UI, what is written twice, what
 /// the platform keeps and what stopped the rest.
-fn say(found: &Audit, wanted: &[(PathBuf, String)]) {
+fn say(found: &Audit, wanted: &[(PathBuf, String)], every: bool) {
     report::done(&format!(
         "{} files, {} of them views",
         found.files,
@@ -474,11 +474,15 @@ fn say(found: &Audit, wanted: &[(PathBuf, String)]) {
             "{} written more than once, which is what one source puts right:",
             repeated.len()
         ));
-        for (name, roots) in repeated.iter().take(20) {
+        let shown = if every { repeated.len() } else { 20 };
+        for (name, roots) in repeated.iter().take(shown) {
             report::done(&format!("  {:<22} {}", name, roots.join(" ")));
         }
-        if repeated.len() > 20 {
-            report::done(&format!("  and {} more", repeated.len() - 20));
+        if repeated.len() > shown {
+            report::done(&format!(
+                "  and {} more; `--every` names them all",
+                repeated.len() - shown
+            ));
         }
     }
 
@@ -506,6 +510,7 @@ pub fn run(
     root: &Path,
     directories: &[PathBuf],
     language: Option<String>,
+    every: bool,
     color: Color,
 ) -> ExitCode {
     let language = match language.map(|name| name.parse::<Language>()) {
@@ -560,7 +565,7 @@ pub fn run(
         return ExitCode::SUCCESS;
     }
 
-    say(&found, &wanted);
+    say(&found, &wanted, every);
     let _ = color;
     report::done("");
     report::done("Run `weft explain <code>` for any of those, and `weft import` on a view that is");
