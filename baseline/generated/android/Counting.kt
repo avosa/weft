@@ -24,10 +24,10 @@ fun Counting(
     modifier: Modifier = Modifier,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.xs)) {
-        if (word.count() != 0) {
+        if (word.count() > 3) {
             Text(word, style = WeftType.body, color = WeftColor.ink)
         }
-        if (names.count() != 0) {
+        if (names.count() > 1) {
             Text(word, style = WeftType.footnote, color = WeftColor.inkMuted)
         }
     }

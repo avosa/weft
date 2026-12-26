@@ -12,10 +12,10 @@ const props = defineProps<{
 
 <template>
   <div class="weft-counting weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)' }">
-    <span v-if="props.word.length !== 0" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+    <span v-if="props.word.length > 3" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
       {{ props.word }}
     </span>
-    <span v-if="props.names.length !== 0" class="weft-text" :style="{ 'font': 'var(--weft-type-footnote)', 'color': 'var(--weft-color-inkMuted)' }">
+    <span v-if="props.names.length > 1" class="weft-text" :style="{ 'font': 'var(--weft-type-footnote)', 'color': 'var(--weft-color-inkMuted)' }">
       {{ props.word }}
     </span>
   </div>

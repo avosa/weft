@@ -135,6 +135,17 @@ impl BinaryOp {
         )
     }
 
+    /// The same comparison with its sides swapped, so `0 != count(x)` folds as `count(x) != 0`.
+    pub const fn flipped(self) -> Self {
+        match self {
+            Self::Less => Self::Greater,
+            Self::Greater => Self::Less,
+            Self::LessOrEqual => Self::GreaterOrEqual,
+            Self::GreaterOrEqual => Self::LessOrEqual,
+            other => other,
+        }
+    }
+
     /// Binding power, so an emitter parenthesises only where it must. Higher binds tighter.
     pub const fn precedence(self) -> u8 {
         match self {
@@ -438,6 +449,57 @@ impl Expr {
                 operand: Box::new(operand),
                 span,
             },
+        }
+    }
+
+    /// A comparison, with the one fold every platform agrees on.
+    ///
+    /// Counting a thing and comparing the count to nothing is asking whether it is empty, which
+    /// every language spells with a word of its own — and each one's linter says so. A component
+    /// writing `words.length !== 0` in Vue read back as a count compared to zero, and the Swift
+    /// that came out of it was a lint failure rather than a view.
+    pub fn compared(op: BinaryOp, left: Self, right: Self, span: Span) -> Self {
+        if let Some(folded) = Self::emptiness(op, &left, &right, span) {
+            return folded;
+        }
+        if let Some(folded) = Self::emptiness(op.flipped(), &right, &left, span) {
+            return folded;
+        }
+        Self::Binary {
+            op,
+            left: Box::new(left),
+            right: Box::new(right),
+            span,
+        }
+    }
+
+    /// `count(x) == 0` is `isEmpty(x)`, and `!= 0` and `> 0` are its negation.
+    fn emptiness(op: BinaryOp, left: &Self, right: &Self, span: Span) -> Option<Self> {
+        let Self::Call {
+            builtin: Builtin::Count,
+            receiver,
+            ..
+        } = left
+        else {
+            return None;
+        };
+        if !matches!(right, Self::Int { value: 0, .. }) {
+            return None;
+        }
+        let empty = Self::Call {
+            builtin: Builtin::IsEmpty,
+            receiver: receiver.clone(),
+            args: Vec::new(),
+            span,
+        };
+        match op {
+            BinaryOp::Equal | BinaryOp::LessOrEqual => Some(empty),
+            BinaryOp::NotEqual | BinaryOp::Greater => Some(Self::Unary {
+                op: UnaryOp::Not,
+                operand: Box::new(empty),
+                span,
+            }),
+            _ => None,
         }
     }
 

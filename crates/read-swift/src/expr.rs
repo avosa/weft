@@ -417,12 +417,7 @@ fn regroup(
         operators.remove(0);
         // Everything binding tighter than this operator belongs to its right-hand side.
         let right = regroup(values, operators, op.precedence() + 1, span);
-        left = Expr::Binary {
-            op,
-            left: Box::new(left),
-            right: Box::new(right),
-            span,
-        };
+        left = Expr::compared(op, left, right, span);
     }
     left
 }
