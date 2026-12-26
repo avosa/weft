@@ -56,8 +56,25 @@ pub struct Pass {
 impl Session {
     /// Open a project: read every source, run every rule, and remember what each file was.
     pub fn open(root: &Path, report: &mut Report) -> Option<Self> {
-        let project = config::load(root, report)?;
-        let registry = registry::build();
+        let project = config::load(root, &registry::defaults(), report)?;
+        let mut registry = registry::build();
+        // A target this project carries itself is a command, registered beside the ones compiled
+        // in. From here nothing in the build knows the difference.
+        for (name, declared) in &project.config.extensions {
+            let external = extension::External {
+                command: declared.command.clone(),
+                arguments: declared.arguments.clone(),
+                root: project.root.clone(),
+            };
+            match external.describe() {
+                Ok(spawned) => registry.add_emitter(Box::new(spawned)),
+                Err(diagnostic) => {
+                    report.push(diagnostic.help(format!(
+                        "`[extensions.{name}]` declares it; remove the entry to build without it"
+                    )));
+                }
+            }
+        }
         let mut session = Self {
             weft: project,
             registry,

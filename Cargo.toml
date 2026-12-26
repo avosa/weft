@@ -12,6 +12,7 @@ authors = ["Webster Avosa", "myzonerocks"]
 
 [workspace.dependencies]
 author = { path = "crates/author" }
+extension = { path = "crates/extension" }
 config = { path = "crates/config" }
 conformance = { path = "crates/conformance" }
 diag = { path = "crates/diag" }

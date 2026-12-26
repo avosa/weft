@@ -7,7 +7,7 @@ const props = defineProps<{ word: string; names: string[] }>()
 
 <template>
   <VStack :spacing="space.xs">
-    <Text v-if="word.length !== 0" :type="type.body" :foreground="color.ink">{{ word }}</Text>
-    <Text v-if="names.length !== 0" :type="type.footnote" :foreground="color.inkMuted">{{ word }}</Text>
+    <Text v-if="word.length > 3" :type="type.body" :foreground="color.ink">{{ word }}</Text>
+    <Text v-if="names.length > 1" :type="type.footnote" :foreground="color.inkMuted">{{ word }}</Text>
   </VStack>
 </template>

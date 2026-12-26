@@ -4,6 +4,8 @@
   Weft IR 1. Run `weft build` to regenerate.
 -->
 <script setup lang="ts">
+import type { Colour } from './weft-width'
+
 const props = withDefaults(defineProps<{
   word: string
   tone?: Colour

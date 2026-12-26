@@ -22,7 +22,7 @@ type Seen = BTreeMap<PathBuf, SystemTime>;
 /// Run the command until it is interrupted.
 pub fn run(root: &Path, color: Color, once: bool) -> ExitCode {
     let mut diagnostics = Report::new();
-    let Some(project) = config::load(root, &mut diagnostics) else {
+    let Some(project) = config::load(root, &registry::defaults(), &mut diagnostics) else {
         report::print(&diagnostics, color);
         return ExitCode::FAILURE;
     };
@@ -212,7 +212,8 @@ mod tests {
             ExitCode::SUCCESS
         );
         let mut diagnostics = Report::new();
-        let project = config::load(&dir, &mut diagnostics).expect("no project");
+        let project =
+            config::load(&dir, &registry::defaults(), &mut diagnostics).expect("no project");
         let seen = look(&project, &registry::build());
         let names: Vec<String> = seen.keys().map(|path| path.display().to_string()).collect();
         assert!(

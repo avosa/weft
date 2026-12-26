@@ -15,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 config = { workspace = true }
 diag = { workspace = true }
+extension = { workspace = true }
 emit-compose = { workspace = true }
 emit-swiftui = { workspace = true }
 emit-vue = { workspace = true }
@@ -28,7 +29,6 @@ read-swift = { workspace = true }
 read-vue = { workspace = true }
 tokens = { workspace = true }
 clap = { workspace = true }
-author = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

@@ -1,4 +1,5 @@
-//! The two plug-in points: a reader turns source into IR, an emitter turns IR into source.
+//! The plug-in points: a reader turns source into IR, a writer turns IR back into the source a
+//! person authors, an emitter turns IR into the source an application runs.
 //!
 //! Weft's own readers and emitters implement these traits and nothing else, so a target or a
 //! language added from outside is a first-class citizen by construction. A registry holds them
@@ -73,6 +74,49 @@ pub trait Reader: Send + Sync {
     }
 }
 
+/// Turns the IR back into the source a person authors, in one language.
+///
+/// An emitter writes code for an application to run; a writer writes code for a person to edit.
+/// The difference matters in every detail: a token is `color.ink` rather than a resolved value,
+/// there is no header saying the file is generated, and nothing about previews or width plumbing
+/// appears, because a reader puts none of that in the IR.
+///
+/// Every writer round-trips with the reader for its language: writing a component and reading the
+/// result produces the IR it started from, which is what makes `weft import` safe and
+/// `weft transfer` honest.
+pub trait Writer: Send + Sync {
+    /// The language this writer produces.
+    fn language(&self) -> Language;
+
+    /// The file ending a component of this language is written with, such as `ui.swift`.
+    fn extension(&self) -> &str;
+
+    /// Write one component as source a person would author.
+    fn write(&self, component: &Component) -> String;
+}
+
+/// One toolchain an emitter generates against, and the range of it this release accepts.
+///
+/// Which versions of Swift, of Kotlin or of Vue a release supports is the emitter's knowledge,
+/// not the compiler's: the core has no reason to have heard of any of them, and a target added
+/// from outside states its own the same way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Toolchain {
+    /// The key it has in `[targets]`, such as `ios_min`.
+    pub key: &'static str,
+    /// The oldest version this release generates for.
+    pub oldest: &'static str,
+    /// The newest version this release generates for.
+    pub newest: &'static str,
+    /// Where the version is read from when the project says `auto`, for `weft doctor` to explain.
+    pub found_in: &'static str,
+    /// What the version is when a project says nothing, or empty for `auto`.
+    ///
+    /// The oldest release an emitter targets by default is the emitter's own choice: a project
+    /// that never mentions iOS still has a deployment target, and the core has no view on it.
+    pub default_to: &'static str,
+}
+
 /// Turns the IR into source for one target.
 pub trait Emitter: Send + Sync {
     /// The target this emitter writes for.
@@ -88,6 +132,20 @@ pub trait Emitter: Send + Sync {
         44.0
     }
 
+    /// Where this target's build expects generated source, under the directory holding its own
+    /// build file. Empty when the target has no convention of its own.
+    fn output_under(&self) -> &'static str {
+        ""
+    }
+
+    /// The toolchains this emitter generates against, with the range it supports for each.
+    ///
+    /// A target with nothing to pin returns nothing, which is what an emitter writing a format
+    /// with no versioned toolchain behind it does.
+    fn toolchains(&self) -> &[Toolchain] {
+        &[]
+    }
+
     /// A line for `weft targets`, saying what this emitter produces.
     fn describe(&self) -> String {
         format!("{} source", self.target())
@@ -95,6 +153,20 @@ pub trait Emitter: Send + Sync {
 
     /// Write the files for one component.
     fn emit(&self, context: &Context<'_>) -> Result<Vec<Generated>, Vec<Diagnostic>>;
+
+    /// The manifest and layout a package of this target's generated source needs.
+    ///
+    /// A feature ships as the ecosystem's own package — a Swift package, a Gradle module, an npm
+    /// package — so a team can take it without taking Weft. What that package looks like is the
+    /// emitter's knowledge: only whoever writes Swift knows what a `Package.swift` says.
+    ///
+    /// The generated source is placed under `context.sources`; these are the files beside it.
+    /// Returning nothing means this target has no package format of its own, and `weft pack`
+    /// writes the source alone.
+    fn packaged(&self, context: &PackageContext<'_>) -> Result<Vec<Generated>, Vec<Diagnostic>> {
+        let _ = context;
+        Ok(Vec::new())
+    }
 
     /// Write the files a project needs once, such as the token definitions.
     ///
@@ -106,6 +178,22 @@ pub trait Emitter: Send + Sync {
         let _ = context;
         Ok(Vec::new())
     }
+}
+
+/// Everything an emitter is given to describe a package of its own output.
+pub struct PackageContext<'a> {
+    /// What the package is called, which is the project's name.
+    pub name: &'a str,
+    /// The version to publish it as.
+    pub version: &'a str,
+    /// The project's configuration.
+    pub config: &'a Config,
+    /// Every component the package carries, so a manifest can list them.
+    pub components: &'a [Component],
+    /// Where the generated source sits inside the package, such as `Sources/Weft`.
+    pub sources: &'a str,
+    /// The Weft release doing the packing.
+    pub weft_version: &'a str,
 }
 
 /// Everything an emitter is given for the files a project needs once.

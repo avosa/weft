@@ -58,6 +58,14 @@ run "generated web compiles" sh tools/verify-web.sh
 run "an ejected app builds without Weft" sh tools/verify-eject.sh
 run "incremental equals clean" sh tools/verify-incremental.sh
 run "one command integrates an app" sh tools/verify-integrate.sh
+
+# A target Weft does not carry itself is a command a project declares. The proof is a target
+# written in another language generating beside the three, with nothing recompiled.
+run "an independent target works" sh tools/verify-extension.sh
+
+# A feature ships as the ecosystem's own package. The proof is a consumer: a Swift package that
+# compiles with Weft off PATH, and a project that takes the sources and generates its own output.
+run "a package is usable with no weft" sh tools/verify-pack.sh
 run "width snapshots" sh tools/snapshot-web.sh
 run "build plugins run" sh tools/verify-plugins.sh
 # Installing packages the release binary, so it rides with the release build rather than with

@@ -9,12 +9,12 @@ struct Counting: WeftComponent {
 
   var body: some View {
     VStack(spacing: WeftSpace.xs) {
-      if word.count != 0 {
+      if word.count > 3 {
         Text(word)
           .weftType(WeftType.body)
           .foregroundStyle(WeftColor.ink)
       }
-      if names.count != 0 {
+      if names.count > 1 {
         Text(word)
           .weftType(WeftType.footnote)
           .foregroundStyle(WeftColor.inkMuted)

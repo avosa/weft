@@ -9,12 +9,88 @@ mod view;
 
 use emit::{Writer, header, lower_camel, upper_camel};
 use ir::{Component, Target, Type, WidthClass};
-use plugin::{Context, Emitter, Generated, SupportContext};
+use plugin::{Context, Emitter, Generated, PackageContext, SupportContext, Toolchain};
 
 /// Writes Jetpack Compose for a component.
 pub struct Compose;
 
 impl Emitter for Compose {
+    /// A Gradle module, which is what a Compose consumer includes and depends on by name.
+    fn packaged(
+        &self,
+        context: &PackageContext<'_>,
+    ) -> Result<Vec<Generated>, Vec<diag::Diagnostic>> {
+        let sdk = context
+            .config
+            .targets
+            .version("android_min_sdk", "26")
+            .major();
+        let lines = [
+            format!(
+                "// Written by Weft {}. A module of generated composables, usable with no Weft \
+                 installed.",
+                context.weft_version
+            ),
+            "plugins {".to_owned(),
+            "    id(\"com.android.library\")".to_owned(),
+            "    id(\"org.jetbrains.kotlin.android\")".to_owned(),
+            "    id(\"org.jetbrains.kotlin.plugin.compose\")".to_owned(),
+            "}".to_owned(),
+            String::new(),
+            "android {".to_owned(),
+            "    namespace = \"weft.generated\"".to_owned(),
+            "    compileSdk = 36".to_owned(),
+            format!("    defaultConfig {{ minSdk = {sdk} }}"),
+            "    buildFeatures { compose = true }".to_owned(),
+            "}".to_owned(),
+            String::new(),
+            "dependencies {".to_owned(),
+            "    implementation(platform(\"androidx.compose:compose-bom:2026.12.00\"))".to_owned(),
+            "    implementation(\"androidx.compose.material3:material3\")".to_owned(),
+            "    implementation(\"androidx.compose.ui:ui-tooling-preview\")".to_owned(),
+            "}".to_owned(),
+        ];
+        Ok(vec![Generated::new(
+            "build.gradle.kts",
+            format!("{}\n", lines.join("\n")),
+        )])
+    }
+
+    fn output_under(&self) -> &'static str {
+        "ui/src/main/kotlin/weft/generated"
+    }
+
+    /// Kotlin 2.5.0 released 2 December 2026. SDK 24 is the oldest Compose supports, and 37 is
+    /// the newest level Weft knows.
+    fn toolchains(&self) -> &[Toolchain] {
+        &[
+            Toolchain {
+                key: "kotlin",
+                oldest: "2.4",
+                newest: "2.5",
+                found_in: "the Gradle version catalog",
+
+                default_to: "",
+            },
+            Toolchain {
+                key: "compose_bom",
+                oldest: "2025.01.00",
+                newest: "2026.12.00",
+                found_in: "the Gradle version catalog",
+
+                default_to: "",
+            },
+            Toolchain {
+                key: "android_min_sdk",
+                oldest: "24",
+                newest: "37",
+                found_in: "the module's build file",
+
+                default_to: "26",
+            },
+        ]
+    }
+
     fn target(&self) -> Target {
         Target::known(Target::ANDROID)
     }

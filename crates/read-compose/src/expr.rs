@@ -340,12 +340,12 @@ fn binary(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Expr,
     }
     let op = operator(between.trim())
         .ok_or_else(|| outside(node, path, "an operator Weft can write on every platform"))?;
-    Ok(Expr::Binary {
+    Ok(Expr::compared(
         op,
-        left: Box::new(read(*left, scope, path)?),
-        right: Box::new(read(*right, scope, path)?),
-        span: node.span(),
-    })
+        read(*left, scope, path)?,
+        read(*right, scope, path)?,
+        node.span(),
+    ))
 }
 
 /// The operator a symbol stands for.

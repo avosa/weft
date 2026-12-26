@@ -7,7 +7,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use config::{Lock, Tool};
+use config::Lock;
 use diag::{Color, Report};
 use ir::IR_VERSION;
 
@@ -16,12 +16,13 @@ use crate::{build, report};
 /// Run the command.
 pub fn run(root: &Path, color: Color, write: bool) -> ExitCode {
     let mut diagnostics = Report::new();
-    let Some(project) = config::load(root, &mut diagnostics) else {
+    let Some(project) = config::load(root, &registry::defaults(), &mut diagnostics) else {
         report::print(&diagnostics, color);
         return ExitCode::FAILURE;
     };
 
-    let resolved = config::resolve_auto(&project);
+    let toolchains = registry::toolchains();
+    let resolved = config::resolve_auto(&project, &toolchains);
     let mut lock = Lock::new(crate::WEFT_VERSION, IR_VERSION, &project.config, &resolved);
     // A digest a team pinned for a released binary is theirs, not Weft's, so a rewrite keeps it.
     if let Some(existing) = project.lock.as_ref() {
@@ -34,12 +35,12 @@ pub fn run(root: &Path, color: Color, write: bool) -> ExitCode {
         project.root.display()
     ));
     report::done("resolved");
-    for tool in Tool::ALL {
+    for key in toolchains.keys() {
         let found = resolved
             .iter()
-            .find(|(name, _)| *name == tool)
+            .find(|(name, _)| *name == key)
             .map(|(_, v)| v);
-        let was = project.lock.as_ref().and_then(|lock| lock.resolved(tool));
+        let was = project.lock.as_ref().and_then(|lock| lock.resolved(key));
         let line = match (found, was) {
             (Some(now), Some(before)) if *now == before => format!("{now}"),
             (Some(now), Some(before)) => format!("{before} -> {now}"),
@@ -47,7 +48,7 @@ pub fn run(root: &Path, color: Color, write: bool) -> ExitCode {
             (None, Some(before)) => format!("{before} -> not found"),
             (None, None) => "not found in this project".to_owned(),
         };
-        report::done(&format!("  {:<16} {line}", tool.key()));
+        report::done(&format!("  {key:<16} {line}"));
     }
 
     let stale = project.lock.as_ref().is_none_or(|existing| {

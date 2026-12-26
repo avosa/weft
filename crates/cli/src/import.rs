@@ -85,7 +85,7 @@ fn run_directory(root: &Path, directory: &Path, color: Color, options: &Options)
 /// Import one file into the project rooted at or above `root`.
 fn run_one(root: &Path, file: &Path, color: Color, options: &Options) -> ExitCode {
     let mut diagnostics = Report::new();
-    let Some(project) = config::load(root, &mut diagnostics) else {
+    let Some(project) = config::load(root, &registry::defaults(), &mut diagnostics) else {
         report::print(&diagnostics, color);
         return ExitCode::FAILURE;
     };
@@ -143,13 +143,14 @@ fn run_one(root: &Path, file: &Path, color: Color, options: &Options) -> ExitCod
             return ExitCode::FAILURE;
         }
     };
-    let written = match author::write(&component, &language) {
-        Ok(written) => written,
-        Err(message) => {
-            report::fail(&message, "name a language Weft writes");
-            return ExitCode::FAILURE;
-        }
+    let Some(writer) = built.writer(&language) else {
+        report::fail(
+            &format!("nothing in this build writes {language}"),
+            "name a language Weft writes",
+        );
+        return ExitCode::FAILURE;
     };
+    let written = writer.write(&component);
 
     // An import that loses something is worse than one that fails, so the written source is read
     // back and compared before anything reaches the disk.
@@ -176,7 +177,10 @@ fn place(
     language: &Language,
     options: &Options,
 ) -> ExitCode {
-    let extension = author::extension(language).unwrap_or("ui.txt");
+    let extension = registry::build()
+        .writer(language)
+        .map_or("ui.txt", |writer| writer.extension())
+        .to_owned();
     let directory = options.into.clone().unwrap_or_else(|| {
         project
             .config
@@ -251,7 +255,9 @@ fn lost(
     let name = PathBuf::from(format!(
         "{}.{}",
         component.name,
-        author::extension(language).unwrap_or("ui.txt")
+        built
+            .writer(language)
+            .map_or("ui.txt", |writer| writer.extension())
     ));
     report.add_source(SourceFile::new(&name, written));
     let Some(again) = reader.read(&name, written, &mut report) else {

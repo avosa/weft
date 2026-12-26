@@ -11,12 +11,73 @@ mod wrap;
 
 use emit::{Writer, header, lower_camel, upper_camel};
 use ir::{Component, Node, Prop, Target, Type};
-use plugin::{Context, Emitter, Generated, SupportContext};
+use plugin::{Context, Emitter, Generated, PackageContext, SupportContext, Toolchain};
 
 /// Writes `SwiftUI` for a component.
 pub struct SwiftUi;
 
 impl Emitter for SwiftUi {
+    /// A Swift package, which is what a `SwiftUI` consumer adds by URL and imports by name.
+    fn packaged(
+        &self,
+        context: &PackageContext<'_>,
+    ) -> Result<Vec<Generated>, Vec<diag::Diagnostic>> {
+        let name = emit::upper_camel(context.name);
+        let ios = context.config.targets.version("ios_min", "17").major();
+        let lines = [
+            "// swift-tools-version: 6.0".to_owned(),
+            format!(
+                "// Written by Weft {}. A package of generated views, usable with no Weft \
+                 installed.",
+                context.weft_version
+            ),
+            "import PackageDescription".to_owned(),
+            String::new(),
+            "let package = Package(".to_owned(),
+            format!("    name: \"{name}\","),
+            // A package built on a Mac compiles for macOS whether or not anybody asked, and one
+            // with no macOS floor is compiled against a release from before `SwiftUI` existed.
+            // The floor is 14 because that is where a preview can state the size it renders at.
+            format!("    platforms: [.iOS(.v{ios}), .macOS(.v14)],"),
+            format!("    products: [.library(name: \"{name}\", targets: [\"{name}\"])],"),
+            format!(
+                "    targets: [.target(name: \"{name}\", path: \"{}\")]",
+                context.sources
+            ),
+            ")".to_owned(),
+        ];
+        Ok(vec![Generated::new(
+            "Package.swift",
+            format!("{}\n", lines.join("\n")),
+        )])
+    }
+
+    fn output_under(&self) -> &'static str {
+        "Generated/Weft"
+    }
+
+    /// Swift 6.4 ships with Xcode 27; 6.3 is the previous major teams are still on.
+    fn toolchains(&self) -> &[Toolchain] {
+        &[
+            Toolchain {
+                key: "swift",
+                oldest: "6.3",
+                newest: "6.4",
+                found_in: "the Xcode project",
+
+                default_to: "",
+            },
+            Toolchain {
+                key: "ios_min",
+                oldest: "16",
+                newest: "27",
+                found_in: "the deployment target",
+
+                default_to: "17",
+            },
+        ]
+    }
+
     fn target(&self) -> Target {
         Target::known(Target::IOS)
     }
@@ -101,7 +162,7 @@ impl Emitter for SwiftUi {
         Self::previews(
             &mut w,
             component,
-            context.config.targets.ios_min.major(),
+            context.config.targets.version("ios_min", "17").major(),
             context.tokens,
         );
 

@@ -93,12 +93,72 @@ reader actually needs, keeps the scope that says where each name came from, and 
 diagnostics a grammar can produce. `cargo run --example kotlin-tree -p read-compose -- file.kt` prints a
 file's real tree, which is faster than guessing what a grammar calls a node.
 
-## Writing an emitter outside Rust
+## A feature as a package
 
-The IR is versioned, typed and JSON-serialisable, and `weft build --ir` writes it. A tool in any
-language can read that document and write whatever it likes, with no dependency on Weft at all.
-That is the escape hatch for a platform Weft will never cover: the shape is published, not
-private.
+`weft pack` writes each target's generated output as that ecosystem's own package, so a team can
+take a feature without taking Weft:
+
+```
+packages/
+  ios/      Package.swift, Sources/Weft/*.swift, README.md, weft/
+  android/  build.gradle.kts, src/main/kotlin/weft/generated/*.kt, README.md, weft/
+  web/      package.json, src/*.vue, src/index.ts, README.md, weft/
+```
+
+What the manifest says is the emitter's knowledge — only whoever writes Swift knows what a
+`Package.swift` says — so a target added from outside describes its own package the same way it
+describes everything else.
+
+Three things travel with every package:
+
+- **The generated source**, where that ecosystem's build expects it rather than where the project
+  places it in its own tree.
+- **A README** naming what the application around it supplies: every adapter the project declares,
+  and `weftImageLoader`, which is how a picture from a URL is loaded. A package is usable with no
+  Weft, not with nothing at all, and what it needs is written down rather than found out at the
+  first build.
+- **`weft/`** — the Weft sources the package was generated from. `weft add <package>` takes those
+  into another project, which then generates for its own targets rather than inheriting somebody
+  else's output. `weft remove <name>` takes one back out.
+
+`tools/verify-pack.sh` is the gate: a packed Swift package compiles with the Weft binary off
+`PATH`, the npm package resolves its own entry point, and a second project takes the sources from
+a package and generates its own output.
+
+## A target in another language
+
+An emitter does not have to be Rust, and it does not have to be compiled into Weft. A project can
+declare a command, and the build runs it:
+
+```toml
+[project]
+targets = ["ios", "android", "web", "harmonyos"]
+
+[extensions.harmonyos]
+command = "./tools/harmonyos.py"
+```
+
+Weft runs the command once per ask, writing one JSON request on its input and reading one JSON
+answer on its output. There are three asks:
+
+| Ask | Weft sends | The extension answers |
+| --- | --- | --- |
+| `describe` | the protocol version | its target, file extension, touch target, output directory and toolchains |
+| `emit` | one component, its siblings, the tokens and the configuration | the files it wrote |
+| `emit-support` | the same without a component | the files a project needs once, such as its tokens |
+
+The protocol version travels in every message in both directions. It goes up only when an
+extension built for the old one would be wrong, never when a field is added: an unknown field is
+one an older extension ignores. A version mismatch is named before anything is generated rather
+than failing in the middle of a build.
+
+`tools/extension-host/harmonyos.py` is a complete one in about ninety lines of Python, and
+`tools/verify-extension.sh` is the gate that keeps this honest: it declares that extension in a
+project, builds, and reads back what it wrote — with nothing in Weft recompiled.
+
+For a tool that wants no protocol at all, the IR is versioned, typed and JSON-serialisable, and
+`weft build --ir` writes it. A tool in any language can read that document and write whatever it
+likes, with no dependency on Weft. The shape is published, not private.
 
 ## Vue, and everything built on Vue
 

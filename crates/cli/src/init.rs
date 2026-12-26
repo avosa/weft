@@ -131,31 +131,48 @@ pub fn configure(found: &Found, name: &str) -> Config {
         ..Config::default()
     };
 
-    // Nuxt scans its own components directory, so pointing the output there is the whole
-    // integration; a plain Vite project imports from wherever it is told.
+    // Where a target's build expects generated source is the emitter's knowledge, so each one is
+    // asked rather than listed here. Nuxt is the exception it states for itself: it scans its own
+    // components directory, so pointing the output there is the whole integration.
+    let registry = registry::build();
+    let web = (!found.nuxt).then_some(found.web.as_ref()).flatten();
+    let roots = [
+        (Target::WEB, web),
+        (Target::ANDROID, found.android.as_ref()),
+        (Target::IOS, found.ios.as_ref()),
+    ];
     if found.nuxt {
         config.output.place(
             Target::known(Target::WEB),
             web_root(found).join("app/components/weft"),
         );
-    } else if let Some(package) = &found.web {
-        let root = package.parent().unwrap_or(Path::new("."));
-        config
-            .output
-            .place(Target::known(Target::WEB), root.join("src/weft/generated"));
     }
-    if let Some(gradle) = &found.android {
-        let root = gradle.parent().unwrap_or(Path::new("."));
-        config.output.place(
-            Target::known(Target::ANDROID),
-            root.join("ui/src/main/kotlin/weft/generated"),
-        );
-    }
-    if let Some(swift) = &found.ios {
-        let root = swift.parent().unwrap_or(Path::new("."));
-        config
-            .output
-            .place(Target::known(Target::IOS), root.join("Generated/Weft"));
+    let defaults = registry::defaults();
+    for (name, build_file) in roots {
+        let target = Target::known(name);
+        if config.output.is_placed(&target) {
+            continue;
+        }
+        let under = registry
+            .emitter(&target)
+            .map(plugin::Emitter::output_under)
+            .unwrap_or_default();
+        if under.is_empty() {
+            continue;
+        }
+        // Where a build file was found, the output goes beside it. Where none was, the target's
+        // own convention stands, so the written configuration says where things go either way.
+        match build_file {
+            Some(found) => {
+                let root = found.parent().unwrap_or(Path::new("."));
+                config.output.place(target, root.join(under));
+            }
+            None => {
+                if let Some(directory) = defaults.output(name) {
+                    config.output.place(target, directory.clone());
+                }
+            }
+        }
     }
 
     config.design.tokens = PathBuf::from("weft/tokens.json");
@@ -194,13 +211,19 @@ pub fn run(root: &Path, color: Color, force: bool, language: Option<&str>) -> Ex
         .and_then(|path| path.file_name().map(|n| n.to_string_lossy().to_string()))
         .unwrap_or_else(|| "app".to_owned());
     let config = configure(&found, &name);
+    let built = registry::build();
+    let written: Vec<String> = built
+        .written_languages()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     let language = match language {
         Some(name) => match name.parse::<ir::Language>() {
-            Ok(language) if author::extension(&language).is_ok() => language,
+            Ok(language) if built.writer(&language).is_some() => language,
             Ok(language) => {
                 report::fail(
                     &format!("nothing writes a starter in {language}"),
-                    &format!("the languages are {}", author::LANGUAGES.join(", ")),
+                    &format!("the languages are {}", written.join(", ")),
                 );
                 return ExitCode::FAILURE;
             }
@@ -283,7 +306,9 @@ pub fn sample(config: &Config, language: &ir::Language) -> Vec<(PathBuf, String)
         (
             component.join(format!(
                 "Greeting.{}",
-                author::extension(language).unwrap_or("ui.vue")
+                registry::build()
+                    .writer(language)
+                    .map_or("ui.vue", |writer| writer.extension())
             )),
             starter(language),
         ),

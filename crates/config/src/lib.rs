@@ -7,16 +7,18 @@
 mod config;
 mod load;
 mod lock;
-mod supported;
+mod toolchains;
 mod version;
 
 pub use config::{
-    CONFIG_FILE, Config, Design, LOCK_FILE, Models, Output, Project as ProjectPaths, Targets,
-    TokenLayer,
+    CONFIG_FILE, Config, Design, Extension, LOCK_FILE, Models, Output, Project as ProjectPaths,
+    Targets, TokenLayer,
 };
 pub use load::{
-    Project, check_reference, check_versions, find_root, key_span, load, parse, resolve_auto,
+    Project, check_reference, check_versions, detect_catalog, detect_package, detect_swift,
+    find_root, key_span, load, parse, resolve_auto,
 };
 pub use lock::{Lock, digest};
-pub use supported::Tool;
 pub use version::{BadVersion, Pin, Supported, Version};
+
+pub use toolchains::{Defaults, Toolchain, Toolchains};

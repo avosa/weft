@@ -11,6 +11,7 @@ authors.workspace = true
 [dependencies]
 config = { workspace = true }
 diag = { workspace = true }
+extension = { workspace = true }
 ir = { workspace = true }
 pass = { workspace = true }
 plugin = { workspace = true }

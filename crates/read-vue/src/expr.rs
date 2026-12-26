@@ -384,12 +384,12 @@ impl Lowerer<'_> {
                         "the operators are `+ - * / %`, `== != < <= > >=`, `&& ||` and `??`",
                     )
                 })?;
-                Ok(Expr::Binary {
+                Ok(Expr::compared(
                     op,
-                    left: Box::new(self.expression(&binary.left)?),
-                    right: Box::new(self.expression(&binary.right)?),
-                    span: self.at(binary.span),
-                })
+                    self.expression(&binary.left)?,
+                    self.expression(&binary.right)?,
+                    self.at(binary.span),
+                ))
             }
             ast::Expression::LogicalExpression(logical) => {
                 let op = match logical.operator {

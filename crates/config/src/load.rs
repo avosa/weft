@@ -7,7 +7,7 @@ use diag::{Code, Diagnostic, Report, SourceFile, Span};
 
 use crate::config::{CONFIG_FILE, Config, LOCK_FILE};
 use crate::lock::Lock;
-use crate::supported::Tool;
+use crate::toolchains::{Defaults, Toolchains};
 use crate::version::{Pin, Version};
 
 /// A project root, the configuration it holds, and the lock beside it.
@@ -53,7 +53,7 @@ pub fn find_root(start: &Path) -> Option<PathBuf> {
 /// Read the project rooted at or above `start`.
 ///
 /// Returns `None` when the configuration is missing or unreadable; the report says why.
-pub fn load(start: &Path, report: &mut Report) -> Option<Project> {
+pub fn load(start: &Path, defaults: &Defaults, report: &mut Report) -> Option<Project> {
     let Some(root) = find_root(start) else {
         report.push(
             Diagnostic::error(Code::ConfigMissing)
@@ -79,8 +79,18 @@ pub fn load(start: &Path, report: &mut Report) -> Option<Project> {
     };
     report.add_source(SourceFile::new(&config_path, text.clone()));
 
-    let config = parse(&config_path, &text, report)?;
-    check_versions(&config_path, &text, &config, report);
+    let mut config = parse(&config_path, &text, report)?;
+    // A project that places a target nowhere writes where that target's own build expects it,
+    // which is the emitter's knowledge rather than the compiler's.
+    for target in config.project.targets.clone() {
+        if config.output.is_placed(&target) {
+            continue;
+        }
+        if let Some(directory) = defaults.output(target.as_str()) {
+            config.output.place(target, directory.clone());
+        }
+    }
+    check_versions(&config_path, &text, &config, &defaults.toolchains, report);
     check_reference(&config_path, &text, &config, report);
 
     let lock = read_lock(&root, &config, report);
@@ -139,37 +149,54 @@ fn between<'a>(text: &'a str, open: &str, close: &str) -> Option<&'a str> {
 }
 
 /// Report any pinned version this Weft release does not generate for.
-pub fn check_versions(path: &Path, text: &str, config: &Config, report: &mut Report) {
+pub fn check_versions(
+    path: &Path,
+    text: &str,
+    config: &Config,
+    toolchains: &Toolchains,
+    report: &mut Report,
+) {
     let targets = &config.targets;
-    let pins: [(Tool, Option<&Version>); 8] = [
-        (Tool::Swift, targets.swift.fixed()),
-        (Tool::IosMin, Some(&targets.ios_min)),
-        (Tool::Kotlin, targets.kotlin.fixed()),
-        (Tool::ComposeBom, targets.compose_bom.fixed()),
-        (Tool::AndroidMinSdk, Some(&targets.android_min_sdk)),
-        (Tool::Vue, targets.vue.fixed()),
-        (Tool::TypeScript, targets.typescript.fixed()),
-        (Tool::Vite, targets.vite.fixed()),
-    ];
-    for (tool, version) in pins {
-        let Some(version) = version else { continue };
-        if tool.accepts(version) {
+    for key in targets.keys() {
+        // A key nothing in this build declared is either a flag an emitter reads for itself or a
+        // misspelling. Only the emitters know which, so the suggestion comes from their keys.
+        let Some(toolchain) = toolchains.get(key) else {
+            if targets.pin(key) == Pin::Auto && !targets.flag(key) {
+                continue;
+            }
+            report.push(unknown_target_key(path, text, key, toolchains));
+            continue;
+        };
+        let Pin::Fixed(version) = targets.pin(key) else {
+            continue;
+        };
+        if toolchain.supported.accepts(&version) {
             continue;
         }
         report.push(
             Diagnostic::error(Code::TargetVersionUnsupported)
                 .message(format!(
-                    "this Weft release generates for {} {}, not {version}",
-                    tool.key(),
-                    tool.supported()
+                    "this Weft release generates for {key} {}, not {version}",
+                    toolchain.supported
                 ))
-                .at(path, key_span(text, tool.key()), "pinned here")
+                .at(path, key_span(text, key), "pinned here")
                 .help(format!(
-                    "set `{} = \"{}\"`, or upgrade Weft",
-                    tool.key(),
-                    tool.supported().newest
+                    "set `{key} = \"{}\"`, or upgrade Weft",
+                    toolchain.supported.newest
                 )),
         );
+    }
+}
+
+/// A `[targets]` key nothing in this build knows, with the nearest one that is known.
+fn unknown_target_key(path: &Path, text: &str, key: &str, toolchains: &Toolchains) -> Diagnostic {
+    let known: Vec<&str> = toolchains.keys().collect();
+    let diagnostic = Diagnostic::error(Code::ConfigUnknownKey)
+        .message(format!("`{key}` is not a key in `[targets]`"))
+        .at(path, key_span(text, key), "written here");
+    match diag::closest(key, known.iter().copied()) {
+        Some(found) => diagnostic.help(format!("did you mean `{found}`?")),
+        None => diagnostic.help(format!("the keys here are {}", known.join(", "))),
     }
 }
 
@@ -250,43 +277,29 @@ fn read_lock(root: &Path, config: &Config, report: &mut Report) -> Option<Lock> 
 ///
 /// A version Weft cannot find stays unresolved rather than being guessed, and `weft doctor`
 /// reports it.
-pub fn resolve_auto(project: &Project) -> Vec<(Tool, Version)> {
+pub fn resolve_auto<'a>(project: &Project, toolchains: &'a Toolchains) -> Vec<(&'a str, Version)> {
     let mut resolved = Vec::new();
-    let t = &project.config.targets;
-    let mut take = |tool: Tool, pin: &Pin, found: Option<Version>| match pin {
-        Pin::Fixed(v) => resolved.push((tool, v.clone())),
-        Pin::Auto => {
-            if let Some(v) = found {
-                resolved.push((tool, v));
-            }
+    let targets = &project.config.targets;
+    for key in toolchains.keys() {
+        let found = match targets.pin(key) {
+            Pin::Fixed(version) => Some(version),
+            // Where a version is read from when a project says `auto` is the emitter's knowledge:
+            // a Gradle catalog means nothing to the compiler, and a target added from outside
+            // names its own place to look.
+            Pin::Auto => toolchains.get(key).and_then(|found| {
+                (found.detect)(&project.root).or_else(|| found.default_to.clone())
+            }),
+        };
+        if let Some(version) = found {
+            resolved.push((key, version));
         }
-    };
-    take(Tool::Swift, &t.swift, detect_swift(&project.root));
-    take(
-        Tool::Kotlin,
-        &t.kotlin,
-        detect_catalog(&project.root, "kotlin"),
-    );
-    take(
-        Tool::ComposeBom,
-        &t.compose_bom,
-        detect_catalog(&project.root, "composeBom"),
-    );
-    take(Tool::Vue, &t.vue, detect_package(&project.root, "vue"));
-    take(
-        Tool::TypeScript,
-        &t.typescript,
-        detect_package(&project.root, "typescript"),
-    );
-    take(Tool::Vite, &t.vite, detect_package(&project.root, "vite"));
-    resolved.push((Tool::IosMin, t.ios_min.clone()));
-    resolved.push((Tool::AndroidMinSdk, t.android_min_sdk.clone()));
-    resolved.sort_by_key(|(tool, _)| tool.key());
+    }
+    resolved.sort_by_key(|(key, _)| *key);
     resolved
 }
 
 /// The Swift tools version from a `Package.swift` manifest comment.
-fn detect_swift(root: &Path) -> Option<Version> {
+pub fn detect_swift(root: &Path) -> Option<Version> {
     let text = read_first(root, &["Package.swift", "ios/Package.swift"])?;
     let line = text.lines().find(|l| l.contains("swift-tools-version"))?;
     let digits = line
@@ -297,7 +310,7 @@ fn detect_swift(root: &Path) -> Option<Version> {
 }
 
 /// A version from a Gradle version catalog entry such as `kotlin = "2.5.0"`.
-fn detect_catalog(root: &Path, key: &str) -> Option<Version> {
+pub fn detect_catalog(root: &Path, key: &str) -> Option<Version> {
     let text = read_first(
         root,
         &[
@@ -311,7 +324,7 @@ fn detect_catalog(root: &Path, key: &str) -> Option<Version> {
 }
 
 /// A dependency version from a `package.json`, with any range prefix removed.
-fn detect_package(root: &Path, name: &str) -> Option<Version> {
+pub fn detect_package(root: &Path, name: &str) -> Option<Version> {
     let text = read_first(root, &["package.json", "web/package.json"])?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     for field in ["dependencies", "devDependencies"] {
@@ -354,7 +367,7 @@ mod tests {
     fn reports_a_missing_config_with_the_command_that_writes_one() {
         let dir = temp();
         let mut report = Report::new();
-        assert!(load(&dir, &mut report).is_none());
+        assert!(load(&dir, &Defaults::new(), &mut report).is_none());
         let text = report.render(diag::Color::Never, false);
         assert!(text.contains("E0001"), "{text}");
         assert!(text.contains("weft init"), "{text}");
@@ -367,7 +380,7 @@ mod tests {
         let nested = dir.join("web/src/components");
         std::fs::create_dir_all(&nested).unwrap();
         let mut report = Report::new();
-        let project = load(&nested, &mut report).unwrap();
+        let project = load(&nested, &Defaults::new(), &mut report).unwrap();
         assert_eq!(project.root, dir);
         assert_eq!(project.config.design.reference.as_str(), "web");
         assert!(
@@ -379,10 +392,30 @@ mod tests {
 
     #[test]
     fn a_misspelled_key_names_the_one_that_was_meant() {
-        let mut report = Report::new();
+        // What keys `[targets]` allows is the emitters' knowledge, so a misspelling is caught
+        // against what they declared rather than against a list the compiler keeps.
         let text = "[targets]\nios_mim = \"17\"\n";
-        assert!(parse(Path::new("weft.config"), text, &mut report).is_none());
-        let rendered = report.render(diag::Color::Never, false);
+        let mut report = Report::new();
+        let config = parse(Path::new("weft.config"), text, &mut report).expect("it parses");
+        let mut toolchains = Toolchains::new();
+        toolchains.declare(
+            "ios_min",
+            "16",
+            "27",
+            "the deployment target",
+            |_| None,
+            "17",
+        );
+        let mut source = Report::new();
+        source.add_source(SourceFile::new("weft.config", text));
+        check_versions(
+            Path::new("weft.config"),
+            text,
+            &config,
+            &toolchains,
+            &mut source,
+        );
+        let rendered = source.render(diag::Color::Never, false);
         assert!(rendered.contains("E0003"), "{rendered}");
         assert!(rendered.contains("ios_min"), "{rendered}");
     }
@@ -394,7 +427,22 @@ mod tests {
         let config = parse(Path::new("weft.config"), text, &mut report).unwrap();
         let mut source = Report::new();
         source.add_source(SourceFile::new("weft.config", text));
-        check_versions(Path::new("weft.config"), text, &config, &mut source);
+        let mut toolchains = Toolchains::new();
+        toolchains.declare(
+            "kotlin",
+            "2.4",
+            "2.5",
+            "the Gradle version catalog",
+            |root| detect_catalog(root, "kotlin"),
+            "",
+        );
+        check_versions(
+            Path::new("weft.config"),
+            text,
+            &config,
+            &toolchains,
+            &mut source,
+        );
         let rendered = source.render(diag::Color::Never, false);
         assert!(rendered.contains("E0006"), "{rendered}");
         assert!(rendered.contains("weft.config:2:1"), "{rendered}");
@@ -447,19 +495,48 @@ mod tests {
         )
         .unwrap();
         let mut report = Report::new();
-        let project = load(&dir, &mut report).unwrap();
-        let resolved = resolve_auto(&project);
-        let find = |tool: Tool| {
+        let project = load(&dir, &Defaults::new(), &mut report).unwrap();
+        let mut toolchains = Toolchains::new();
+        for (key, place) in [
+            ("swift", "the Xcode project"),
+            ("kotlin", "the Gradle version catalog"),
+            ("vue", "the package file"),
+            ("vite", "the package file"),
+        ] {
+            toolchains.declare(
+                key,
+                "0",
+                "99",
+                place,
+                match key {
+                    "swift" => detect_swift,
+                    "kotlin" => |root| detect_catalog(root, "kotlin"),
+                    "vite" => |root| detect_package(root, "vite"),
+                    _ => |root| detect_package(root, "vue"),
+                },
+                "",
+            );
+        }
+        toolchains.declare(
+            "ios_min",
+            "0",
+            "99",
+            "the deployment target",
+            |_| None,
+            "17",
+        );
+        let resolved = resolve_auto(&project, &toolchains);
+        let find = |key: &str| {
             resolved
                 .iter()
-                .find(|(t, _)| *t == tool)
+                .find(|(t, _)| *t == key)
                 .map(|(_, v)| v.to_string())
         };
-        assert_eq!(find(Tool::Swift).as_deref(), Some("6.3"));
-        assert_eq!(find(Tool::Vue).as_deref(), Some("3.5.13"));
-        assert_eq!(find(Tool::Kotlin).as_deref(), Some("2.5.0"));
-        assert_eq!(find(Tool::Vite).as_deref(), Some("8.1.0"));
-        assert_eq!(find(Tool::IosMin).as_deref(), Some("17"));
+        assert_eq!(find("swift").as_deref(), Some("6.3"));
+        assert_eq!(find("vue").as_deref(), Some("3.5.13"));
+        assert_eq!(find("kotlin").as_deref(), Some("2.5.0"));
+        assert_eq!(find("vite").as_deref(), Some("8.1.0"));
+        assert_eq!(find("ios_min").as_deref(), Some("17"));
     }
 
     #[test]
@@ -471,7 +548,7 @@ mod tests {
         let lock = Lock::new("0.0.0", 1, &other, &[]);
         std::fs::write(dir.join(LOCK_FILE), lock.to_toml()).unwrap();
         let mut report = Report::new();
-        let project = load(&dir, &mut report).unwrap();
+        let project = load(&dir, &Defaults::new(), &mut report).unwrap();
         assert!(project.lock.is_some());
         assert!(!report.has_errors());
         assert_eq!(report.warning_count(), 1);

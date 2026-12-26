@@ -3,7 +3,6 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use config::{Pin, Tool};
 use diag::{Color, Report};
 use ir::WidthClass;
 use tokens::{Layer, TokenSet};
@@ -13,12 +12,13 @@ use crate::report;
 /// Check the project rooted at or above `root`.
 pub fn run(root: &Path, color: Color) -> ExitCode {
     let mut diagnostics = Report::new();
-    let Some(project) = config::load(root, &mut diagnostics) else {
+    let Some(project) = config::load(root, &registry::defaults(), &mut diagnostics) else {
         report::print(&diagnostics, color);
         return ExitCode::FAILURE;
     };
 
-    let resolved = config::resolve_auto(&project);
+    let toolchains = registry::toolchains();
+    let resolved = config::resolve_auto(&project, &toolchains);
     report::done(&format!(
         "weft {} in {}",
         crate::WEFT_VERSION,
@@ -36,16 +36,18 @@ pub fn run(root: &Path, color: Color) -> ExitCode {
             .join(", ")
     ));
 
-    for tool in Tool::ALL {
-        let found = resolved.iter().find(|(t, _)| *t == tool).map(|(_, v)| v);
-        let pin = pin_of(&project.config.targets, tool);
+    // Every toolchain the emitters in this build generate against, rather than a list the
+    // compiler keeps: a target added from outside is reported here without a line changing.
+    for key in toolchains.keys() {
+        let found = resolved.iter().find(|(t, _)| *t == key).map(|(_, v)| v);
+        let pin = project.config.targets.pin(key);
         let state = match (found, pin.is_auto()) {
             (Some(version), true) => format!("{version} (detected)"),
             (Some(version), false) => version.to_string(),
             (None, true) => "not found in this project".to_owned(),
             (None, false) => "unset".to_owned(),
         };
-        report::done(&format!("  {:<16} {state}", tool.key()));
+        report::done(&format!("  {key:<16} {state}"));
     }
 
     report_tokens(&project, &mut diagnostics);
@@ -150,17 +152,4 @@ fn report_tokens(project: &config::Project, diagnostics: &mut Report) {
         tokens.len()
     ));
     diagnostics.extend(tokens.report_missing_dark_forms(&base));
-}
-
-fn pin_of(targets: &config::Targets, tool: Tool) -> Pin {
-    match tool {
-        Tool::Swift => targets.swift.clone(),
-        Tool::Kotlin => targets.kotlin.clone(),
-        Tool::ComposeBom => targets.compose_bom.clone(),
-        Tool::Vue => targets.vue.clone(),
-        Tool::TypeScript => targets.typescript.clone(),
-        Tool::Vite => targets.vite.clone(),
-        Tool::IosMin => Pin::Fixed(targets.ios_min.clone()),
-        Tool::AndroidMinSdk => Pin::Fixed(targets.android_min_sdk.clone()),
-    }
 }

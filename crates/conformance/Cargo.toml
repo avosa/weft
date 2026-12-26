@@ -11,10 +11,11 @@ authors.workspace = true
 [dependencies]
 diag = { workspace = true }
 ir = { workspace = true }
-read-compose = { workspace = true }
-read-swift = { workspace = true }
-read-vue = { workspace = true }
+plugin = { workspace = true }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+registry = { workspace = true }
 
 [lints]
 workspace = true
