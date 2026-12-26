@@ -187,7 +187,22 @@ impl Vue {
                 helpers.join(", ")
             ));
         }
-        if !component.imports.is_empty() || !runtime.is_empty() || responsive || window {
+        // A design token has a name of its own in TypeScript because TypeScript has no type for
+        // one. The name is declared beside the width helpers, and a component saying it has to
+        // import it: written without the import, every colour prop was a name nothing declared.
+        let kinds = token_kinds(component);
+        if !kinds.is_empty() {
+            w.line(format!(
+                "import type {{ {} }} from './weft-width'",
+                kinds.join(", ")
+            ));
+        }
+        if !component.imports.is_empty()
+            || !runtime.is_empty()
+            || responsive
+            || window
+            || !kinds.is_empty()
+        {
             w.blank();
         }
     }
@@ -353,6 +368,40 @@ fn used_siblings(component: &ir::Component, siblings: &[ir::Component]) -> Vec<S
     });
     found.sort();
     found
+}
+
+/// Every token kind a component's own signature names, which is what it has to import.
+///
+/// A prop, an event payload and a piece of state can each be a token, and a list or an optional of
+/// one still is: the name is needed wherever it appears.
+fn token_kinds(component: &ir::Component) -> Vec<&'static str> {
+    let mut found: std::collections::BTreeSet<&'static str> = std::collections::BTreeSet::new();
+    let mut walk = |ty: &Type| {
+        let mut stack = vec![ty.clone()];
+        while let Some(ty) = stack.pop() {
+            match ty {
+                Type::Token { kind } => {
+                    found.insert(kind.written());
+                }
+                Type::List { of } | Type::Optional { of } => stack.push(*of),
+                Type::Callback { params } => stack.extend(params),
+                _ => {}
+            }
+        }
+    };
+    for prop in &component.props {
+        walk(&prop.ty);
+    }
+    for event in &component.events {
+        for param in &event.params {
+            walk(&param.ty);
+        }
+    }
+    for state in &component.state {
+        walk(&state.ty);
+    }
+    // A kind whose name TypeScript already has is not a name to import.
+    found.into_iter().filter(|name| *name != "number").collect()
 }
 
 /// A Weft type as TypeScript.
