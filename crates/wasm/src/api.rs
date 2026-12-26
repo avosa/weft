@@ -160,6 +160,7 @@ pub fn compile(request: &Request) -> Answer {
                     config: &config,
                     tokens: &tokens,
                     adapters: &adapters,
+                    capabilities: &pass::Capabilities::new(),
                     components: std::slice::from_ref(&component),
                     weft_version: WEFT_VERSION,
                 };

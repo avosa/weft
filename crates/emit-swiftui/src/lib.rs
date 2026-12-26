@@ -126,23 +126,28 @@ impl Emitter for SwiftUi {
         }
         // A component that draws a caller's children is generic over whatever they pass, which is
         // how every container in `SwiftUI` is written.
-        let slots = component.slot_names();
-        let head = if !slots.is_empty() {
-            // Each named slot is generic over whatever the caller puts in it, so one slot holding
-            // a label and another holding a button stay two different types.
-            let parameters: Vec<String> = slots
+        // Each slot is generic over whatever the caller puts in it, so one slot holding a label and
+        // another holding a button stay two different types. A component can take both a nameless
+        // slot and named ones — a pile names its mark and fills a slot per face — so both are
+        // declared rather than one standing for the other.
+        let mut parameters: Vec<String> = Vec::new();
+        if component.takes_content() {
+            parameters.push("Content: View".to_owned());
+        }
+        parameters.extend(
+            component
+                .slot_names()
                 .iter()
-                .map(|name| format!("{}: View", generic_of(name)))
-                .collect();
+                .map(|name| format!("{}: View", generic_of(name))),
+        );
+        let head = if parameters.is_empty() {
+            format!("struct {}: View {{", component.name)
+        } else {
             format!(
                 "struct {}<{}>: View {{",
                 component.name,
                 parameters.join(", ")
             )
-        } else if component.takes_content() {
-            format!("struct {}<Content: View>: View {{", component.name)
-        } else {
-            format!("struct {}: View {{", component.name)
         };
         w.block(head, "}", |w| {
             Self::signature(w, component);
@@ -151,9 +156,10 @@ impl Emitter for SwiftUi {
             Self::body(w, context);
         });
 
-        // A caller with nothing to put inside still calls it by name alone, so the generic is
-        // given the empty view for them.
-        if component.takes_content() {
+        // A caller with nothing to put inside still calls it by name alone, so every generic is
+        // given the empty view for them — the nameless slot and the named ones alike, because a
+        // component with only named slots is just as uncallable without them.
+        if component.takes_content() || !component.slot_names().is_empty() {
             w.blank();
             Self::empty_content_init(&mut w, component);
         }
@@ -205,10 +211,19 @@ impl SwiftUi {
             }
         }
         for event in &component.events {
+            // A payload the author named keeps its name, written the way Swift names a closure's
+            // argument. One Weft never named is left as a bare type.
             let parameters: Vec<String> = event
                 .params
                 .iter()
-                .map(|param| swift_type(&param.ty))
+                .enumerate()
+                .map(|(i, param)| {
+                    if param.name == format!("value{i}") {
+                        swift_type(&param.ty)
+                    } else {
+                        format!("_ {}: {}", param.name, swift_type(&param.ty))
+                    }
+                })
                 .collect();
             w.line(format!(
                 "var {}: ({}) -> Void = {}",
@@ -217,17 +232,15 @@ impl SwiftUi {
                 ignoring(event.params.len())
             ));
         }
-        let slots = component.slot_names();
-        if !slots.is_empty() {
-            // One property per named slot, each built the way every `SwiftUI` container takes its
-            // children.
-            for name in &slots {
-                w.line(format!(
-                    "@ViewBuilder var {name}: () -> {}",
-                    generic_of(name)
-                ));
-            }
-        } else if component.takes_content() {
+        // One property per named slot, each built the way every `SwiftUI` container takes its
+        // children.
+        for name in &component.slot_names() {
+            w.line(format!(
+                "@ViewBuilder var {name}: () -> {}",
+                generic_of(name)
+            ));
+        }
+        if component.takes_content() {
             // The children a caller passes, built the way every `SwiftUI` container takes them.
             // A slot drawn once per item is handed which item it is drawing.
             if component.content_takes_index() {
@@ -269,18 +282,21 @@ impl SwiftUi {
             arguments.push(format!("{name}: {name}"));
         }
         let slots = component.slot_names();
-        let bound = if slots.is_empty() {
-            "Content == EmptyView".to_owned()
-        } else {
+        // Every generic the component declares is pinned to the empty view, the nameless one and
+        // the named ones alike: a component that takes both leaves neither unbound.
+        let mut bounds: Vec<String> = Vec::new();
+        if component.takes_content() {
+            bounds.push("Content == EmptyView".to_owned());
+        }
+        bounds.extend(
             slots
                 .iter()
-                .map(|slot| format!("{} == EmptyView", generic_of(slot)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
+                .map(|slot| format!("{} == EmptyView", generic_of(slot))),
+        );
+        let bound = bounds.join(", ");
         // A slot drawn once per item still takes the item, and draws nothing with it; a named
         // slot is filled by name, so every one of them is handed an empty view by name too.
-        let tail = if !slots.is_empty() {
+        let tail = if !component.takes_content() {
             String::from(")")
         } else if component.content_takes_index() {
             String::from(") { _ in EmptyView() }")
@@ -304,8 +320,15 @@ impl SwiftUi {
     /// Local state and derived values.
     fn state(w: &mut Writer, component: &Component) {
         for state in &component.state {
+            // State that starts empty says nothing about what it will hold, so the type is
+            // written beside it. State that starts from a value already says it.
+            let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+                format!(": {}", swift_type(&state.ty))
+            } else {
+                String::new()
+            };
             w.line(format!(
-                "@State private var {} = {}",
+                "@State private var {}{held} = {}",
                 state.name,
                 expr::write(&state.initial)
             ));

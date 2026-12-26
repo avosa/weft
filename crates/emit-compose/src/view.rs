@@ -631,7 +631,7 @@ impl View<'_> {
         let mut arguments: Vec<String> = element
             .attributes
             .iter()
-            .filter(|attribute| !placement(&attribute.name))
+            .filter(|attribute| !ir::placement(&attribute.name))
             .map(|attribute| {
                 // Weft counts in one number type, and Kotlin reads `20` as an `Int`. Everything a
                 // component is given is that number type, except the few things that are counts.
@@ -1140,38 +1140,4 @@ fn pascal(class: WidthClass) -> String {
 /// `Center` from `center`, and `SpaceBetween` from `space-between`.
 fn pascal_word(word: &str) -> String {
     emit::upper_camel(word)
-}
-
-/// Whether an attribute is Weft's own word about the box around an element rather than something
-/// the element itself declares.
-///
-/// A corner, a ground and an edge are deliberately not here. An adapter may own any of them — a
-/// shimmer clips its own gradient, so it takes the radius itself — and a component that declares
-/// one would have it taken off it.
-fn placement(name: &str) -> bool {
-    matches!(
-        name,
-        "slot"
-            | "width"
-            | "height"
-            | "aspect"
-            | "width-share"
-            | "height-share"
-            | "padding"
-            | "padding-top"
-            | "padding-bottom"
-            | "padding-leading"
-            | "padding-trailing"
-            | "padding-x"
-            | "padding-y"
-            | "opacity"
-            | "visible"
-            | "rotation"
-            | "nudge-x"
-            | "nudge-y"
-            | "shadow"
-            | "shadow-radius"
-            | "motion"
-            | "motion-value"
-    )
 }

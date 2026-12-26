@@ -315,9 +315,9 @@ impl View<'_> {
                     value: self.responsive(*argument)?,
                     span: node.span(),
                 }),
-                // How long it takes is stated in the spec, as the one number inside the tween.
+                // How long it takes is stated in the spec, as the one value inside the tween.
                 "transitionSpec" => {
-                    if let Some(duration) = Self::tween_duration(value) {
+                    if let Some(duration) = self.tween_duration(value, *argument)? {
                         element.attributes.push(Attribute {
                             name: "motion".to_owned(),
                             value: Responsive::uniform(duration),
@@ -331,23 +331,35 @@ impl View<'_> {
         Ok(element)
     }
 
-    /// The length of time inside a `tween(...)`, which is what the motion takes.
-    fn tween_duration(spec: &str) -> Option<Value> {
-        let at = spec.find("tween(")? + "tween(".len();
-        let rest = &spec[at..];
-        let end = rest.find(')')?;
-        let written = rest[..end].trim().trim_matches(['(', ')']);
-        let written = written.strip_suffix(".toInt()").unwrap_or(written);
-        let written = written.trim().trim_matches(['(', ')']).trim();
-        let (group, name) = written.split_once('.')?;
-        let kind = group.strip_prefix("Weft").and_then(|suffix| {
-            ir::TokenKind::ALL
-                .into_iter()
-                .find(|kind| suffix.eq_ignore_ascii_case(kind.prefix()))
-        })?;
-        Some(Value::Token {
-            token: ir::TokenRef::new(kind, name.to_owned()),
-        })
+    /// How long the motion takes, which is whatever is written inside the `tween(...)`.
+    ///
+    /// A token names itself; anything else is an expression, because how long a motion takes can
+    /// depend on something — whether the person asked for less movement, most of all.
+    fn tween_duration(&self, spec: &str, argument: Node<'_>) -> Result<Option<Value>, Diagnostic> {
+        let Some(written) = inside_tween(spec) else {
+            return Ok(None);
+        };
+        if let Some(token) = token_named(written) {
+            return Ok(Some(token));
+        }
+        // The spec is one argument's text, so the expression inside it is found by reading the
+        // tree again around what the tween holds.
+        let Some(node) = argument
+            .find_all("call_expression")
+            .into_iter()
+            .find(|call| call.text().trim_start().starts_with("tween("))
+            .and_then(|tween| tween.find("value_argument"))
+        else {
+            return Ok(None);
+        };
+        let held = node
+            .find_all("if_expression")
+            .into_iter()
+            .next()
+            .unwrap_or(node);
+        Ok(Some(Value::Expr {
+            expr: expr::read(held, self.scope, self.path)?,
+        }))
     }
 
     /// One view: its element, its children and its modifier chain.
@@ -560,6 +572,25 @@ impl View<'_> {
                     }) =>
                 {
                     self.padding_sides(element, &link)?;
+                }
+                // Compose names the room the device takes at an edge in a modifier of its own.
+                // It is padding by that edge's inset, which is how every other platform says it.
+                "statusBarsPadding" | "navigationBarsPadding" => {
+                    let (side, edge) = if link.name == "statusBarsPadding" {
+                        ("top", "top")
+                    } else {
+                        ("bottom", "bottom")
+                    };
+                    element.attributes.push(Attribute {
+                        name: format!("padding-{side}"),
+                        value: Responsive::uniform(Value::Expr {
+                            expr: Expr::Inset {
+                                edge: edge.to_owned(),
+                                span: link.span,
+                            },
+                        }),
+                        span: link.span,
+                    });
                 }
                 "padding" | "background" | "alpha" | "clip" | "aspectRatio" | "rotate" => {
                     self.valued(element, &link)?;
@@ -1396,4 +1427,64 @@ fn label_of(node: Node<'_>) -> String {
         .split_once('=')
         .map(|(name, _)| name.trim().to_owned())
         .unwrap_or_default()
+}
+
+/// What a `tween(...)` holds, with the brackets and any conversion around it taken off.
+fn inside_tween(spec: &str) -> Option<&str> {
+    let at = spec.find("tween(")? + "tween(".len();
+    let rest = &spec[at..];
+    // A value inside the tween may itself hold brackets, so the closing one is the one that
+    // brings the depth back to nothing rather than the first one written.
+    let mut depth = 0usize;
+    let end = rest.char_indices().find_map(|(at, held)| match held {
+        '(' => {
+            depth += 1;
+            None
+        }
+        ')' if depth == 0 => Some(at),
+        ')' => {
+            depth -= 1;
+            None
+        }
+        _ => None,
+    })?;
+    let written = rest[..end].trim();
+    let written = written.strip_suffix(".toInt()").unwrap_or(written);
+    Some(unwrapped(written.trim()))
+}
+
+/// One layer of brackets taken off, where they wrap the whole of what is written.
+fn unwrapped(written: &str) -> &str {
+    let Some(inner) = written
+        .strip_prefix('(')
+        .and_then(|rest| rest.strip_suffix(')'))
+    else {
+        return written;
+    };
+    let mut depth = 0i32;
+    for held in inner.chars() {
+        match held {
+            '(' => depth += 1,
+            ')' if depth == 0 => return written,
+            ')' => depth -= 1,
+            _ => {}
+        }
+    }
+    unwrapped(inner.trim())
+}
+
+/// A design token written as `WeftDuration.settle`, where that is the whole of it.
+fn token_named(written: &str) -> Option<Value> {
+    let (group, name) = written.split_once('.')?;
+    if name.contains(['.', ' ', '(']) {
+        return None;
+    }
+    let kind = group.strip_prefix("Weft").and_then(|suffix| {
+        ir::TokenKind::ALL
+            .into_iter()
+            .find(|kind| suffix.eq_ignore_ascii_case(kind.prefix()))
+    })?;
+    Some(Value::Token {
+        token: ir::TokenRef::new(kind, name.to_owned()),
+    })
 }

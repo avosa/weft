@@ -51,8 +51,15 @@ pub fn write(component: &Component) -> String {
             out.line("val weftFixedLayout = true");
         }
         for state in &component.state {
+            // State that starts empty says nothing about what it will hold, so the type is
+            // written on the call. State that starts from a value already says it.
+            let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+                format!("<{}>", kotlin_type(&state.ty))
+            } else {
+                String::new()
+            };
             out.line(format!(
-                "var {} by remember {{ mutableStateOf({}) }}",
+                "var {} by remember {{ mutableStateOf{held}({}) }}",
                 state.name,
                 expression(&state.initial, KOTLIN)
             ));
@@ -88,7 +95,19 @@ fn parameters(component: &Component) -> Vec<String> {
         }
     }
     for event in &component.events {
-        let params: Vec<String> = event.params.iter().map(|p| kotlin_type(&p.ty)).collect();
+        // A payload the author named keeps its name, which Kotlin writes in the lambda type.
+        let params: Vec<String> = event
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                if p.name == format!("value{i}") {
+                    kotlin_type(&p.ty)
+                } else {
+                    format!("{}: {}", p.name, kotlin_type(&p.ty))
+                }
+            })
+            .collect();
         out.push(format!(
             "on{}: ({}) -> Unit = {{}}",
             emit::upper_camel(&event.name),

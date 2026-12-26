@@ -152,6 +152,119 @@ impl Cursor {
     pub fn has_error(&self) -> bool {
         self.tree.root_node().has_error()
     }
+
+    /// Where the grammar first stopped reading. A file its own language rejects says nothing
+    /// about why, so this says where — which is the whole of what somebody can act on.
+    pub fn first_error(&self) -> Option<Span> {
+        let mut walk = self.tree.walk();
+        stopped(&mut walk)
+    }
+
+    /// A name the grammar read as one of the language's own modifier words.
+    ///
+    /// Kotlin lets a value be called `open` or `sealed`, and the compiler takes it, but the
+    /// grammar reads the modifier before it reads the name and everything after stops making
+    /// sense. The modifier node the grammar wrongly built is the evidence, so it is what is
+    /// reported rather than a guess at which line looks wrong.
+    pub fn misread_modifier(&self) -> Option<(String, Span)> {
+        let mut walk = self.tree.walk();
+        misread(&mut walk, false, &self.source)
+    }
+}
+
+/// The modifier words Kotlin also lets be names. A hard keyword — `private`, `object` — can never
+/// be one, so a hard keyword read as a modifier is simply a modifier.
+const SOFT: [&str; 20] = [
+    "open",
+    "sealed",
+    "inner",
+    "data",
+    "value",
+    "expect",
+    "actual",
+    "operator",
+    "infix",
+    "inline",
+    "external",
+    "suspend",
+    "annotation",
+    "companion",
+    "const",
+    "lateinit",
+    "override",
+    "abstract",
+    "final",
+    "vararg",
+];
+
+/// A modifier node sitting inside a stretch the grammar could not read.
+fn misread(
+    walk: &mut tree_sitter::TreeCursor<'_>,
+    inside: bool,
+    source: &str,
+) -> Option<(String, Span)> {
+    let node = walk.node();
+    // Only a modifier hanging straight off the unreadable stretch is one the grammar invented: a
+    // name it took for a keyword, with nothing for the keyword to modify. A modifier inside a
+    // declaration — `data class` — is doing its real job. The grammar leaves the invented one
+    // either bare or wrapped in a `modifiers` node of its own, so both count.
+    let text = source
+        .get(node.start_byte()..node.end_byte())
+        .unwrap_or_default()
+        .trim()
+        .to_owned();
+    if inside
+        && (node.kind() == "modifiers" || node.kind().ends_with("_modifier"))
+        && SOFT.contains(&text.as_str())
+    {
+        return Some((
+            text,
+            Span::new(
+                u32::try_from(node.start_byte()).unwrap_or(u32::MAX),
+                u32::try_from(node.end_byte()).unwrap_or(u32::MAX),
+            ),
+        ));
+    }
+    if !node.has_error() && !node.is_error() {
+        return None;
+    }
+    let here = node.is_error();
+    let mut found = None;
+    if walk.goto_first_child() {
+        loop {
+            found = misread(walk, here, source);
+            if found.is_some() || !walk.goto_next_sibling() {
+                break;
+            }
+        }
+        walk.goto_parent();
+    }
+    found
+}
+
+/// The first node the grammar could not read, found depth-first so the innermost one wins.
+fn stopped(walk: &mut tree_sitter::TreeCursor<'_>) -> Option<Span> {
+    let node = walk.node();
+    if node.is_error() || node.is_missing() {
+        return Some(Span::new(
+            u32::try_from(node.start_byte()).unwrap_or(u32::MAX),
+            u32::try_from(node.end_byte()).unwrap_or(u32::MAX),
+        ));
+    }
+    if !node.has_error() {
+        return None;
+    }
+    let mut found = None;
+    if walk.goto_first_child() {
+        loop {
+            found = stopped(walk);
+            if found.is_some() || !walk.goto_next_sibling() {
+                break;
+            }
+        }
+        walk.goto_parent();
+    }
+    found
 }
 
 #[cfg(test)]

@@ -1,0 +1,19 @@
+# What a component may ask the application to do. An adapter is a view the platform draws; a
+# capability is something the application does, and Weft owns neither.
+
+[TakePhoto]
+doc = "Open the camera and come back with what was taken, or nothing if it was closed."
+gives = "Photo?"
+fails = ["noCamera", "refused"]
+cancellable = true
+
+[Haptic]
+doc = "Make the device tap back, which is how a control says it did something."
+takes = [{ name = "kind", takes = "text" }]
+
+[Pay]
+doc = "Take a payment, and answer with what the receipt says."
+takes = [{ name = "pence", takes = "whole" }, { name = "reason", takes = "text" }]
+gives = "Receipt"
+fails = ["declined", "noMethod", "cancelled"]
+cancellable = true

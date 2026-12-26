@@ -12,3 +12,10 @@ class Configuration {
 
 val LocalConfiguration: ProvidableCompositionLocal<Configuration> =
     compositionLocalOf { Configuration() }
+
+/** The part of a context Weft reads: the settings the device answers from. */
+class Context {
+    val contentResolver: android.content.ContentResolver = android.content.ContentResolver()
+}
+
+val LocalContext: ProvidableCompositionLocal<Context> = compositionLocalOf { Context() }

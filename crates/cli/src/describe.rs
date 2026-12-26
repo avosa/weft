@@ -291,6 +291,7 @@ fn target_facts(
         config: &loaded.weft.config,
         tokens: &loaded.tokens,
         adapters: &loaded.adapters,
+        capabilities: &loaded.capabilities,
         components: &loaded.components,
         weft_version: crate::WEFT_VERSION,
     };

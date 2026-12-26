@@ -10,6 +10,8 @@ struct Triple: WeftComponent {
   var body: some View {
     Text(word)
       .weftType(WeftType.body)
-      .foregroundStyle(won ? WeftColor.ink : (chosen ? WeftColor.inkMuted : WeftColor.surface))
+      // Written without the brackets, which is what a person writes and what Swift reads from the
+      // right. The grammar nests it the other way, so the reader has to put it back.
+      .foregroundStyle(won ? WeftColor.ink : chosen ? WeftColor.inkMuted : WeftColor.surface)
   }
 }

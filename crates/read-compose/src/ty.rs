@@ -18,6 +18,13 @@ pub fn read(node: Node<'_>) -> Result<Type, String> {
             .first()
             .copied()
             .map_or_else(|| Err("a type argument with no type".to_owned()), read),
+        // Kotlin lets a lambda name its parameters for the reader's sake: `(purgeLocal: Boolean)
+        // -> Unit`. The name is carried on the event's parameter, so here only the type is read.
+        "parameter" => node
+            .children()
+            .into_iter()
+            .find(|child| child.kind() != "identifier")
+            .map_or_else(|| Err("a lambda parameter with no type".to_owned()), read),
         "parenthesized_type" => node
             .children()
             .first()
@@ -91,6 +98,26 @@ fn function(node: Node<'_>) -> Result<Type, String> {
         }
     }
     Ok(Type::Callback { params })
+}
+
+/// The names a lambda gives its parameters, in order, with `None` where one is unnamed.
+///
+/// Kotlin writes a name for the reader's sake; Weft keeps it so what a caller handles is called
+/// what the author called it, on every platform.
+pub fn names(node: Node<'_>) -> Vec<Option<String>> {
+    node.child_of("function_type_parameters")
+        .map(|parameters| {
+            parameters
+                .children()
+                .into_iter()
+                .map(|child| {
+                    (child.kind() == "parameter")
+                        .then(|| child.child_of("identifier").map(|it| it.text().to_owned()))
+                        .flatten()
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

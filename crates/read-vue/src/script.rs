@@ -281,6 +281,9 @@ fn read_bare_call(
     };
     match name {
         "defineProps" => read_props(path, call, at, script, report),
+        // A script may call these without keeping what they return, since a template reads a prop
+        // by name either way.
+        "withDefaults" => read_defaulted_props(path, call, at, script, report),
         "defineEmits" => read_events(path, call, at, script, report),
         "defineOptions" => {
             let fixed = call
@@ -314,7 +317,10 @@ fn read_bare_call(
             Diagnostic::error(Code::UnsupportedStatement)
                 .message(format!("`{other}` is not something a Weft script calls"))
                 .at(path, at(call.span), "here")
-                .help("a script calls `defineProps`, `defineEmits`, `defineOptions`, `ref` and `computed`"),
+                .help(
+                    "a script calls `defineProps`, `withDefaults`, `defineEmits`, \
+                     `defineOptions`, `ref` and `computed`",
+                ),
         ),
     }
 }
@@ -492,6 +498,28 @@ fn read_state(
         Expr::Int { .. } => Type::Int,
         Expr::Number { .. } => Type::Number,
         Expr::Text { .. } => Type::Text,
+        // Nothing says nothing about what the value will hold, so the type written on the call is
+        // what says it: `ref<boolean | null>(null)`.
+        Expr::Nothing { .. } => {
+            let held = call
+                .type_arguments
+                .as_ref()
+                .and_then(|arguments| arguments.params.first())
+                .ok_or_else(|| "not told what it will hold".to_owned())
+                .and_then(|ty| lower_type(ty, &script.imports));
+            match held {
+                Ok(ty) => ty,
+                Err(message) => {
+                    report.push(
+                        Diagnostic::error(Code::StateTypeUnsupported)
+                            .message(format!("`{name}` starts empty and is {message}"))
+                            .at(path, span, "here")
+                            .help("write the type on the call, as in `ref<boolean | null>(null)`"),
+                    );
+                    return;
+                }
+            }
+        }
         // Only a literal reaches here, and a boolean is the one left.
         _ => Type::Bool,
     };
@@ -684,6 +712,12 @@ fn lower_type(ty: &ast::TSType, imports: &[Import]) -> Result<Type, String> {
 /// A literal starting value for a piece of state.
 fn literal(expression: &ast::Expression, span: Span) -> Option<Expr> {
     Some(match expression {
+        // What a value holds before anybody answers. A three-way answer — unanswered, yes, no —
+        // is an optional holding nothing, which every platform has.
+        ast::Expression::NullLiteral(_) => Expr::Nothing { span },
+        // TypeScript has two words for it and teams use both, so both are read. Weft writes the
+        // one it writes everywhere else.
+        ast::Expression::Identifier(name) if name.name == "undefined" => Expr::Nothing { span },
         ast::Expression::BooleanLiteral(value) => Expr::Bool {
             value: value.value,
             span,

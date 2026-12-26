@@ -21,11 +21,13 @@ pub fn read(node: Node<'_>) -> Result<Type, String> {
             |inner| read(inner).map(Type::list),
         ),
         "function_type" => function(node),
-        // A closure's parameter list wraps each type in an item, which carries nothing else.
+        // A closure's parameter list wraps each type in an item. Swift lets that item carry a
+        // name — `(_ purgeLocal: Bool) -> Void` — which is kept on the event's parameter, so only
+        // the type is read here.
         "tuple_type_item" => node
             .children()
-            .first()
-            .copied()
+            .into_iter()
+            .find(|child| !matches!(child.kind(), "simple_identifier" | "wildcard_pattern"))
             .map_or_else(|| Err("a parameter with no type".to_owned()), read),
         "tuple_type" => Err("a tuple, which no other platform has".to_owned()),
         "dictionary_type" => {
@@ -103,6 +105,32 @@ fn function(node: Node<'_>) -> Result<Type, String> {
         }
     }
     Ok(Type::Callback { params })
+}
+
+/// The names a closure gives its parameters, in order, with `None` where one is unnamed.
+///
+/// Swift writes `_ purgeLocal` so a caller reads what the value is; Weft keeps the name so every
+/// platform calls it the same thing.
+pub fn names(node: Node<'_>) -> Vec<Option<String>> {
+    // The annotation wraps the closure, so the parameter list is found from whichever of the two
+    // the caller holds.
+    node.child_of("function_type")
+        .unwrap_or(node)
+        .child_of("tuple_type")
+        .map(|tuple| {
+            tuple
+                .children()
+                .into_iter()
+                .map(|item| {
+                    item.children()
+                        .into_iter()
+                        .rfind(|child| child.kind() == "simple_identifier")
+                        .map(|identifier| identifier.text().to_owned())
+                        .filter(|name| name != "_")
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

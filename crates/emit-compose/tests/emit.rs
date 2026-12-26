@@ -104,6 +104,7 @@ fn support(wide: bool) -> Vec<plugin::Generated> {
         config: &config,
         tokens: &tokens,
         adapters: &adapters,
+        capabilities: &pass::Capabilities::new(),
         components: &[],
         weft_version: "0.0.0",
     };
@@ -135,9 +136,10 @@ fn writes_a_composable_with_its_parameters_and_state() {
     assert!(kotlin.contains("title: String,"), "{kotlin}");
     assert!(kotlin.contains("count: Double,"), "{kotlin}");
     // A lambda taking an argument names it, even to ignore it: Kotlin reads a bare `{}` as a
-    // lambda of no arguments, which is a different type.
+    // lambda of no arguments, which is a different type. The argument keeps the name the author
+    // gave it, so a caller reads what the value is rather than only what type it is.
     assert!(
-        kotlin.contains("onOpen: (String) -> Unit = { _ -> },"),
+        kotlin.contains("onOpen: (id: String) -> Unit = { _ -> },"),
         "{kotlin}"
     );
     assert!(

@@ -13,12 +13,15 @@ by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 | `E0006` | this Weft release does not support that toolchain version |
 | `E0007` | nothing in this build writes that target |
 | `E0008` | an extension this project declares could not be used |
+| `E0009` | a declared capability could not be read |
+| `E0010` | an adapter is handed something it does not take |
 | `E0100` | this file could not be parsed |
 | `E0101` | a Weft component needs a template |
 | `E0102` | a Weft component needs a script setup block |
 | `E0103` | this block appears twice |
 | `E0104` | this tag is never closed |
 | `E0105` | this end tag closes nothing |
+| `E0106` | this file declares no Weft component |
 | `E0200` | raw HTML tags are not part of the Weft subset |
 | `E0201` | no primitive or registered component has this name |
 | `E0202` | this directive is not part of the Weft subset |

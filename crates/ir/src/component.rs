@@ -245,13 +245,18 @@ impl Component {
             })
     }
 
-    /// Whether the component draws children a caller passes, which every platform spells as one
-    /// more parameter and the call site spells as a block.
+    /// Whether the component draws children a caller passes without naming them, which every
+    /// platform spells as one more parameter and the call site spells as a block.
+    ///
+    /// A slot with a name of its own is its own parameter, counted by `slot_names`. A component
+    /// can have both — a pile names its mark and fills a slot per face — so the two are asked
+    /// separately rather than one standing for the other.
     pub fn takes_content(&self) -> bool {
         let mut found = false;
         self.body.visit(&mut |node| {
             if let crate::Node::Element { element } = node
                 && element.kind.primitive() == Some(crate::Primitive::Slot)
+                && element.slot_name().is_none()
             {
                 found = true;
             }
@@ -333,6 +338,26 @@ impl Component {
     /// Whether anything in the component switches on the window's width.
     pub fn reads_window_width(&self) -> bool {
         self.body.reads_window_width()
+    }
+
+    /// Whether anything in the component reads whether less movement was asked for.
+    ///
+    /// Weft carries motion, so it carries that setting; a target that has to wire a reader in
+    /// asks this before writing one.
+    pub fn reads_still_preferred(&self) -> bool {
+        let mut reads = false;
+        let mut look = |expr: &Expr| {
+            expr.visit(&mut |held| {
+                if matches!(held, Expr::StillPreferred { .. }) {
+                    reads = true;
+                }
+            });
+        };
+        self.body.visit_exprs(&mut look);
+        for computed in &self.computed {
+            look(&computed.expr);
+        }
+        reads
     }
 
     /// Whether the component should be asked to confirm a phone-only design.

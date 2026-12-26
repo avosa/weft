@@ -205,3 +205,105 @@ fun Panel(title: String) {
     };
     assert_eq!(element.children.len(), 1, "a comment draws nothing");
 }
+
+/// Compose names the room the device takes at an edge in a modifier of its own. It means padding
+/// by that edge's inset, so it has to read as exactly what the long form reads as — otherwise the
+/// same screen says two different things depending on which spelling its author reached for.
+#[test]
+fn the_shorthand_for_an_edge_reads_as_the_edge() {
+    let shorthand = read_named(
+        "Edge",
+        r"
+@Composable
+fun Edge(said: String) {
+    Column(modifier = Modifier.statusBarsPadding().navigationBarsPadding()) {
+        Text(said)
+    }
+}
+",
+    );
+    let written = read_named(
+        "Edge",
+        r"
+@Composable
+fun Edge(said: String) {
+    Column(modifier = Modifier.padding(top = weftSafeTop).padding(bottom = weftSafeBottom)) {
+        Text(said)
+    }
+}
+",
+    );
+    // Each spelling sits at a different place in its file, so what is compared is what the two
+    // say, not where they were written.
+    assert_eq!(said(&shorthand), said(&written));
+}
+
+/// Every attribute of the outermost element, by name and by what it is set to.
+fn said(component: &ir::Component) -> Vec<(String, String)> {
+    let Node::Element { element } = &component.body else {
+        panic!("the body is not an element");
+    };
+    element
+        .attributes
+        .iter()
+        .map(|attribute| {
+            let value = attribute
+                .value
+                .at(ir::WidthClass::Compact)
+                .map(|value| match value {
+                    Value::Expr { expr } => expr.to_string(),
+                    other => format!("{other:?}"),
+                })
+                .unwrap_or_default();
+            (attribute.name.clone(), value)
+        })
+        .collect()
+}
+
+/// Kotlin lets a value be called `open`, and its compiler takes it. The grammar Weft reads with
+/// takes the modifier first and then cannot read the rest of the file, so the only useful thing
+/// Weft can say is which word did it — not "could not be parsed", which sends somebody looking
+/// for a mistake that is not in their code.
+#[test]
+fn a_name_the_grammar_takes_for_a_keyword_is_named() {
+    let mut report = diag::Report::default();
+    let read = read_compose::read(
+        Path::new("Linked.ui.kt"),
+        r"
+@Composable
+fun Linked(label: String, open: ((String) -> Unit)?) {
+    Button(onClick = { open?.invoke(label) }) {
+        Text(label)
+    }
+}
+",
+        &mut report,
+    );
+    assert!(read.is_none());
+    let said = format!("{report:?}");
+    assert!(said.contains("open"), "{said}");
+    assert!(said.contains("modifier"), "{said}");
+}
+
+/// A modifier doing its real job is not a misread name, even in a file the grammar gave up on.
+#[test]
+fn a_real_modifier_is_not_reported_as_a_name() {
+    let mut report = diag::Report::default();
+    let read = read_compose::read(
+        Path::new("Held.ui.kt"),
+        r"
+data class Held(val label: String)
+
+@Composable
+fun Held(held: Held, open: ((String) -> Unit)?) {
+    Button(onClick = { open?.invoke(held.label) }) {
+        Text(held.label)
+    }
+}
+",
+        &mut report,
+    );
+    assert!(read.is_none());
+    let said = format!("{report:?}");
+    assert!(!said.contains("`data`"), "{said}");
+}

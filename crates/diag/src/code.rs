@@ -81,6 +81,21 @@ codes! {
          message in both directions, so an extension always says which release it was built for \
          rather than failing in the middle of a build: see docs/extending.md.";
 
+    CapabilityInvalid = 9, "a declared capability could not be read",
+        "A capability is something the application does rather than something Weft draws: take a \
+         photo, take a payment, make the phone tap back. A project declares what goes in, what \
+         comes back, what can go wrong and whether it can be given up on, and Weft writes the \
+         protocol each platform implements.\n\nThis declaration could not be read, says nothing \
+         about what it is for, or names a type Weft does not write.";
+
+    AdapterArgumentUnknown = 10, "an adapter is handed something it does not take",
+        "An adapter is written by hand on each platform, so Weft cannot read its signature. A \
+         declaration that says what it takes gets what it is handed checked against that, \
+         instead of producing a call the platform's own compiler then refuses.\n\nWhat is said \
+         around an element — where it sits, how big it is, what it is padded by — is never an \
+         argument, so a ground or a corner on an adapter belongs to a box around it rather than \
+         to the adapter itself.";
+
     // Reading a source file.
     SyntaxError = 100, "this file could not be parsed",
         "The authoring language's own parser rejected this file, so Weft never reached the \
@@ -100,6 +115,13 @@ codes! {
     UnexpectedEndTag = 105, "this end tag closes nothing",
         "The end tag does not match the element that is open here. Check for a tag closed twice, \
          or one closed in the wrong order.";
+
+    NotAComponent = 106, "this file declares no Weft component",
+        "A file that declares no component is not a broken component: most of any codebase is \
+         models, services and tests, and a view that has not been converted yet is a view that has \
+         not been converted yet.\n\n`weft audit` counts these apart from the files it could not \
+         read, because a number that lumps them together says a codebase is nought per cent ready \
+         when it is nothing of the kind.";
 
     // The subset.
     RawHtmlTag = 200, "raw HTML tags are not part of the Weft subset",

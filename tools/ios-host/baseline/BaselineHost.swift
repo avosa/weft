@@ -26,3 +26,30 @@ func weftImageLoader(_ url: URL, _ mode: ContentMode) -> some View {
         Color.clear
     }
 }
+
+/// The models the baseline's capabilities answer with. What a camera gives back is the
+/// application's own type, not a shape Weft invented, so the host is where they live.
+struct Photo: Sendable {
+    let id: String
+}
+
+struct Receipt: Sendable {
+    let pence: Int
+}
+
+/// What an application writes: the signatures are Weft's, the bodies are its own. Satisfying the
+/// protocol here is what proves it is a contract rather than a shape nobody can fill.
+struct BaselineCapabilities: WeftCapabilities {
+    func haptic(kind: String) {
+        _ = kind
+    }
+
+    func pay(pence: Int, reason: String) async throws -> Receipt {
+        _ = reason
+        return Receipt(pence: pence)
+    }
+
+    func takePhoto() async throws -> Photo? {
+        throw TakePhotoProblem.noCamera
+    }
+}

@@ -92,14 +92,19 @@ enum Command {
     },
     /// Read every component and run every rule, writing nothing.
     Check,
-    /// Read an existing codebase and report what already fits the subset. Changes nothing.
+    /// Read an existing codebase and say what its UI is: what Weft could carry, what the platform
+    /// keeps, and what is written in more than one client. Changes nothing.
     Audit {
-        /// The directory to look in.
-        directory: PathBuf,
+        /// The directories holding UI. Left out, the ones a client usually sits in are looked for.
+        directories: Vec<PathBuf>,
 
         /// Only look at files one language claims.
         #[arg(long)]
         language: Option<String>,
+
+        /// Name every view written in more than one client, rather than the first twenty.
+        #[arg(long)]
+        every: bool,
     },
     /// Watch the sources and regenerate as they change.
     Dev {
@@ -255,9 +260,10 @@ fn main() -> ExitCode {
         Command::Init { force, language } => init::run(&root, color, force, language.as_deref()),
         Command::Check => check::run(&root, color),
         Command::Audit {
-            directory,
+            directories,
             language,
-        } => audit::run(&root, &directory, language, color),
+            every,
+        } => audit::run(&root, &directories, language, every, color),
         Command::Dev { once } => dev::run(&root, color, once),
         Command::Build {
             ir,

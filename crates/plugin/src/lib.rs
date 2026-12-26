@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use config::Config;
 use diag::{Diagnostic, Report};
 use ir::{Component, Language, Target};
-use pass::Adapters;
+use pass::{Adapters, Capabilities};
 use tokens::TokenSet;
 
 pub use registry::Registry;
@@ -204,6 +204,9 @@ pub struct SupportContext<'a> {
     pub tokens: &'a TokenSet,
     /// Every adapter.
     pub adapters: &'a Adapters,
+    /// Everything a component may ask the application to do, which each target writes as the
+    /// protocol the application implements.
+    pub capabilities: &'a Capabilities,
     /// Every component in the project, so an emitter can write an index.
     pub components: &'a [Component],
     /// The Weft release doing the writing.

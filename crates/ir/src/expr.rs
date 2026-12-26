@@ -378,6 +378,14 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,
     },
+    /// Whether the person using the device asked for less movement. Weft carries motion, so Weft
+    /// carries the one setting that governs it: a component reads it by name and each platform
+    /// answers from its own accessibility settings.
+    StillPreferred {
+        /// Where it was written.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        span: Span,
+    },
     /// A list written out: usually empty, which is what a prop a caller may leave out holds when
     /// what it holds is a list of things.
     List {
@@ -562,6 +570,7 @@ impl Expr {
             | Self::Range { span, .. }
             | Self::List { span, .. }
             | Self::Inset { span, .. }
+            | Self::StillPreferred { span, .. }
             | Self::Conditional { span, .. } => *span,
         }
     }
@@ -718,6 +727,7 @@ impl fmt::Display for Expr {
                     None => f.write_str("weftSafe"),
                 }
             }
+            Self::StillPreferred { .. } => f.write_str("weftStillPreferred"),
             Self::List { items, .. } => {
                 f.write_str("[")?;
                 for (at, item) in items.iter().enumerate() {

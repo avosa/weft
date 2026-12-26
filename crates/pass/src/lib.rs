@@ -6,6 +6,7 @@
 //! it leaves here as the same checked IR.
 
 mod adapter;
+mod capability;
 mod check;
 mod resolve;
 
@@ -13,6 +14,7 @@ use diag::Report;
 use ir::Component;
 
 pub use adapter::{Adapter, Adapters, Kind};
+pub use capability::{Capabilities, Capability, Parameter, read_type};
 pub use check::{check, cycles};
 pub use resolve::resolve;
 

@@ -134,6 +134,7 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
             dialect.list(&written)
         }
         Expr::Inset { edge, .. } => dialect.inset(edge),
+        Expr::StillPreferred { .. } => "weftStillPreferred".to_owned(),
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref { name, path, .. } => {
             // Kotlin reads `when` as one of its own words wherever it stands, the body as much as

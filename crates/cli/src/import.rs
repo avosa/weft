@@ -39,8 +39,10 @@ pub fn run(root: &Path, path: &Path, color: Color, options: &Options) -> ExitCod
 
 /// Import every file in `directory` that reads cleanly.
 fn run_directory(root: &Path, directory: &Path, color: Color, options: &Options) -> ExitCode {
-    let audit = crate::audit::audit(directory, None);
-    if audit.passed.is_empty() {
+    let here = [(directory.to_path_buf(), directory.display().to_string())];
+    let audit = crate::audit::audit(&here, None);
+    let ready = audit.ready();
+    if ready.is_empty() {
         report::fail(
             &format!("nothing in {} reads cleanly yet", directory.display()),
             "run `weft audit` on it to see what stopped each file",
@@ -53,7 +55,7 @@ fn run_directory(root: &Path, directory: &Path, color: Color, options: &Options)
         ..options.clone()
     };
     let mut imported = 0;
-    for file in &audit.passed {
+    for file in &ready {
         if run_one(root, file, color, &one) == ExitCode::SUCCESS {
             imported += 1;
         }
@@ -61,12 +63,12 @@ fn run_directory(root: &Path, directory: &Path, color: Color, options: &Options)
 
     report::done("");
     report::done(&format!(
-        "imported {imported} of the {} file{} in {}",
+        "imported {imported} of the {} view{} in {}",
         audit.total(),
         if audit.total() == 1 { "" } else { "s" },
         directory.display()
     ));
-    if !audit.failed.is_empty() {
+    if audit.blocked() > 0 {
         report::done("");
         report::done("what stopped the rest");
         for (code, count) in audit.reasons() {
@@ -75,7 +77,7 @@ fn run_directory(root: &Path, directory: &Path, color: Color, options: &Options)
     }
     report::done("");
     report::done("Next: `weft check`, then `weft build`.");
-    if imported == audit.passed.len() {
+    if imported == ready.len() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

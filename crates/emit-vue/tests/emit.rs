@@ -89,6 +89,7 @@ fn support() -> Vec<plugin::Generated> {
         config: &config,
         tokens: &tokens,
         adapters: &adapters,
+        capabilities: &pass::Capabilities::new(),
         components: &[],
         weft_version: "0.0.0",
     };

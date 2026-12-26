@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use diag::Report;
 use ir::Component;
-use pass::Adapters;
+use pass::{Adapters, Capabilities};
 use plugin::Registry;
 use tokens::{Layer, TokenSet};
 
@@ -37,6 +37,8 @@ pub struct Session {
     pub tokens: TokenSet,
     /// The declared adapters.
     pub adapters: Adapters,
+    /// Everything this project's components may ask the application to do.
+    pub capabilities: Capabilities,
     /// Every component that passed every rule, in the order their files sort.
     pub components: Vec<Component>,
     /// Everything read, by the file it came from.
@@ -80,12 +82,14 @@ impl Session {
             registry,
             tokens: TokenSet::default(),
             adapters: Adapters::default(),
+            capabilities: Capabilities::default(),
             components: Vec::new(),
             sources: BTreeMap::new(),
             changed: BTreeSet::new(),
         };
         session.read_tokens(report);
         session.read_adapters();
+        session.read_capabilities(report);
         session.read_sources(report);
         session.check(report);
         session.changed = session
@@ -111,6 +115,7 @@ impl Session {
 
         self.read_tokens(report);
         self.read_adapters();
+        self.read_capabilities(report);
         let touched = self.read_sources(report);
         self.check(report);
 
@@ -175,6 +180,26 @@ impl Session {
         let targets: Vec<ir::Target> = self.weft.config.targets().to_vec();
         let (adapters, _) = Adapters::load(&directory, &targets);
         self.adapters = adapters;
+    }
+
+    /// Read what this project's components may ask the application to do.
+    ///
+    /// An adapter is a view the platform draws; a capability is something the application does. The
+    /// two sit side by side because both are the half Weft never had an opinion about.
+    fn read_capabilities(&mut self, report: &mut Report) {
+        let directory = self
+            .weft
+            .path(&self.weft.config.project.adapters)
+            .join("capabilities");
+        let (capabilities, diagnostics) = Capabilities::load(&directory);
+        // A diagnostic needs the file it points into, and these are read before any component is.
+        if let Ok(entries) = std::fs::read_dir(&directory) {
+            for entry in entries.filter_map(Result::ok) {
+                add_source(report, &entry.path());
+            }
+        }
+        report.extend(diagnostics);
+        self.capabilities = capabilities;
     }
 
     /// Read every source whose bytes have changed. Returns the names that were read again.

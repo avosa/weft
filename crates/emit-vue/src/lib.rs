@@ -171,13 +171,17 @@ impl Vue {
             w.line(format!("import type {{ {} }} from '{module}'", import.name));
         }
         let window = component.reads_window_width();
-        if responsive || window {
+        let still = component.reads_still_preferred();
+        if responsive || window || still {
             let mut helpers: Vec<&str> = Vec::new();
             if responsive {
                 helpers.push("useWeftWidth");
             }
             if window {
                 helpers.push("useWeftWindowWidth");
+            }
+            if still {
+                helpers.push("useWeftStillPreferred");
             }
             if responsive {
                 helpers.push("weftPick");
@@ -293,8 +297,15 @@ impl Vue {
         }
 
         for state in &component.state {
+            // State that starts empty says nothing about what it will hold, so the type is
+            // written on the call. State that starts from a value already says it.
+            let held = if matches!(state.initial, ir::Expr::Nothing { .. }) {
+                format!("<{}>", ts_type(&state.ty))
+            } else {
+                String::new()
+            };
             w.line(format!(
-                "const {} = ref({})",
+                "const {} = ref{held}({})",
                 state.name,
                 expr::write(&state.initial)
             ));
@@ -311,6 +322,9 @@ impl Vue {
         }
         if component.reads_window_width() {
             w.line("const weftWindowWidth = useWeftWindowWidth()");
+        }
+        if component.reads_still_preferred() {
+            w.line("const weftStillPreferred = useWeftStillPreferred()");
         }
         w.line("</script>");
     }

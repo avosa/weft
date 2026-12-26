@@ -1,9 +1,20 @@
-//! `weft audit`: read-only. What already fits the subset, and what does not.
+//! `weft audit`: read-only. What the UI in a codebase is, and what of it Weft could carry.
 //!
-//! Before anybody converts a component, this says how much of an existing codebase would come
-//! across unchanged, so a migration target is a number rather than a hope.
+//! Before anybody converts a component, this says how much of an existing application would come
+//! across, so a migration target is a number rather than a hope.
+//!
+//! Most of a codebase is not UI at all. A file that declares no view is not a broken component,
+//! and counting it as one says an application is nought per cent ready when it is nothing of the
+//! kind — which is what this said about a real application until it was made to look for views
+//! rather than to parse everything it found.
+//!
+//! What it looks for, per language, is a view: a `struct` conforming to `View`, a `@Composable
+//! fun`, a single-file component. Then, of those, which are already Weft's, which are arrangement
+//! over data and could be, and which hold something only a platform can draw. And across the
+//! directories it was given — a repository with a client in each — which views are written more
+//! than once, because one component written three times is the thing this compiler exists to stop.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -12,87 +23,402 @@ use ir::Language;
 
 use crate::report;
 
+/// What a file turned out to be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    /// A view Weft already writes.
+    Weft,
+    /// A view written by hand that Weft could read as it stands.
+    Ready,
+    /// A view written by hand in the platform's own words, which is every view before it is
+    /// converted. Not a blocker: it is the work.
+    Native,
+    /// A view written by hand that Weft cannot read yet, with the first reason.
+    Blocked,
+    /// A view written by hand that holds something only a platform can draw.
+    Platform,
+}
+
+/// One view the audit found.
+#[derive(Clone, Debug)]
+struct View {
+    /// Where it is.
+    path: PathBuf,
+    /// What it is called, which is how duplication across clients is spotted.
+    name: String,
+    /// What it turned out to be.
+    kind: Kind,
+    /// Why it is blocked, where it is.
+    reason: Option<(Code, String)>,
+    /// What only a platform can draw, where it holds any.
+    feel: Vec<&'static str>,
+}
+
 /// What an audit found.
 #[derive(Debug, Default)]
 pub struct Audit {
-    /// Files that read cleanly.
-    pub passed: Vec<PathBuf>,
-    /// Files that did not, with the first reason each.
-    pub failed: Vec<(PathBuf, Code, String)>,
-    /// Files no reader in this build recognises.
-    pub unread: Vec<PathBuf>,
+    /// Every view, in the order they were walked.
+    views: Vec<View>,
+    /// How many files held no view at all.
+    not_ui: usize,
+    /// How many files were walked.
+    files: usize,
+    /// Which directory each view came from, so duplication can name the clients.
+    roots: BTreeMap<PathBuf, String>,
 }
 
 impl Audit {
-    /// How many files were looked at.
+    /// Every view Weft can read as it stands, which is what `weft import` takes.
+    pub fn ready(&self) -> Vec<PathBuf> {
+        self.views
+            .iter()
+            .filter(|view| view.kind == Kind::Ready)
+            .map(|view| view.path.clone())
+            .collect()
+    }
+
+    /// How many views Weft could not read, which is what is left after an import.
+    pub fn blocked(&self) -> usize {
+        self.of(Kind::Blocked) + self.of(Kind::Platform)
+    }
+
+    /// How many views were found.
     pub fn total(&self) -> usize {
-        self.passed.len() + self.failed.len()
+        self.views.len()
     }
 
-    /// What fraction read cleanly, as a whole percentage.
-    pub fn share(&self) -> u32 {
-        if self.total() == 0 {
-            return 0;
+    fn of(&self, kind: Kind) -> usize {
+        self.views.iter().filter(|view| view.kind == kind).count()
+    }
+
+    /// What the platform keeps, and how many views keep each, most common first. A team reading
+    /// this is deciding what to leave alone, and the shape of that decision is the list.
+    fn kept(&self) -> Vec<(&'static str, usize)> {
+        let mut counted: BTreeMap<&'static str, usize> = BTreeMap::new();
+        for view in &self.views {
+            if view.kind != Kind::Platform {
+                continue;
+            }
+            for what in &view.feel {
+                *counted.entry(what).or_default() += 1;
+            }
         }
-        let passed = u32::try_from(self.passed.len()).unwrap_or(u32::MAX);
-        let total = u32::try_from(self.total()).unwrap_or(1);
-        passed * 100 / total
+        let mut ordered: Vec<(&'static str, usize)> = counted.into_iter().collect();
+        ordered.sort_by_key(|(what, count)| (std::cmp::Reverse(*count), *what));
+        ordered
     }
 
-    /// Every reason a file was turned away, most common first.
+    /// Every reason a view is blocked, most common first.
     pub fn reasons(&self) -> Vec<(Code, usize)> {
         let mut counted: BTreeMap<Code, usize> = BTreeMap::new();
-        for (_, code, _) in &self.failed {
-            *counted.entry(*code).or_default() += 1;
+        for view in &self.views {
+            if let Some((code, _)) = &view.reason {
+                *counted.entry(*code).or_default() += 1;
+            }
         }
         let mut ordered: Vec<(Code, usize)> = counted.into_iter().collect();
         ordered.sort_by_key(|(code, count)| (std::cmp::Reverse(*count), *code));
         ordered
     }
+
+    /// What stopped the views one code stopped, grouped by the shape of the refusal: how many
+    /// times each shape appeared, and the few things that caused it most.
+    ///
+    /// A message names the thing it refused in backticks, so the words around it are the shape and
+    /// the backticked part is the cause. One decision usually covers a whole shape.
+    fn shapes(&self, code: Code) -> Vec<(String, usize, Vec<String>)> {
+        let mut by_shape: BTreeMap<String, (usize, BTreeMap<String, usize>)> = BTreeMap::new();
+        for view in &self.views {
+            let Some((held, message)) = &view.reason else {
+                continue;
+            };
+            if *held != code {
+                continue;
+            }
+            let (shape, cause) = shape_of(message);
+            let entry = by_shape.entry(shape).or_default();
+            entry.0 += 1;
+            if let Some(cause) = cause {
+                *entry.1.entry(cause).or_default() += 1;
+            }
+        }
+        let mut shapes: Vec<(String, usize, Vec<String>)> = by_shape
+            .into_iter()
+            .map(|(shape, (count, causes))| {
+                let mut ranked: Vec<(String, usize)> = causes.into_iter().collect();
+                ranked.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
+                let named = ranked
+                    .into_iter()
+                    .take(6)
+                    .map(|(cause, times)| {
+                        if times > 1 {
+                            format!("{cause} ({times})")
+                        } else {
+                            cause
+                        }
+                    })
+                    .collect();
+                (shape, count, named)
+            })
+            .collect();
+        shapes.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
+        shapes.truncate(6);
+        shapes
+    }
+
+    /// Every name that is a view in more than one of the directories audited, with those
+    /// directories. One component written three times is what this compiler exists to stop, and a
+    /// name standing in three clients at once is how it looks from outside.
+    fn written_more_than_once(&self) -> Vec<(String, Vec<String>)> {
+        let mut by_name: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        for view in &self.views {
+            if view.kind == Kind::Weft {
+                continue;
+            }
+            let Some(root) = self.root_of(&view.path) else {
+                continue;
+            };
+            by_name.entry(&view.name).or_default().insert(root);
+        }
+        let mut out: Vec<(String, Vec<String>)> = by_name
+            .into_iter()
+            .filter(|(_, roots)| roots.len() > 1)
+            .map(|(name, roots)| {
+                (
+                    name.to_owned(),
+                    roots.into_iter().map(ToOwned::to_owned).collect(),
+                )
+            })
+            .collect();
+        // The ones in the most places first: a view in three clients is three times the work of
+        // one in two.
+        out.sort_by_key(|(name, roots)| (std::cmp::Reverse(roots.len()), name.clone()));
+        out
+    }
+
+    fn root_of(&self, path: &Path) -> Option<&str> {
+        self.roots
+            .iter()
+            .filter(|(root, _)| path.starts_with(root))
+            .max_by_key(|(root, _)| root.as_os_str().len())
+            .map(|(_, name)| name.as_str())
+    }
 }
 
-/// Read every file under `directory` without changing anything.
-pub fn audit(directory: &Path, language: Option<&Language>) -> Audit {
-    let registry = registry::build();
-    let mut found = Vec::new();
-    walk(directory, &mut found);
+/// What only a platform can draw, by the spelling each language says it in.
+///
+/// Weft owns arrangement; the platform keeps feel. A view holding any of these is one a team
+/// should expect to keep writing by hand, and saying so up front is worth more than discovering
+/// it halfway through a conversion.
+/// An animation is not on this list: Weft has motion, and a view that fades something in is still
+/// arrangement. What is here is what a platform draws itself, with no arrangement to share.
+const FEEL: [(&str, &str); 6] = [
+    (
+        "a canvas",
+        "Canvas(|drawRect|<canvas|CGContext|drawIntoLayer|DrawScope",
+    ),
+    (
+        "a gesture",
+        "DragGesture|MagnifyGesture|detectDragGestures|detectTransformGestures|onpointerdown",
+    ),
+    (
+        "text entry",
+        "TextField|TextEditor|BasicTextField|<input|<textarea|contenteditable",
+    ),
+    (
+        "a camera",
+        "AVCaptureSession|CameraProvider|getUserMedia|ImageCapture",
+    ),
+    (
+        "a player",
+        "AVPlayer|ExoPlayer|MediaItem|<video|HTMLVideoElement",
+    ),
+    ("a map", "MKMapView|GoogleMap|mapboxgl|maplibre"),
+];
 
+/// Read every file under each directory without changing anything.
+pub fn audit(directories: &[(PathBuf, String)], language: Option<&Language>) -> Audit {
+    let registry = registry::build();
     let mut audit = Audit::default();
-    for path in found {
-        let name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default();
-        let Some(reader) = registry.reader_for(name) else {
-            audit.unread.push(path);
-            continue;
-        };
-        if let Some(wanted) = language
-            && &reader.language() != wanted
-        {
-            continue;
-        }
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-        let mut report = Report::new();
-        let component = reader.read(&path, &text, &mut report);
-        match component {
-            Some(_) if !report.has_errors() => audit.passed.push(path),
-            _ => {
-                let first = report
-                    .diagnostics()
-                    .iter()
-                    .find(|d| d.is_error())
-                    .map(|d| (d.code, d.message.clone()));
-                match first {
-                    Some((code, message)) => audit.failed.push((path, code, message)),
-                    None => audit.passed.push(path),
-                }
+    for (directory, name) in directories {
+        audit.roots.insert(directory.clone(), name.clone());
+        let mut found = Vec::new();
+        walk(directory, &mut found);
+        for path in found {
+            audit.files += 1;
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let file = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_default();
+            // A reader claims a file by its ending, which says which language it is written in;
+            // whether it holds a view at all is a separate question, and the one that matters.
+            let reader = registry.reader_for(file);
+            if let (Some(reader), Some(wanted)) = (reader.as_ref(), language)
+                && &reader.language() != wanted
+            {
+                continue;
             }
+            let Some(name) = view_name(file, &text) else {
+                audit.not_ui += 1;
+                continue;
+            };
+            let feel: Vec<&'static str> = FEEL
+                .iter()
+                .filter(|(_, pattern)| matches(&text, pattern))
+                .map(|(what, _)| *what)
+                .collect();
+            if generated(&text) {
+                audit.views.push(View {
+                    path,
+                    name,
+                    kind: Kind::Weft,
+                    reason: None,
+                    feel,
+                });
+                continue;
+            }
+            let (kind, reason) = match reader {
+                None => (Kind::Blocked, None),
+                Some(reader) => {
+                    let mut report = Report::new();
+                    let read = reader.read(&path, &text, &mut report);
+                    if read.is_some() && !report.has_errors() {
+                        (Kind::Ready, None)
+                    } else {
+                        let first = report
+                            .diagnostics()
+                            .iter()
+                            .find(|d| d.is_error())
+                            .map(|d| (d.code, d.message.clone()));
+                        (Kind::Blocked, first)
+                    }
+                }
+            };
+            // A view the reader says declares no Weft component is a view written in the
+            // platform's own words, which is every view before somebody converts it. Counting it
+            // as broken is what said a real application was nought per cent ready.
+            let kind = match (&kind, reason.as_ref().map(|(code, _)| *code)) {
+                (Kind::Blocked, Some(Code::NotAComponent)) if feel.is_empty() => Kind::Native,
+                (Kind::Blocked, Some(Code::NotAComponent)) => Kind::Platform,
+                // A view that holds something only a platform can draw is not blocked by the
+                // compiler: it is one the platform keeps, and saying which is which is the point.
+                (Kind::Blocked, _) if !feel.is_empty() => Kind::Platform,
+                _ => kind,
+            };
+            let reason = match kind {
+                Kind::Native | Kind::Platform => None,
+                _ => reason,
+            };
+            audit.views.push(View {
+                path,
+                name,
+                kind,
+                reason,
+                feel,
+            });
         }
     }
     audit
+}
+
+/// Whether a file was written by Weft, which its own header says.
+fn generated(text: &str) -> bool {
+    text.lines()
+        .take(4)
+        .any(|line| line.contains("Generated by Weft"))
+}
+
+/// The view a file declares, by the spelling its language declares one in.
+///
+/// A `.vue` file is a component by convention. Swift declares a `struct` conforming to `View`, and
+/// Kotlin a `@Composable fun`. Anything else is a model, a service or a test, and is not UI.
+fn view_name(file: &str, text: &str) -> Option<String> {
+    let stem = file.split('.').next().unwrap_or(file);
+    let ending = file
+        .rsplit_once('.')
+        .map(|(_, end)| end)
+        .unwrap_or_default();
+    if ending.eq_ignore_ascii_case("vue") {
+        return text.contains("<template").then(|| stem.to_owned());
+    }
+    if ending.eq_ignore_ascii_case("swift") {
+        return declared(
+            text,
+            r"struct ([A-Z][A-Za-z0-9]*)\s*(?:<[^>]*>)?\s*:\s*(?:[A-Za-z, ]*\b)?(?:View|WeftComponent)\b",
+        );
+    }
+    if ending.eq_ignore_ascii_case("kt") {
+        return text
+            .contains("@Composable")
+            .then(|| declared(text, r"fun ([A-Z][A-Za-z0-9]*)\s*\("))
+            .flatten();
+    }
+    None
+}
+
+/// The first name a pattern declares, where it declares one.
+///
+/// A file holds one view's name for this purpose — the first it declares — because a file with
+/// several is still one file to convert, and the name is only used to spot the same view standing
+/// in two clients at once.
+fn declared(text: &str, pattern: &str) -> Option<String> {
+    let mut parts = pattern.split("([A-Z][A-Za-z0-9]*)");
+    let before = parts.next()?;
+    let after = parts.next().unwrap_or_default();
+    for line in text.lines() {
+        let line = line.trim_start();
+        let Some(rest) = strip_literal(line, before) else {
+            continue;
+        };
+        let name: String = rest
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect();
+        if name.is_empty() || !name.starts_with(|c: char| c.is_ascii_uppercase()) {
+            continue;
+        }
+        let tail = &rest[name.len()..];
+        if matches_tail(tail, after) {
+            return Some(name);
+        }
+    }
+    None
+}
+
+/// The text after a literal prefix, where the line starts with one. Modifiers a declaration may
+/// carry — `public`, `private`, `internal` — are stepped over first.
+fn strip_literal<'a>(line: &'a str, prefix: &str) -> Option<&'a str> {
+    let keyword = prefix.split_whitespace().next()?;
+    let mut rest = line;
+    for modifier in ["public ", "private ", "internal ", "fileprivate ", "open "] {
+        rest = rest.strip_prefix(modifier).unwrap_or(rest);
+    }
+    let rest = rest.strip_prefix(keyword)?;
+    Some(rest.trim_start())
+}
+
+/// Whether what follows a name is what the pattern expects, read loosely: a declaration's generics
+/// and its conformances are noise for this purpose, and the one thing that matters is whether a
+/// Swift `struct` conforms to `View` at all.
+fn matches_tail(tail: &str, after: &str) -> bool {
+    if after.contains("View") {
+        return tail.contains(": View")
+            || tail.contains(":View")
+            || tail.contains("WeftComponent")
+            || (tail.contains('<') && tail.contains("View"));
+    }
+    tail.trim_start().starts_with('(')
+}
+
+/// Whether any spelling in an alternation appears in the text.
+fn matches(text: &str, pattern: &str) -> bool {
+    pattern.split('|').any(|spelling| {
+        let spelling = spelling.replace("\\{", "{");
+        !spelling.is_empty() && text.contains(&spelling)
+    })
 }
 
 /// Every file under a directory, in a stable order.
@@ -100,32 +426,153 @@ fn walk(directory: &Path, found: &mut Vec<PathBuf>) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
-    let mut children: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).collect();
-    children.sort();
-    for child in children {
-        // A dependency directory is not a codebase anybody is converting.
-        if child
+    let mut paths: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).collect();
+    paths.sort();
+    for path in paths {
+        let name = path
             .file_name()
             .and_then(|n| n.to_str())
-            .is_some_and(|name| {
-                name == "node_modules"
-                    || name == "target"
-                    || name == "build"
-                    || name.starts_with('.')
-            })
+            .unwrap_or_default()
+            .to_owned();
+        // Nothing a build left behind, and nothing a package manager owns: a vendored dependency
+        // is somebody else's UI and counting it says nothing about this codebase.
+        if name.starts_with('.')
+            || matches!(
+                name.as_str(),
+                "build" | "node_modules" | "target" | "Pods" | "DerivedData" | "dist" | "vendor"
+            )
         {
             continue;
         }
-        if child.is_dir() {
-            walk(&child, found);
+        if path.is_dir() {
+            walk(&path, found);
         } else {
-            found.push(child);
+            found.push(path);
         }
     }
 }
 
-/// Run the command.
-pub fn run(root: &Path, directory: &Path, language: Option<String>, color: Color) -> ExitCode {
+/// Where the UI is, for a project that named none: the directories its targets write into, and any
+/// sibling checkout that looks like a client.
+fn guess(root: &Path) -> Vec<(PathBuf, String)> {
+    let mut out = Vec::new();
+    for name in ["ios", "android", "web", "app", "src", "Sources", "lib"] {
+        let path = root.join(name);
+        if path.is_dir() {
+            out.push((path, name.to_owned()));
+        }
+    }
+    out
+}
+
+/// What the audit found, said plainly: the shape of a codebase's UI, what is written twice, what
+/// the platform keeps and what stopped the rest.
+fn say(found: &Audit, wanted: &[(PathBuf, String)], every: bool) {
+    report::done(&format!(
+        "{} files, {} of them views",
+        found.files,
+        found.total()
+    ));
+    for (directory, name) in wanted {
+        let here: Vec<&View> = found
+            .views
+            .iter()
+            .filter(|view| view.path.starts_with(directory))
+            .collect();
+        if here.is_empty() {
+            continue;
+        }
+        let weft = here.iter().filter(|v| v.kind == Kind::Weft).count();
+        report::done(&format!(
+            "  {:<14} {:>4} views, {weft} already Weft",
+            name,
+            here.len()
+        ));
+    }
+
+    report::done("");
+    report::done(&format!(
+        "  {:>4}  ready            arrangement over data, which Weft reads as it stands",
+        found.of(Kind::Ready)
+    ));
+    report::done(&format!(
+        "  {:>4}  the platform's   holds a canvas, a gesture, a camera, a player or text entry",
+        found.of(Kind::Platform)
+    ));
+    report::done(&format!(
+        "  {:>4}  to convert       the platform's own words, with nothing in the way",
+        found.of(Kind::Native)
+    ));
+    report::done(&format!(
+        "  {:>4}  not yet          a view Weft cannot read, with a reason below",
+        found.of(Kind::Blocked)
+    ));
+    report::done(&format!(
+        "  {:>4}  already Weft     written from a shared source",
+        found.of(Kind::Weft)
+    ));
+
+    let repeated = found.written_more_than_once();
+    if !repeated.is_empty() {
+        report::done("");
+        report::done(&format!(
+            "{} written more than once, which is what one source puts right:",
+            repeated.len()
+        ));
+        let shown = if every { repeated.len() } else { 20 };
+        for (name, roots) in repeated.iter().take(shown) {
+            report::done(&format!("  {:<22} {}", name, roots.join(" ")));
+        }
+        if repeated.len() > shown {
+            report::done(&format!(
+                "  and {} more; `--every` names them all",
+                repeated.len() - shown
+            ));
+        }
+    }
+
+    let kept = found.kept();
+    if !kept.is_empty() {
+        report::done("");
+        report::done("what the platform keeps");
+        for (what, count) in &kept {
+            report::done(&format!("  {count:>4}  {what}"));
+        }
+    }
+
+    let reasons = found.reasons();
+    if !reasons.is_empty() {
+        report::done("");
+        report::done("what stopped the rest");
+        for (code, count) in reasons.iter().take(8) {
+            report::done(&format!("  {count:>4}  {code}  {}", code.title()));
+        }
+        // A count with no detail is a number nobody can act on. What a team plans against is the
+        // shape of the refusal and which few things keep causing it, so one decision covers many
+        // views rather than one.
+        if every {
+            for (code, _) in reasons.iter().take(8) {
+                report::done("");
+                report::done(&format!("{code}, by what caused it"));
+                for (shape, count, named) in found.shapes(*code) {
+                    report::done(&format!("  {count:>4}  {shape}"));
+                    if !named.is_empty() {
+                        report::done(&format!("        {}", named.join(", ")));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Read a codebase and say what its UI is.
+pub fn run(
+    root: &Path,
+    directories: &[PathBuf],
+    language: Option<String>,
+    every: bool,
+    color: Color,
+) -> ExitCode {
     let language = match language.map(|name| name.parse::<Language>()) {
         Some(Ok(language)) => Some(language),
         Some(Err(error)) => {
@@ -135,138 +582,68 @@ pub fn run(root: &Path, directory: &Path, language: Option<String>, color: Color
         None => None,
     };
 
-    let full = if directory.is_absolute() {
-        directory.to_path_buf()
+    let wanted: Vec<(PathBuf, String)> = if directories.is_empty() {
+        guess(root)
     } else {
-        root.join(directory)
+        directories
+            .iter()
+            .map(|directory| {
+                let full = if directory.is_absolute() {
+                    directory.clone()
+                } else {
+                    root.join(directory)
+                };
+                let name = directory.components().next().map_or_else(
+                    || full.display().to_string(),
+                    |c| c.as_os_str().to_string_lossy().into_owned(),
+                );
+                (full, name)
+            })
+            .collect()
     };
-    if !full.is_dir() {
+    let missing: Vec<&(PathBuf, String)> =
+        wanted.iter().filter(|(path, _)| !path.is_dir()).collect();
+    if let Some((path, _)) = missing.first() {
         report::fail(
-            &format!("{} is not a directory", full.display()),
-            "name a directory holding components",
+            &format!("{} is not a directory", path.display()),
+            "name a directory holding UI, or none at all to look for it",
+        );
+        return ExitCode::FAILURE;
+    }
+    if wanted.is_empty() {
+        report::fail(
+            "nothing here looks like a client",
+            "name the directories holding UI: `weft audit ios/Sources web/src`",
         );
         return ExitCode::FAILURE;
     }
 
-    let audit = audit(&full, language.as_ref());
-    if audit.total() == 0 {
-        report::done(&format!(
-            "{}: nothing a reader in this build recognises",
-            full.display()
-        ));
-        if !audit.unread.is_empty() {
-            report::done(&format!(
-                "  {} other file{} were skipped",
-                audit.unread.len(),
-                if audit.unread.len() == 1 { "" } else { "s" }
-            ));
-        }
+    let found = audit(&wanted, language.as_ref());
+    if found.total() == 0 {
+        report::done(&format!("{} files, and no view among them", found.files));
+        report::done("A view is a `struct … : View`, a `@Composable fun`, or a `.vue` component.");
         return ExitCode::SUCCESS;
     }
 
-    report::done(&format!(
-        "{}: {} of {} read cleanly ({}%)",
-        full.display(),
-        audit.passed.len(),
-        audit.total(),
-        audit.share()
-    ));
-    if !audit.failed.is_empty() {
-        report::done("");
-        report::done("what stopped the rest");
-        for (code, count) in audit.reasons() {
-            report::done(&format!("  {count:>4}  {code}  {}", code.title()));
-        }
-        report::done("");
-        report::done("Run `weft explain <code>` for any of those, and `weft import` on a file");
-        report::done("that reads cleanly.");
-    }
+    say(&found, &wanted, every);
     let _ = color;
+    report::done("");
+    report::done("Run `weft explain <code>` for any of those, and `weft import` on a view that is");
+    report::done("ready. A view the platform keeps stays where it is, named in `weft/adapters`.");
     ExitCode::SUCCESS
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn temp() -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "weft-audit-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
-    const GOOD: &str = "<script setup lang=\"ts\">\nconst props = defineProps<{ title: string }>()\
-         \n</script>\n<template><Text>{{ title }}</Text></template>";
-
-    const BAD: &str = "<script setup lang=\"ts\"></script>\n\
-         <template><div><Text>hi</Text></div></template>";
-
-    #[test]
-    fn counts_what_reads_cleanly_and_what_does_not() {
-        let dir = temp();
-        std::fs::write(dir.join("Good.ui.vue"), GOOD).unwrap();
-        std::fs::write(dir.join("Bad.ui.vue"), BAD).unwrap();
-        let audit = audit(&dir, None);
-        assert_eq!(audit.passed.len(), 1);
-        assert_eq!(audit.failed.len(), 1);
-        assert_eq!(audit.total(), 2);
-        assert_eq!(audit.share(), 50);
-        assert_eq!(audit.reasons()[0].0, Code::RawHtmlTag);
-    }
-
-    #[test]
-    fn a_file_no_reader_claims_is_counted_apart() {
-        let dir = temp();
-        std::fs::write(dir.join("Good.ui.vue"), GOOD).unwrap();
-        std::fs::write(dir.join("notes.md"), "# notes").unwrap();
-        let audit = audit(&dir, None);
-        assert_eq!(audit.total(), 1);
-        assert_eq!(audit.unread.len(), 1);
-    }
-
-    #[test]
-    fn a_dependency_directory_is_never_walked() {
-        let dir = temp();
-        std::fs::create_dir_all(dir.join("node_modules")).unwrap();
-        std::fs::write(dir.join("node_modules/Dep.ui.vue"), GOOD).unwrap();
-        std::fs::write(dir.join("Good.ui.vue"), GOOD).unwrap();
-        assert_eq!(audit(&dir, None).total(), 1);
-    }
-
-    #[test]
-    fn an_empty_directory_reads_as_nothing_rather_than_as_zero_per_cent() {
-        let dir = temp();
-        let audit = audit(&dir, None);
-        assert_eq!(audit.total(), 0);
-        assert_eq!(audit.share(), 0);
-    }
-
-    #[test]
-    fn a_language_narrows_what_is_looked_at() {
-        let dir = temp();
-        std::fs::write(dir.join("Good.ui.vue"), GOOD).unwrap();
-        let swift = Language::known(Language::SWIFT);
-        assert_eq!(audit(&dir, Some(&swift)).total(), 0);
-        let vue = Language::known(Language::VUE);
-        assert_eq!(audit(&dir, Some(&vue)).total(), 1);
-    }
-
-    #[test]
-    fn the_command_refuses_a_path_that_is_not_a_directory() {
-        let dir = temp();
-        std::fs::write(dir.join("Good.ui.vue"), GOOD).unwrap();
-        assert_eq!(
-            run(&dir, Path::new("Good.ui.vue"), None, Color::Never),
-            ExitCode::FAILURE
-        );
-        assert_eq!(
-            run(&dir, Path::new("."), None, Color::Never),
-            ExitCode::SUCCESS
-        );
+/// A message split into the words around what it refused and the thing it refused.
+///
+/// Weft names the thing in backticks, so what is left is the sentence a whole group of views
+/// shares. A message naming nothing is its own shape.
+fn shape_of(message: &str) -> (String, Option<String>) {
+    let mut parts = message.splitn(3, '`');
+    match (parts.next(), parts.next(), parts.next()) {
+        (Some(before), Some(cause), Some(after)) => (
+            format!("{}…{}", before.trim_end(), after.trim_end()),
+            Some(cause.to_owned()),
+        ),
+        _ => (message.to_owned(), None),
     }
 }

@@ -10,11 +10,19 @@ use crate::style;
 
 /// Every support file, in the order a reader would meet them.
 pub fn files(context: &SupportContext<'_>, target: &Target) -> Vec<Generated> {
-    vec![
+    let mut out = vec![
         Generated::new("weft-tokens.css", tokens(context, target)),
         Generated::new("weft.css", stylesheet(context, target)),
         Generated::new("weft-width.ts", width(context, target)),
-    ]
+    ];
+    // A project that asks the application for nothing needs nothing to implement.
+    if !context.capabilities.is_empty() {
+        out.push(Generated::new(
+            "weft-capabilities.ts",
+            capabilities(context, target),
+        ));
+    }
+    out
 }
 
 /// The design tokens, as custom properties, in both appearances and at every width class.
@@ -224,7 +232,38 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     reader(&mut w);
     w.blank();
     window_width_reader(&mut w);
+    w.blank();
+    still_preferred(&mut w);
     w.finish()
+}
+
+/// Whether the person using the browser asked for less movement. Weft carries motion, so it
+/// carries the setting that governs it, and this is the platform answering.
+fn still_preferred(w: &mut Writer) {
+    w.line(
+        "/** Whether the person reading this page asked for less movement, which every \
+         animation Weft writes reads before it runs. */",
+    );
+    w.block(
+        "export function useWeftStillPreferred(): Ref<boolean> {",
+        "}",
+        |w| {
+            w.line("const asked = window.matchMedia('(prefers-reduced-motion: reduce)')");
+            w.line("const current = ref(asked.matches)");
+            w.line("const read = () => { current.value = asked.matches }");
+            w.blank();
+            w.block("onMounted(() => {", "})", |w| {
+                w.line("read()");
+                w.line("asked.addEventListener('change', read)");
+            });
+            w.blank();
+            w.block("onUnmounted(() => {", "})", |w| {
+                w.line("asked.removeEventListener('change', read)");
+            });
+            w.blank();
+            w.line("return current");
+        },
+    );
 }
 
 /// The five classes and the width each begins at.
@@ -398,4 +437,147 @@ fn comment(context: &SupportContext<'_>, target: &Target) -> String {
     }
     out.push_str("*/");
     out
+}
+
+/// The type the application satisfies for everything its components ask it to do.
+///
+/// A capability is a call, not a view. The signature is written here and the implementation is the
+/// application's, so TypeScript checks the call site like any other — no bridge, no string-keyed
+/// lookup, and no JSON for a call that never leaves the browser.
+pub fn capabilities(context: &SupportContext<'_>, target: &Target) -> String {
+    let mut w = Writer::new("  ");
+    for line in header(
+        "//",
+        std::path::Path::new("weft.config"),
+        context.weft_version,
+        target,
+    )
+    .lines()
+    {
+        w.line(line);
+    }
+    w.blank();
+
+    // A capability answers with the application's own types, so the file imports what it names.
+    if let Some(module) = context
+        .config
+        .models
+        .module(&Target::known(Target::WEB))
+        .map(str::trim)
+        .filter(|module| !module.is_empty())
+    {
+        let mut models: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        for name in context.capabilities.names() {
+            let Some(capability) = context.capabilities.get(name) else {
+                continue;
+            };
+            for ty in capability.types() {
+                if let Some(model) = model_name(&ty) {
+                    models.insert(model);
+                }
+            }
+        }
+        if !models.is_empty() {
+            w.line(format!(
+                "import type {{ {} }} from '{module}'",
+                models.into_iter().collect::<Vec<_>>().join(", ")
+            ));
+            w.blank();
+        }
+    }
+
+    // Each failure is a name the application answers with, so a caller handles what can actually
+    // happen rather than catching anything at all.
+    for name in context.capabilities.names() {
+        let Some(capability) = context.capabilities.get(name) else {
+            continue;
+        };
+        if capability.fails.is_empty() {
+            continue;
+        }
+        w.comment(
+            "// ",
+            &format!("What {name} can answer with when it cannot."),
+        );
+        let cases: Vec<String> = capability
+            .fails
+            .iter()
+            .map(|case| format!("'{case}'"))
+            .collect();
+        w.line(format!("export type {name}Problem = {}", cases.join(" | ")));
+        w.blank();
+    }
+
+    w.comment(
+        "// ",
+        "Everything this project's components ask the application to do. One type, satisfied once, \
+         handed to whatever needs it.",
+    );
+    w.block("export interface WeftCapabilities {", "}", |w| {
+        for (at, name) in context.capabilities.names().enumerate() {
+            let Some(capability) = context.capabilities.get(name) else {
+                continue;
+            };
+            if at > 0 {
+                w.blank();
+            }
+            w.comment("// ", &capability.doc);
+            w.line(signature(name, capability));
+        }
+    });
+    w.finish()
+}
+
+/// One capability as the TypeScript an interface declares.
+fn signature(name: &str, capability: &pass::Capability) -> String {
+    let parameters: Vec<String> = capability
+        .takes
+        .iter()
+        .map(|parameter| {
+            format!(
+                "{}: {}",
+                parameter.name,
+                ts_of(&parameter.takes).unwrap_or_else(|| "string".to_owned())
+            )
+        })
+        .collect();
+    let gives = capability
+        .gives
+        .as_deref()
+        .and_then(ts_of)
+        .unwrap_or_else(|| "void".to_owned());
+    // Anything that can be given up on takes the signal to give up on it: the browser's own
+    // `AbortSignal`, which is where every web API puts cancellation.
+    let mut parameters = parameters;
+    if capability.cancellable {
+        parameters.push("signal?: AbortSignal".to_owned());
+    }
+    // A call that can fail says so by what it answers with, because a thrown value in TypeScript
+    // has no type at all: a caller that must handle a failure has to be able to see it. A call
+    // that can neither fail nor be given up on answers at once, the same as it does on a phone:
+    // a promise there would be a promise with nothing to wait for.
+    let answer = match (capability.cancellable, capability.fails.is_empty()) {
+        (false, true) => gives,
+        (_, true) => format!("Promise<{gives}>"),
+        _ => format!("Promise<{gives} | {name}Problem>"),
+    };
+    format!(
+        "{}({}): {answer}",
+        emit::lower_camel(name),
+        parameters.join(", ")
+    )
+}
+
+/// A declared type as `TypeScript`, or nothing where there is nothing to write.
+fn ts_of(written: &str) -> Option<String> {
+    pass::read_type(written).map(|ty| crate::ts_type(&ty))
+}
+
+/// The model a type names, however deep it is wrapped.
+fn model_name(ty: &ir::Type) -> Option<String> {
+    match ty {
+        ir::Type::Model { name, .. } => Some(name.clone()),
+        ir::Type::List { of } | ir::Type::Optional { of } => model_name(of),
+        _ => None,
+    }
 }
