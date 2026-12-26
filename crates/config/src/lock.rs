@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
-use crate::supported::Tool;
 use crate::version::Version;
 
 /// Everything `weft.lock` holds.
@@ -32,14 +31,14 @@ pub struct Lock {
 
 impl Lock {
     /// A lock for `config` as resolved by this Weft release.
-    pub fn new(weft: &str, ir: u32, config: &Config, resolved: &[(Tool, Version)]) -> Self {
+    pub fn new(weft: &str, ir: u32, config: &Config, resolved: &[(&str, Version)]) -> Self {
         Self {
             weft: weft.to_owned(),
             ir,
             config_digest: digest(config),
             resolved: resolved
                 .iter()
-                .map(|(tool, version)| (tool.key().to_owned(), version.to_string()))
+                .map(|(key, version)| ((*key).to_owned(), version.to_string()))
                 .collect(),
             binaries: BTreeMap::new(),
         }
@@ -61,8 +60,8 @@ impl Lock {
     }
 
     /// The version a toolchain resolved to, if the lock records one.
-    pub fn resolved(&self, tool: Tool) -> Option<Version> {
-        self.resolved.get(tool.key()).and_then(|v| v.parse().ok())
+    pub fn resolved(&self, key: &str) -> Option<Version> {
+        self.resolved.get(key).and_then(|v| v.parse().ok())
     }
 
     /// The lock as TOML.
@@ -92,15 +91,10 @@ mod tests {
     #[test]
     fn a_lock_matches_the_config_it_came_from() {
         let config = Config::default();
-        let lock = Lock::new(
-            "0.0.0",
-            1,
-            &config,
-            &[(Tool::Swift, "6.3.3".parse().unwrap())],
-        );
+        let lock = Lock::new("0.0.0", 1, &config, &[("swift", "6.3.3".parse().unwrap())]);
         assert!(lock.matches(&config));
-        assert_eq!(lock.resolved(Tool::Swift).unwrap().as_str(), "6.3.3");
-        assert_eq!(lock.resolved(Tool::Kotlin), None);
+        assert_eq!(lock.resolved("swift").unwrap().as_str(), "6.3.3");
+        assert_eq!(lock.resolved("kotlin"), None);
     }
 
     #[test]
@@ -108,7 +102,7 @@ mod tests {
         let config = Config::default();
         let lock = Lock::new("0.0.0", 1, &config, &[]);
         let mut changed = config.clone();
-        changed.targets.vue_vapor = true;
+        changed.targets.set("vue_vapor", "true");
         assert!(!lock.matches(&changed));
     }
 
@@ -125,7 +119,7 @@ mod tests {
             "0.0.0",
             1,
             &Config::default(),
-            &[(Tool::Vue, "3.5".parse().unwrap())],
+            &[("vue", "3.5".parse().unwrap())],
         );
         let back: Lock = toml::from_str(&lock.to_toml()).unwrap();
         assert_eq!(lock, back);

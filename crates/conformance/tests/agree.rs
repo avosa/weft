@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use conformance::Trio;
+use conformance::Suite;
 
 /// The directory holding the components, found from this crate.
 fn root() -> PathBuf {
@@ -52,10 +52,16 @@ fn there_is_something_to_check() {
 }
 
 #[test]
-fn every_component_reads_the_same_in_all_three_languages() {
+fn every_component_reads_the_same_in_every_language() {
+    let registry = registry::build();
     for (directory, name) in components() {
-        let trio = Trio::load(&directory, &name).unwrap_or_else(|error| panic!("{name}: {error}"));
-        if let Err(difference) = trio.agree() {
+        let suite = Suite::load(&directory, &name, &registry)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert!(
+            suite.sources.len() > 1,
+            "{name} is written in one language only, so nothing is being compared"
+        );
+        if let Err(difference) = suite.agree(&registry) {
             panic!("{name}:\n{difference}");
         }
     }
@@ -78,9 +84,9 @@ fn dump() {
                     .map(ToOwned::to_owned)
             })
             .unwrap();
-        let trio = conformance::Trio::load(&directory, &component).unwrap();
-        let [vue, swift, compose] = trio.read().unwrap();
-        for one in [&vue, &swift, &compose] {
+        let registry = registry::build();
+        let suite = conformance::Suite::load(&directory, &component, &registry).unwrap();
+        for one in &suite.read(&registry).unwrap() {
             let path =
                 std::env::temp_dir().join(format!("{component}.{}.json", one.language.as_str()));
             std::fs::write(&path, conformance::normalised(one)).unwrap();

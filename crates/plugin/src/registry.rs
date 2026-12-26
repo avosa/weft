@@ -1,16 +1,17 @@
-//! The registry: every reader and emitter a build can reach, looked up by identifier.
+//! The registry: every reader, writer and emitter a build can reach, looked up by identifier.
 
 use std::collections::BTreeMap;
 
 use diag::{Code, Diagnostic, Severity, Span};
 use ir::{Language, Target};
 
-use crate::{Emitter, Reader};
+use crate::{Emitter, Reader, Writer};
 
-/// Every reader and emitter available to a build.
+/// Every reader, writer and emitter available to a build.
 #[derive(Default)]
 pub struct Registry {
     readers: Vec<Box<dyn Reader>>,
+    writers: Vec<Box<dyn Writer>>,
     emitters: BTreeMap<Target, Box<dyn Emitter>>,
 }
 
@@ -26,6 +27,30 @@ impl Registry {
         self.readers
             .retain(|existing| existing.language() != language);
         self.readers.push(reader);
+    }
+
+    /// Add a writer. A second writer for the same language replaces the first.
+    pub fn add_writer(&mut self, writer: Box<dyn Writer>) {
+        let language = writer.language();
+        self.writers
+            .retain(|existing| existing.language() != language);
+        self.writers.push(writer);
+    }
+
+    /// The writer for a language.
+    pub fn writer(&self, language: &Language) -> Option<&dyn Writer> {
+        self.writers
+            .iter()
+            .find(|writer| &writer.language() == language)
+            .map(AsRef::as_ref)
+    }
+
+    /// Every language a component can be written back out in, in the order they were added.
+    pub fn written_languages(&self) -> Vec<Language> {
+        self.writers
+            .iter()
+            .map(|writer| writer.language())
+            .collect()
     }
 
     /// Add an emitter. A second emitter for the same target replaces the first.
@@ -87,9 +112,24 @@ impl Registry {
         self.emitters.keys().cloned().collect()
     }
 
+    /// Every toolchain any registered emitter generates against, by its key in `[targets]`.
+    ///
+    /// Two emitters naming the same key is a project setting one version for both, which is what
+    /// `swift` is for an iOS target and a macOS one.
+    pub fn toolchains(&self) -> BTreeMap<&'static str, crate::Toolchain> {
+        let mut out = BTreeMap::new();
+        for emitter in self.emitters.values() {
+            for toolchain in emitter.toolchains() {
+                out.entry(toolchain.key)
+                    .or_insert_with(|| toolchain.clone());
+            }
+        }
+        out
+    }
+
     /// Whether anything at all is registered.
     pub fn is_empty(&self) -> bool {
-        self.readers.is_empty() && self.emitters.is_empty()
+        self.readers.is_empty() && self.writers.is_empty() && self.emitters.is_empty()
     }
 
     /// Every target a project asks for that nothing in this build can write.

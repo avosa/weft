@@ -316,14 +316,15 @@ pub fn transfer(root: &Path, component: &str, to: &str, color: Color) -> ExitCod
         return ExitCode::SUCCESS;
     }
 
-    let written = match author::write(found, &language) {
-        Ok(written) => written,
-        Err(message) => {
-            report::fail(&message, "name a language Weft writes");
-            return ExitCode::FAILURE;
-        }
+    let Some(writer) = registry.writer(&language) else {
+        report::fail(
+            &format!("nothing in this build writes {language}"),
+            "name a language Weft writes",
+        );
+        return ExitCode::FAILURE;
     };
-    let extension = author::extension(&language).unwrap_or("ui.txt");
+    let written = writer.write(found);
+    let extension = writer.extension().to_owned();
     let old = loaded.weft.path(&found.source);
     let path = old.with_file_name(format!("{}.{extension}", found.name));
 
@@ -358,7 +359,7 @@ pub fn transfer(root: &Path, component: &str, to: &str, color: Color) -> ExitCod
 /// whitespace.
 pub fn fmt(root: &Path, color: Color, check_only: bool) -> ExitCode {
     let mut diagnostics = Report::new();
-    let Some(project) = config::load(root, &mut diagnostics) else {
+    let Some(project) = config::load(root, &registry::defaults(), &mut diagnostics) else {
         report::print(&diagnostics, color);
         return ExitCode::FAILURE;
     };

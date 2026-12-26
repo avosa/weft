@@ -17,7 +17,7 @@ pub const CONFIG_FILE: &str = "weft.config";
 pub const LOCK_FILE: &str = "weft.lock";
 
 /// Everything `weft.config` holds.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
     /// What the project is called and where its sources are.
@@ -47,6 +47,23 @@ pub struct Config {
     /// file rather than written as a heading with nothing under it.
     #[serde(default, skip_serializing_if = "Models::is_empty")]
     pub models: Models,
+    /// Targets this project carries itself, as commands Weft runs.
+    ///
+    /// A target Weft does not ship is a command that reads a request and writes files. A project
+    /// with none needs none of this, so an empty table is left out of the file.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub extensions: BTreeMap<String, Extension>,
+}
+
+/// One target a project carries itself, as the command that writes it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extension {
+    /// The command to run, on `PATH` or as a path relative to the project root.
+    pub command: String,
+    /// Arguments to pass before anything Weft adds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arguments: Vec<String>,
 }
 
 /// Project-level paths.
@@ -82,42 +99,63 @@ impl Default for Project {
 }
 
 /// The toolchain profile every emitter generates against.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, default)]
+///
+/// The keys are the emitters' own: `swift` and `ios_min` belong to whoever writes `SwiftUI`,
+/// `vue` and `vite` to whoever writes the web. The core holds them as written and hands each
+/// emitter what it asked for, so a target added from outside needs no field here. What keys are
+/// allowed, and what each means when a project says nothing, come from the emitters themselves —
+/// see `check_versions`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Targets {
-    /// The oldest iOS release the generated `SwiftUI` has to run on.
-    pub ios_min: Version,
-    /// The Swift language version, or `auto` to read it from the Xcode project.
-    pub swift: Pin,
-    /// The oldest Android SDK level the generated Compose has to run on.
-    pub android_min_sdk: Version,
-    /// The Kotlin version, or `auto` to read it from the Gradle version catalog.
-    pub kotlin: Pin,
-    /// The Compose bill of materials, or `auto`.
-    pub compose_bom: Pin,
-    /// The Vue version the web emitter generates for.
-    pub vue: Pin,
-    /// Whether to emit Vue's compile-time Vapor components.
-    pub vue_vapor: bool,
-    /// The TypeScript version that type-checks the generated Vue, or `auto`.
-    pub typescript: Pin,
-    /// The Vite version hosting the web plugin, or `auto`.
-    pub vite: Pin,
+    #[serde(flatten)]
+    values: std::collections::BTreeMap<String, toml::Value>,
 }
 
-impl Default for Targets {
-    fn default() -> Self {
-        Self {
-            ios_min: Version::from_parts([17]),
-            swift: Pin::Auto,
-            android_min_sdk: Version::from_parts([26]),
-            kotlin: Pin::Auto,
-            compose_bom: Pin::Auto,
-            vue: Pin::Fixed(Version::from_parts([3, 5])),
-            vue_vapor: false,
-            typescript: Pin::Auto,
-            vite: Pin::Auto,
+impl Targets {
+    /// What a project pinned for one key, or `auto` when it said nothing.
+    pub fn pin(&self, key: &str) -> Pin {
+        match self.values.get(key) {
+            Some(toml::Value::String(written)) if written == "auto" => Pin::Auto,
+            Some(toml::Value::String(written)) => written.parse().map_or(Pin::Auto, Pin::Fixed),
+            Some(toml::Value::Integer(number)) => {
+                Pin::Fixed(Version::from_parts([
+                    u32::try_from(*number).unwrap_or_default()
+                ]))
+            }
+            Some(toml::Value::Float(number)) => {
+                number.to_string().parse().map_or(Pin::Auto, Pin::Fixed)
+            }
+            _ => Pin::Auto,
         }
+    }
+
+    /// The version a project pinned for one key, or `fallback` when it pinned none.
+    ///
+    /// The fallback is the emitter's own: a project that never mentions a deployment target
+    /// still has one, and only the emitter knows what it should be.
+    pub fn version(&self, key: &str, fallback: &str) -> Version {
+        match self.pin(key) {
+            Pin::Fixed(version) => version,
+            Pin::Auto => fallback
+                .parse()
+                .unwrap_or_else(|_| Version::from_parts([0])),
+        }
+    }
+
+    /// Whether a flag is set, such as `vue_vapor`.
+    pub fn flag(&self, key: &str) -> bool {
+        matches!(self.values.get(key), Some(toml::Value::Boolean(true)))
+    }
+
+    /// Set one key, which `weft init` and the browser build both do.
+    pub fn set(&mut self, key: impl Into<String>, value: impl Into<String>) {
+        self.values
+            .insert(key.into(), toml::Value::String(value.into()));
+    }
+
+    /// Every key a project wrote, in order.
+    pub fn keys(&self) -> impl Iterator<Item = &str> {
+        self.values.keys().map(String::as_str)
     }
 }
 
@@ -177,7 +215,7 @@ impl Design {
 ///
 /// A target with no entry here writes under `generated/<target>`, so a new target needs no
 /// configuration to try and one line to place properly.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Output {
     directories: BTreeMap<Target, PathBuf>,
@@ -236,26 +274,6 @@ impl Output {
     }
 }
 
-impl Default for Output {
-    fn default() -> Self {
-        // The three Weft ships land where each platform's own build expects them.
-        let mut directories = BTreeMap::new();
-        directories.insert(
-            Target::known(Target::IOS),
-            PathBuf::from("ios/Generated/Weft"),
-        );
-        directories.insert(
-            Target::known(Target::ANDROID),
-            PathBuf::from("android/ui/src/main/kotlin/weft/generated"),
-        );
-        directories.insert(
-            Target::known(Target::WEB),
-            PathBuf::from("web/src/weft/generated"),
-        );
-        Self { directories }
-    }
-}
-
 impl Config {
     /// Where this target's generated files go, relative to the project root.
     pub fn output_dir(&self, target: &Target) -> PathBuf {
@@ -287,7 +305,12 @@ mod tests {
         let c = Config::default();
         assert_eq!(c.targets().len(), 3);
         assert_eq!(c.design.reference.as_str(), "ios");
-        assert!(c.output_dir(&target("android")).ends_with("generated"));
+        // Where a target's build expects its generated source is the emitter's knowledge, and
+        // `weft init` writes it; a project that placed nothing writes under `generated/<target>`.
+        assert_eq!(
+            c.output_dir(&target("android")),
+            std::path::Path::new("generated/android")
+        );
     }
 
     #[test]

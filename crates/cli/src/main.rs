@@ -12,6 +12,7 @@ mod integrate;
 mod lsp;
 mod manage;
 mod ownership;
+mod pack;
 mod report;
 mod targets;
 mod upgrade;
@@ -191,6 +192,30 @@ enum Command {
         #[arg(long = "to")]
         to: String,
     },
+    /// Write each target's generated output as that ecosystem's own package.
+    Pack {
+        /// Pack only this target.
+        #[arg(long, value_name = "ID")]
+        target: Option<String>,
+
+        /// Write the packages under this directory rather than `packages`.
+        #[arg(long, value_name = "DIR")]
+        out: Option<PathBuf>,
+    },
+    /// Take the components of a packed project into this one.
+    Add {
+        /// The package directory, or the `weft` directory inside one.
+        path: PathBuf,
+
+        /// Report what would be taken without taking it.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Take a component this project added back out of it.
+    Remove {
+        /// The component's name.
+        component: String,
+    },
     /// Rewrite every Weft source file in the project's own formatting.
     Fmt {
         /// Report what would change without changing it.
@@ -259,7 +284,7 @@ fn main() -> ExitCode {
         Command::Doctor => doctor::run(&root, color),
         Command::Upgrade { write } => upgrade::run(&root, color, write),
         Command::Lsp => lsp::run(&root),
-        Command::Targets => targets::run(),
+        Command::Targets => targets::run(&root),
         Command::Eject { file, target, all } => manage::eject_all(
             &root,
             file.as_deref().unwrap_or(std::path::Path::new("")),
@@ -284,6 +309,9 @@ fn main() -> ExitCode {
             },
         ),
         Command::Transfer { component, to } => manage::transfer(&root, &component, &to, color),
+        Command::Pack { target, out } => pack::run(&root, color, out, target.as_deref()),
+        Command::Add { path, dry_run } => pack::add(&root, color, &path, dry_run),
+        Command::Remove { component } => pack::remove(&root, color, &component),
         Command::Fmt { check } => manage::fmt(&root, color, check),
     }
 }

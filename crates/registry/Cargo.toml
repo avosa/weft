@@ -16,6 +16,8 @@ default = ["tree-sitter-readers"]
 tree-sitter-readers = ["dep:read-compose", "dep:read-swift"]
 
 [dependencies]
+author = { workspace = true }
+config = { workspace = true }
 diag = { workspace = true }
 emit-compose = { workspace = true }
 emit-swiftui = { workspace = true }

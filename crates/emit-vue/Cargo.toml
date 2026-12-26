@@ -13,6 +13,7 @@ config = { workspace = true }
 diag = { workspace = true }
 emit = { workspace = true }
 ir = { workspace = true }
+serde_json = { workspace = true }
 pass = { workspace = true }
 plugin = { workspace = true }
 tokens = { workspace = true }

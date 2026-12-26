@@ -1,68 +1,88 @@
-//! One component in three languages has to produce the same IR.
+//! One component, written in every language a build reads, has to produce the same IR.
 //!
-//! This is the check that makes the three readers interchangeable rather than merely similar. A
-//! reader that drifts fails here before anybody notices a difference in an app.
+//! This is the check that makes the readers interchangeable rather than merely similar. A reader
+//! that drifts fails here before anybody notices a difference in an app, and a language added
+//! from outside is held to the same standard by registering a reader and dropping its sources in
+//! beside the others.
 //!
-//! Spans differ, because the same component is written in three files of different lengths, so
-//! they are cleared before the comparison. Everything else has to match exactly.
+//! Spans differ, because the same component is written in files of different lengths, so they are
+//! cleared before the comparison. Everything else has to match exactly.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use diag::{Color, Report};
 use ir::{Component, Language};
+use plugin::Registry;
 
 /// One component, written in every language a build can read.
 #[derive(Debug, Clone)]
-pub struct Trio {
+pub struct Suite {
     /// What the component is called.
     pub name: String,
-    /// The Vue source.
-    pub vue: String,
-    /// The `SwiftUI` source.
-    pub swift: String,
-    /// The Compose source.
-    pub compose: String,
+    /// The source in each language, by the file it was read from.
+    pub sources: BTreeMap<Language, (String, String)>,
 }
 
-impl Trio {
-    /// Read a directory holding `<name>.ui.vue`, `<name>.ui.swift` and `<name>.ui.kt`.
-    pub fn load(directory: &Path, name: &str) -> std::io::Result<Self> {
+impl Suite {
+    /// Read a directory holding one `<name>.<extension>` per language the registry reads.
+    ///
+    /// A language with no source in the directory is not part of this component's suite; the
+    /// check is that the languages that are there agree.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first read error, naming the file.
+    pub fn load(directory: &Path, name: &str, registry: &Registry) -> std::io::Result<Self> {
+        let mut sources = BTreeMap::new();
+        for language in registry.languages() {
+            let Some(reader) = registry.reader(&language) else {
+                continue;
+            };
+            for extension in reader.extensions() {
+                let file = format!("{name}.{extension}");
+                let path = directory.join(&file);
+                if !path.is_file() {
+                    continue;
+                }
+                sources.insert(language.clone(), (file, std::fs::read_to_string(&path)?));
+                break;
+            }
+        }
         Ok(Self {
             name: name.to_owned(),
-            vue: std::fs::read_to_string(directory.join(format!("{name}.ui.vue")))?,
-            swift: std::fs::read_to_string(directory.join(format!("{name}.ui.swift")))?,
-            compose: std::fs::read_to_string(directory.join(format!("{name}.ui.kt")))?,
+            sources,
         })
     }
 
     /// Read every language, reporting whatever any reader reported.
-    pub fn read(&self) -> Result<[Component; 3], String> {
-        let vue = read_one(
-            &format!("{}.ui.vue", self.name),
-            &self.vue,
-            &Language::known(Language::VUE),
-        )?;
-        let swift = read_one(
-            &format!("{}.ui.swift", self.name),
-            &self.swift,
-            &Language::known(Language::SWIFT),
-        )?;
-        let compose = read_one(
-            &format!("{}.ui.kt", self.name),
-            &self.compose,
-            &Language::known(Language::COMPOSE),
-        )?;
-        Ok([vue, swift, compose])
+    ///
+    /// # Errors
+    ///
+    /// Returns what a reader reported, naming the language.
+    pub fn read(&self, registry: &Registry) -> Result<Vec<Component>, String> {
+        let mut out = Vec::with_capacity(self.sources.len());
+        for (language, (file, text)) in &self.sources {
+            out.push(read_one(file, text, language, registry)?);
+        }
+        Ok(out)
     }
 
-    /// Whether all three produce the same IR, and what differs when they do not.
-    pub fn agree(&self) -> Result<(), String> {
-        let [vue, swift, compose] = self.read()?;
-        let vue_json = normalised(&vue);
-        for other in [&swift, &compose] {
-            let other_json = normalised(other);
-            if other_json != vue_json {
-                return Err(difference(&vue_json, &other_json, other.language.as_str()));
+    /// Whether every language produces the same IR, and what differs when one does not.
+    ///
+    /// # Errors
+    ///
+    /// Returns the difference, as a diff against the first language read.
+    pub fn agree(&self, registry: &Registry) -> Result<(), String> {
+        let components = self.read(registry)?;
+        let Some((first, rest)) = components.split_first() else {
+            return Ok(());
+        };
+        let expected = normalised(first);
+        for other in rest {
+            let found = normalised(other);
+            if found != expected {
+                return Err(difference(&expected, &found, other.language.as_str()));
             }
         }
         Ok(())
@@ -70,16 +90,18 @@ impl Trio {
 }
 
 /// Read one source with the reader its language names.
-fn read_one(name: &str, text: &str, language: &Language) -> Result<Component, String> {
+fn read_one(
+    name: &str,
+    text: &str,
+    language: &Language,
+    registry: &Registry,
+) -> Result<Component, String> {
     let path = std::path::PathBuf::from(name);
     let mut report = Report::new();
-    let component = match language.as_str() {
-        "vue" => read_vue::read(&path, text, &mut report),
-        "swift" => read_swift::read(&path, text, &mut report),
-        "compose" => read_compose::read(&path, text, &mut report),
-        other => return Err(format!("nothing reads {other}")),
+    let Some(reader) = registry.reader(language) else {
+        return Err(format!("nothing in this build reads {language}"));
     };
-    match component {
+    match reader.read(&path, text, &mut report) {
         Some(component) if !report.has_errors() => Ok(component),
         _ => Err(format!(
             "the {language} reader reported:\n{}",

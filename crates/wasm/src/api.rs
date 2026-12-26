@@ -241,8 +241,8 @@ fn adapter_set(request: &Request, report: &mut Report) -> pass::Adapters {
 /// The configuration the playground generates against.
 fn configure(request: &Request) -> Config {
     let mut config = Config::default();
-    if let Ok(version) = request.ios_min.parse() {
-        config.targets.ios_min = version;
+    if let Ok(version) = request.ios_min.parse::<config::Version>() {
+        config.targets.set("ios_min", version.to_string());
     }
     config
 }

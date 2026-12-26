@@ -74,6 +74,13 @@ codes! {
          is a crate that implements one trait and registers itself, and needs no change to Weft \
          itself: see docs/extending.md.";
 
+    ExtensionFailed = 8, "an extension this project declares could not be used",
+        "A target Weft does not carry itself is a command a project declares, which Weft runs and \
+         exchanges JSON with. This one could not be run, answered nothing Weft understands, or \
+         speaks a protocol another Weft release spoke.\n\nThe protocol version travels in every \
+         message in both directions, so an extension always says which release it was built for \
+         rather than failing in the middle of a build: see docs/extending.md.";
+
     // Reading a source file.
     SyntaxError = 100, "this file could not be parsed",
         "The authoring language's own parser rejected this file, so Weft never reached the \
