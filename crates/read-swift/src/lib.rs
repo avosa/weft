@@ -282,7 +282,7 @@ fn read_state(
     let span = property.span();
     // A loop is what a value starts as when it is to keep turning: `weftLoop(WeftDuration.settle)`
     // is a number going from nothing to one over that time, again and again.
-    let turned = match turning(property, span, path) {
+    let turned = match turning(property, span, path, &signature.scope) {
         Some(Ok(expr)) => Some(expr),
         Some(Err(problem)) => {
             report.push(problem);
@@ -509,7 +509,12 @@ fn token(node: Node<'_>, span: Span) -> Option<Expr> {
 }
 
 /// The call a value starts as, where that call is one that moves it rather than a number.
-fn turning(property: Node<'_>, span: Span, path: &Path) -> Option<Result<Expr, Diagnostic>> {
+fn turning(
+    property: Node<'_>,
+    span: Span,
+    path: &Path,
+    scope: &Scope,
+) -> Option<Result<Expr, Diagnostic>> {
     // A sweep starts over, a breath comes back the way it went, and a badge arriving pops once;
     // the name says which.
     let call = property
@@ -529,14 +534,14 @@ fn turning(property: Node<'_>, span: Span, path: &Path) -> Option<Result<Expr, D
             .help("write `weftLoop(WeftDuration.settle)`")));
     };
     let after = match given.get(1) {
-        Some(node) => match expr::read(*node, &Scope::default(), path) {
+        Some(node) => match expr::read(*node, scope, path) {
             Ok(after) => Some(Box::new(after)),
             Err(problem) => return Some(Err(problem)),
         },
         None => None,
     };
     Some(
-        expr::read(argument, &Scope::default(), path).map(|duration| Expr::Turn {
+        expr::read(argument, scope, path).map(|duration| Expr::Turn {
             duration: Box::new(duration),
             turning: which,
             after,
