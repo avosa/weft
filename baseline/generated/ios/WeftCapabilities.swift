@@ -4,21 +4,21 @@
 import SwiftUI
 
 /// What Pay can answer with when it cannot.
-public enum PayProblem: Error, Sendable {
+enum PayProblem: Error, Sendable {
     case declined
     case noMethod
     case cancelled
 }
 
 /// What TakePhoto can answer with when it cannot.
-public enum TakePhotoProblem: Error, Sendable {
+enum TakePhotoProblem: Error, Sendable {
     case noCamera
     case refused
 }
 
 /// Everything this project's components ask the application to do. One type, implemented once,
 /// handed to whatever needs it.
-public protocol WeftCapabilities: Sendable {
+protocol WeftCapabilities: Sendable {
     /// Make the device tap back, which is how a control says it did something.
     func haptic(kind: String)
 

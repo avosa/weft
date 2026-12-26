@@ -743,6 +743,17 @@ pub fn capabilities(context: &SupportContext<'_>, target: &Target) -> String {
     w.line("import SwiftUI");
     w.blank();
 
+    // An application that names a module for its models imports them from somewhere, which makes
+    // them public and this protocol public with them. One that names none is a single module,
+    // where every model is already in scope and internal — and a public signature naming an
+    // internal type is not a thing Swift will compile.
+    let imported = context
+        .config
+        .models
+        .module(&Target::known(Target::IOS))
+        .is_some_and(|module| !module.trim().is_empty());
+    let open = if imported { "public " } else { "" };
+
     // Each failure is a case the application answers with, so a caller handles what can actually
     // happen rather than catching anything at all.
     for name in context.capabilities.names() {
@@ -757,7 +768,7 @@ pub fn capabilities(context: &SupportContext<'_>, target: &Target) -> String {
             &format!("What {name} can answer with when it cannot."),
         );
         w.block(
-            format!("public enum {name}Problem: Error, Sendable {{"),
+            format!("{open}enum {name}Problem: Error, Sendable {{"),
             "}",
             |w| {
                 for case in &capability.fails {
@@ -773,18 +784,22 @@ pub fn capabilities(context: &SupportContext<'_>, target: &Target) -> String {
         "Everything this project's components ask the application to do. One type, implemented \
          once, handed to whatever needs it.",
     );
-    w.block("public protocol WeftCapabilities: Sendable {", "}", |w| {
-        for (at, name) in context.capabilities.names().enumerate() {
-            let Some(capability) = context.capabilities.get(name) else {
-                continue;
-            };
-            if at > 0 {
-                w.blank();
+    w.block(
+        format!("{open}protocol WeftCapabilities: Sendable {{"),
+        "}",
+        |w| {
+            for (at, name) in context.capabilities.names().enumerate() {
+                let Some(capability) = context.capabilities.get(name) else {
+                    continue;
+                };
+                if at > 0 {
+                    w.blank();
+                }
+                w.comment("/// ", &capability.doc);
+                w.line(signature(name, capability));
             }
-            w.comment("/// ", &capability.doc);
-            w.line(signature(name, capability));
-        }
-    });
+        },
+    );
     w.finish()
 }
 
