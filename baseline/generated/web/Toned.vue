@@ -7,10 +7,10 @@
 import type { Colour } from './weft-width'
 
 const props = withDefaults(defineProps<{
-  word: string
-  tone?: Colour
+    word: string
+    tone?: Colour
 }>(), {
-  tone: 'var(--weft-color-accent)',
+    tone: 'var(--weft-color-accent)',
 })
 </script>
 

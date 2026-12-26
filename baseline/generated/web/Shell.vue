@@ -6,10 +6,10 @@
 <script setup lang="ts">
 import Welcome from '@baseline/ui/Welcome.vue'
 const props = defineProps<{
-  title: string
+    title: string
 }>()
 const emit = defineEmits<{
-  picked: []
+    picked: []
 }>()
 </script>
 

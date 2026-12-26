@@ -187,6 +187,12 @@ impl Audit {
             if view.kind == Kind::Weft {
                 continue;
             }
+            // A view that holds a canvas, a gesture, a camera, a player or text entry is the
+            // platform's by the division Weft draws, so it will never be one definition and
+            // listing it as work is listing work nobody should do.
+            if view.kind == Kind::Platform {
+                continue;
+            }
             // A view that draws a shared component is the mapping between the app's own data and
             // one arrangement, which is where that mapping belongs. Counting it as a copy would
             // ask somebody to remove the very thing one source needs.

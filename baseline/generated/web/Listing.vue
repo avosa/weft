@@ -5,10 +5,10 @@
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  label: string
-  names?: string[]
+    label: string
+    names?: string[]
 }>(), {
-  names: () => [],
+    names: () => [],
 })
 </script>
 

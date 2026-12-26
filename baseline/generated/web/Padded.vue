@@ -5,7 +5,7 @@
 -->
 <script setup lang="ts">
 const props = defineProps<{
-  said: string
+    said: string
 }>()
 </script>
 

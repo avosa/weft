@@ -8,12 +8,12 @@ import { t } from '@chat/i18n'
 import { useWeftWidth, weftPick } from './weft-width'
 
 const props = defineProps<{
-  title: string
-  detail: string
-  action: string
+    title: string
+    detail: string
+    action: string
 }>()
 const emit = defineEmits<{
-  start: []
+    start: []
 }>()
 const weftWidth = useWeftWidth()
 </script>

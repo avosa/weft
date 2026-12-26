@@ -5,11 +5,11 @@
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  title: string
-  note: string
-  shown?: boolean
+    title: string
+    note: string
+    shown?: boolean
 }>(), {
-  shown: false,
+    shown: false,
 })
 </script>
 

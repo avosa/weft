@@ -7,11 +7,11 @@
 import { useWeftWidth, weftPick } from './weft-width'
 
 const props = defineProps<{
-  title: string
-  detail: string
+    title: string
+    detail: string
 }>()
 const emit = defineEmits<{
-  open: []
+    open: []
 }>()
 const weftWidth = useWeftWidth()
 </script>

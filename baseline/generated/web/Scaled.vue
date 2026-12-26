@@ -8,7 +8,7 @@ import { ref } from 'vue'
 import { useWeftLoop } from './weft-width'
 
 const props = defineProps<{
-  said: string
+    said: string
 }>()
 const breath = useWeftLoop('var(--weft-duration-settle)', 'back')
 </script>

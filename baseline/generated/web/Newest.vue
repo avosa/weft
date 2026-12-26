@@ -5,7 +5,7 @@
 -->
 <script setup lang="ts">
 const props = defineProps<{
-  lines: string[]
+    lines: string[]
 }>()
 </script>
 

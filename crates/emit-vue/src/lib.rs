@@ -112,8 +112,20 @@ impl Emitter for Vue {
             out.line(format!("  {}", line.trim()));
         }
         out.line("-->");
-        Self::script(&mut out, context);
-        out.blank();
+        // A component that declares nothing needs no script block at all, and Vue refuses an
+        // empty one: a file with `<script setup>` and nothing in it does not compile.
+        let mut said = Writer::spaces();
+        Self::script(&mut said, context);
+        let script = said.finish();
+        if script.lines().any(|line| {
+            let line = line.trim();
+            !line.is_empty() && !line.starts_with("<script") && !line.starts_with("</script")
+        }) {
+            for line in script.lines() {
+                out.line(line);
+            }
+            out.blank();
+        }
         Self::template_block(&mut out, context);
 
         Ok(vec![Generated::new(

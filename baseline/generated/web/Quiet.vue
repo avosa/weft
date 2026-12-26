@@ -5,10 +5,10 @@
 -->
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
-  word: string
-  quiet?: boolean
+    word: string
+    quiet?: boolean
 }>(), {
-  quiet: false,
+    quiet: false,
 })
 </script>
 

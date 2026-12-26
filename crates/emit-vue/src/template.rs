@@ -675,7 +675,7 @@ impl Template<'_> {
                 }
                 // Worked out as the page draws, so the pixels are joined on at that point.
                 Width::Given { value } => {
-                    vec![format!("'height': `${{{}}}px`", expr::write(value))]
+                    vec![format!("'height': {}", Self::given(value))]
                 }
             },
             _ => Vec::new(),
@@ -698,7 +698,7 @@ impl Template<'_> {
                     vec![format!("'width': '{}px'", emit::number(*value))]
                 }
                 Width::Given { value } => {
-                    vec![format!("'width': `${{{}}}px`", expr::write(value))]
+                    vec![format!("'width': {}", Self::given(value))]
                 }
             },
             _ => Vec::new(),
@@ -745,6 +745,17 @@ impl Template<'_> {
         format!("'{property}': {}", Self::length(attribute))
     }
 
+    /// A size worked out as the page draws, written as the CSS a browser lays out with.
+    ///
+    /// A design token is already a length with its own units on it; a number worked out from
+    /// anything else is a count of pixels and has to say so.
+    fn given(value: &ir::Expr) -> String {
+        if matches!(value, ir::Expr::Token { .. }) {
+            return expr::write(value);
+        }
+        format!("`${{{}}}px`", expr::write(value))
+    }
+
     /// One attribute's value where CSS wants a length. A token already names one; a plain number
     /// written in the source is points, and CSS reads a bare number as nothing.
     fn length(attribute: &Attribute) -> String {
@@ -771,7 +782,7 @@ impl Template<'_> {
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     expr::single_quoted(&format!("{}px", emit::number(*limit)))
                 }
-                Width::Given { value } => format!("`${{{}}}px`", expr::write(value)),
+                Width::Given { value } => Self::given(value),
             },
         }
     }
