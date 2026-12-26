@@ -35,6 +35,9 @@ pub struct View<'a> {
     pub optionals: &'a [String],
     /// The names that already hold text, so drawing one needs no template around it.
     pub texts: &'a [String],
+    /// Every name that already holds a length, so a size worked out from one is not given units
+    /// it already carries.
+    pub lengths: &'a [String],
     /// Whether what is being written sits in a box rather than a row or a column, because a box
     /// has no leftover room and so no weight to give a spacer.
     pub in_box: bool,
@@ -54,6 +57,7 @@ impl View<'_> {
             tokens: self.tokens,
             optionals: self.optionals,
             texts: self.texts,
+            lengths: self.lengths,
             in_box,
         }
     }
@@ -659,10 +663,10 @@ impl View<'_> {
         }));
         let mut parts = Vec::new();
         if let Some(width) = element.attribute("width") {
-            parts.extend(Self::width_parts(width));
+            parts.extend(self.width_parts(width));
         }
         if let Some(height) = element.attribute("height") {
-            parts.extend(Self::height_parts(height));
+            parts.extend(self.height_parts(height));
         }
         if let Some(aspect) = element.attribute("aspect") {
             parts.push(format!(".aspectRatio({})", self.fraction(aspect)));
@@ -703,10 +707,10 @@ impl View<'_> {
         let mut parts: Vec<String> = Vec::new();
 
         if let Some(width) = element.attribute("width") {
-            parts.extend(Self::width_parts(width));
+            parts.extend(self.width_parts(width));
         }
         if let Some(height) = element.attribute("height") {
-            parts.extend(Self::height_parts(height));
+            parts.extend(self.height_parts(height));
         }
         if primitive.is_interactive() && element.attribute("width").is_none() {
             // The platform minimum, so a control is never smaller than a finger.
@@ -781,8 +785,22 @@ impl View<'_> {
         }
     }
 
+    /// A size worked out as a component draws, written as the length Compose takes.
+    ///
+    /// A design token is already a `Dp`, and so is a value declared as one; a number worked out
+    /// from anything else is a count of units and has to be told so.
+    fn given(&self, value: &ir::Expr) -> String {
+        let written = expr::write(value);
+        let holds = matches!(value, ir::Expr::Token { .. })
+            || matches!(value, ir::Expr::Ref { name, .. } if self.lengths.contains(name));
+        if holds {
+            return written;
+        }
+        format!("({written}).dp")
+    }
+
     /// The size part of a modifier chain.
-    fn width_parts(attribute: &Attribute) -> Vec<String> {
+    fn width_parts(&self, attribute: &Attribute) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
@@ -791,7 +809,7 @@ impl View<'_> {
                     vec![format!(".widthIn(max = {}.dp)", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".width({}.dp)", number(*value))],
-                Width::Given { value } => vec![format!(".width({})", given(value))],
+                Width::Given { value } => vec![format!(".width({})", self.given(value))],
             },
             _ => Vec::new(),
         }
@@ -809,7 +827,7 @@ impl View<'_> {
     }
 
     /// The other axis, written the same way.
-    fn height_parts(attribute: &Attribute) -> Vec<String> {
+    fn height_parts(&self, attribute: &Attribute) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
@@ -818,7 +836,7 @@ impl View<'_> {
                     vec![format!(".heightIn(max = {}.dp)", number(*limit))]
                 }
                 Width::Fixed { value } => vec![format!(".height({}.dp)", number(*value))],
-                Width::Given { value } => vec![format!(".height({})", given(value))],
+                Width::Given { value } => vec![format!(".height({})", self.given(value))],
             },
             _ => Vec::new(),
         }
@@ -1160,15 +1178,4 @@ fn pascal(class: WidthClass) -> String {
 /// `Center` from `center`, and `SpaceBetween` from `space-between`.
 fn pascal_word(word: &str) -> String {
     emit::upper_camel(word)
-}
-
-/// A size worked out as a component draws, written as the length Compose takes.
-///
-/// A design token is already a `Dp`; a number worked out from anything else is a count of units
-/// and has to be told so.
-fn given(value: &ir::Expr) -> String {
-    if matches!(value, ir::Expr::Token { .. }) {
-        return expr::write(value);
-    }
-    format!("({}).dp", expr::write(value))
 }

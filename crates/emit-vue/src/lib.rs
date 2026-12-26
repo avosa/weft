@@ -388,6 +388,7 @@ impl Vue {
         let writer = template::Template {
             adapters: context.adapters,
             optionals: &context.component.optional_names(),
+            lengths: &context.component.length_names(),
             name: &context.component.name,
         };
         w.line("<template>");
