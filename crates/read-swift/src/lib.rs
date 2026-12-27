@@ -478,15 +478,23 @@ fn read_property(
                 span,
             });
         }
-        Err(message) => report.push(
-            Diagnostic::error(Code::PropTypeUnsupported)
+        Err(message) => report.push(match message.strip_prefix(ty::TOKEN_SET) {
+            Some(set) => Diagnostic::error(Code::TokenNamespaceAsType)
+                .message(format!("`{name}` is declared as {set}"))
+                .at(path, span, "here")
+                .help(
+                    "declare it as the kind of value it holds — `Color`, `WeftLength`, \
+                     `WeftCorner`, `WeftTextStyle`, `WeftSeconds`, `WeftFill` — and give it a \
+                     token from that set as its default",
+                ),
+            None => Diagnostic::error(Code::PropTypeUnsupported)
                 .message(format!("`{name}` is {message}"))
                 .at(path, span, "here")
                 .help(
                     "a prop is text, a number, a boolean, an imported model, a list of those, or \
                      a closure for a callback",
                 ),
-        ),
+        }),
     }
 }
 

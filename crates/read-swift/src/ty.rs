@@ -40,6 +40,11 @@ pub fn read(node: Node<'_>) -> Result<Type, String> {
     }
 }
 
+/// What a refusal says when a property is declared as a set of tokens. The caller reads it off the
+/// front and raises the diagnostic that names the fix, rather than every type refusal reading the
+/// same.
+pub(crate) const TOKEN_SET: &str = "a set of tokens rather than a type: ";
+
 /// A named type, which is either one Weft knows or a model the app provides.
 fn user(node: Node<'_>) -> Result<Type, String> {
     let name = node
@@ -86,6 +91,12 @@ fn user(node: Node<'_>) -> Result<Type, String> {
                 .and_then(|arguments| arguments.children().first().copied())
                 .ok_or_else(|| "an optional with nothing in it".to_owned())?;
             Type::optional(read(inner)?)
+        }
+        // A token set read as a type becomes a model the application is expected to provide, and
+        // the generated source then names a type nobody wrote on any platform. The sets Weft owns
+        // are known here, so saying so is better than passing one through.
+        other if other.starts_with("Weft") => {
+            return Err(format!("{TOKEN_SET}`{other}`"));
         }
         // Anything else is a model the app owns, passed through untouched.
         other => Type::Model {

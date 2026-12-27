@@ -42,6 +42,7 @@ by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 | `E0309` | this is not one of the names the value can hold |
 | `E0310` | a fractional value and a whole one in one expression |
 | `E0311` | this is not one of the names this property holds |
+| `E0312` | this is a set of tokens, not a type a prop can hold |
 | `E0400` | no token has this name |
 | `E0401` | this token is the wrong type for the property |
 | `E0402` | the design token file could not be read |
