@@ -912,11 +912,63 @@ fn kinship(one: &str, other: &str) -> Vec<String> {
         .filter(|word| theirs.contains(*word))
         .cloned()
         .collect();
+    // One name standing whole inside another is the strongest sign there is: a screen and the thing
+    // it holds, a sheet and the row it draws.
     let inside = common.len() == mine.len() || common.len() == theirs.len();
-    if common.len() >= 2 || (inside && !common.is_empty()) {
+    if inside && !common.is_empty() {
         return common;
     }
+    // Otherwise the shared words have to say what the thing *is*. Two settings screens for two
+    // different things both say "settings" and both say "view", which named them a pair on a count
+    // of two while saying nothing about either: a kind word is what everything in a codebase is, so
+    // sharing one is not evidence of anything.
+    let telling: Vec<String> = common.into_iter().filter(|word| !is_kind(word)).collect();
+    if telling.len() >= 2 {
+        return telling;
+    }
     Vec::new()
+}
+
+/// Whether a word names what kind of thing something is rather than which thing it is.
+///
+/// Half the views in any codebase end in one of these, so two names sharing one are not two names
+/// for one thing — they are two things of the same kind, which is the opposite of a duplicate.
+fn is_kind(word: &str) -> bool {
+    matches!(
+        word,
+        "view"
+            | "screen"
+            | "sheet"
+            | "page"
+            | "row"
+            | "card"
+            | "cell"
+            | "tile"
+            | "list"
+            | "bar"
+            | "button"
+            | "dialog"
+            | "overlay"
+            | "panel"
+            | "section"
+            | "item"
+            | "link"
+            | "mark"
+            | "control"
+            | "field"
+            | "box"
+            | "group"
+            | "menu"
+            | "popup"
+            | "modal"
+            | "header"
+            | "footer"
+            | "content"
+            | "container"
+            | "wrapper"
+            | "layout"
+            | "settings"
+    )
 }
 
 /// A name split into the words it is made of, which is where it is written in capitals.
