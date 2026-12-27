@@ -534,6 +534,17 @@ impl Template<'_> {
     ///
     /// On a button the attribute is the whole of it; on anything else the browser has no such idea,
     /// so the pointer is taken away and assistive technology is told, which is what it means.
+    /// Rounded at one end only. One CSS property names one corner, so the pair is said as the
+    /// shorthand, which takes all four and leaves the other two square.
+    fn one_end(&self, said: &str, attribute: &Attribute) -> String {
+        let held = self.value(attribute);
+        if said == "radius-top" {
+            format!("'border-radius': `${{{held}}} ${{{held}}} 0 0`")
+        } else {
+            format!("'border-radius': `0 0 ${{{held}}} ${{{held}}}`")
+        }
+    }
+
     fn unreachable(
         &self,
         attribute: &Attribute,
@@ -622,6 +633,9 @@ impl Template<'_> {
                 // whole of it; on anything else the browser has no such idea, so the pointer is
                 // taken away and assistive technology is told, which is what the attribute means.
                 (_, "disabled") => self.unreachable(attribute, &mut style, &mut attributes),
+                (_, said @ ("radius-top" | "radius-bottom")) => {
+                    style.push(self.one_end(said, attribute));
+                }
                 // A hairline, in the colour it is given; the width rides with it.
                 (true, "border") => style.push(self.bordered(element, attribute)),
                 // Turned, scaled and nudged from where the layout put it: one transform carries
@@ -981,6 +995,7 @@ fn css_property(name: &str) -> &str {
         "background" => "background",
         "foreground" | "color" => "color",
         "radius" | "corner-radius" => "border-radius",
+
         "opacity" => "opacity",
         other => other,
     }

@@ -130,6 +130,11 @@ compiling.
 component written in Swift, Kotlin or Vue generates the same output on every platform, and the
 conformance suite proves it.
 
+**A shape is arrangement.** A panel rounded where it meets the room and square where it meets the
+screen is a shape, not a material, so Weft says it: `radius-top` and `radius-bottom` reach SwiftUI's
+uneven rectangle, Compose's named corners and the CSS shorthand. What the panel is made of — its
+glass, its blur, the way it is dragged away — stays the platform's.
+
 **One line, one screen.** A property Weft carries has to mean the same thing on all three
 platforms, or it is refused rather than written. `disabled` is said on the element that answers a
 tap, because that is the one place all three agree: SwiftUI would otherwise pass it down to every
