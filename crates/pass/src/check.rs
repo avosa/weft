@@ -63,7 +63,102 @@ pub fn check(
     checker.resolve_tree(&mut component.body, &mut Vec::new());
     checker.check_tree(&component.body, None);
     checker.check_adaptive(component);
+    checker.check_twin(component);
     checker.diagnostics
+}
+
+/// The shape of a component's tree, with every name and every value taken out.
+///
+/// What is left is the arrangement itself: which elements, nested how, with what said around each.
+/// Two components whose shapes match draw the same thing under two names — the one duplicate no
+/// check on names can ever see, because the whole point of it is that the names differ.
+fn shape_of(component: &Component) -> String {
+    let mut out = String::new();
+    shape_node(&component.body, &mut out);
+    out
+}
+
+fn shape_node(node: &Node, out: &mut String) {
+    match node {
+        Node::Text { parts, .. } => {
+            out.push('t');
+            out.push_str(&parts.len().to_string());
+        }
+        Node::Conditional {
+            branches, fallback, ..
+        } => {
+            out.push_str("?(");
+            for branch in branches {
+                shape_node(&branch.body, out);
+                out.push('|');
+            }
+            if let Some(fallback) = fallback {
+                shape_node(fallback, out);
+            }
+            out.push(')');
+        }
+        Node::Each { body, .. } => {
+            out.push_str("*(");
+            shape_node(body, out);
+            out.push(')');
+        }
+        // A component that is a different structure per width class is already saying its shape
+        // depends on the room it has, which is not something two of them share by accident.
+        Node::Adaptive { .. } => out.push('~'),
+        // Nothing of its own: children with no element around them.
+        Node::Fragment { children, .. } => {
+            for child in children {
+                shape_node(child, out);
+            }
+        }
+        Node::Element { element } => {
+            out.push('<');
+            match &element.kind {
+                ElementKind::Component { name } | ElementKind::Extern { name } => {
+                    out.push_str(name);
+                }
+                // Which primitive, not merely that it is one: a column of a mark and a word and a
+                // row of the same two are different arrangements, and so are a picture and a line
+                // of text.
+                ElementKind::Primitive { primitive } => {
+                    use std::fmt::Write as _;
+                    let _ = write!(out, "{primitive:?}");
+                }
+            }
+            // Only what is chosen from a fixed set. Which way a stack runs is not decoration on
+            // an arrangement, it is the arrangement — a row of a mark and a figure and a column of
+            // the same two are two different things, and taking the axis out made them one.
+            //
+            // Everything else said around an element is tuning: a padding, a width, an opacity. A
+            // twin with one extra `.frame` on it is still a twin, and counting that modifier would
+            // have let exactly that one through.
+            // Only what decides the shape rather than the look. A column is already a different
+            // primitive from a row, so nothing else here is structure: a weight, a type style and
+            // a padding are tuning, and a twin wearing one extra of them is still a twin.
+            let mut said: Vec<String> = element
+                .attributes
+                .iter()
+                .filter(|attribute| matches!(attribute.name.as_str(), "fit" | "anchor" | "columns"))
+                .map(|attribute| match attribute.value.base() {
+                    Some(Value::Keyword { keyword }) => format!("{}={keyword}", attribute.name),
+                    _ => attribute.name.clone(),
+                })
+                .collect();
+            said.sort_unstable();
+            for name in said {
+                out.push(' ');
+                out.push_str(&name);
+            }
+            if !element.handlers.is_empty() {
+                out.push_str(" @");
+            }
+            out.push('{');
+            for child in &element.children {
+                shape_node(child, out);
+            }
+            out.push_str("}>");
+        }
+    }
 }
 
 struct Checker<'a> {
@@ -735,6 +830,50 @@ impl Checker<'_> {
     }
 
     /// A control with no text of its own needs a label, and an image is described or hidden.
+    /// Whether another component in the project already draws this arrangement.
+    ///
+    /// A name can only ever catch one name meaning two things. This catches the other direction:
+    /// two names meaning one thing, found by the shape of what each draws rather than by what
+    /// either is called — which is the only way to find it, because the names differing is the
+    /// whole of the problem.
+    ///
+    /// A shape too small to be worth sharing says nothing: two components that each draw one piece
+    /// of text are not a duplicate, they are two labels.
+    fn check_twin(&mut self, component: &Component) {
+        const ENOUGH: usize = 3;
+        let mine = shape_of(component);
+        if mine.matches('<').count() < ENOUGH {
+            return;
+        }
+        // A line above the component takes the author's word that the likeness is a coincidence.
+        if component
+            .doc
+            .as_deref()
+            .is_some_and(|doc| doc.contains("twin of "))
+        {
+            return;
+        }
+        let Some(twin) = self
+            .siblings
+            .iter()
+            .find(|sibling| sibling.name != component.name && shape_of(sibling) == mine)
+        else {
+            return;
+        };
+        self.diagnostics.push(
+            Diagnostic::warning(Code::SameArrangementTwice)
+                .message(format!(
+                    "`{}` draws the same arrangement as `{}`",
+                    component.name, twin.name
+                ))
+                .at(self.path(), component.body.span(), "this tree")
+                .help(format!(
+                    "draw `{}` instead, widening it with a property if this use differs",
+                    twin.name
+                )),
+        );
+    }
+
     /// Unreachable is said on the thing that answers, not around it.
     ///
     /// Every platform disables a control differently, and only one of the three passes it down to

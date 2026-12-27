@@ -255,12 +255,18 @@ fn enums_in(body: Node<'_>) -> Vec<(String, Vec<String>)> {
         else {
             continue;
         };
+        // The identifier is looked for anywhere inside the entry rather than directly under it: a
+        // line of documentation above a case sits inside the entry too and pushed the name a level
+        // down, so a documented enum read as having no cases at all — and a prop typed by it was
+        // then not an enum, which turned off the check that a case is one the enum really has.
+        // Documenting your cases quietly removed the protection on them.
         let cases: Vec<String> = enumeration
             .children_of("enum_entry")
             .into_iter()
             .filter_map(|entry| {
                 entry
                     .child_of("simple_identifier")
+                    .or_else(|| entry.find("simple_identifier"))
                     .map(|node| node.text().to_owned())
             })
             .collect();
@@ -458,10 +464,11 @@ fn read_property(
             // left out for travels with it to every platform.
             // A default is a literal or a token: `var tint: Color = WeftColor.irisDeep` is as
             // much a value a caller may leave out as `var compact: Bool = false` is.
-            let default = property
-                .children()
-                .into_iter()
-                .find_map(|child| literal(child, span).or_else(|| token(child, span)));
+            let default = property.children().into_iter().find_map(|child| {
+                literal(child, span)
+                    .or_else(|| token(child, span))
+                    .or_else(|| case_name(child, span))
+            });
             signature.scope.bind(name, Binding::Prop);
             signature.props.push(Prop {
                 name: name.to_owned(),
@@ -481,6 +488,27 @@ fn read_property(
                 ),
         ),
     }
+}
+
+/// A default that names one of an enum's own cases: `var weight: Weight = .sum`.
+///
+/// An enum reaches every platform as the word itself, so the case a prop falls back to is that
+/// word. Reading only literals and tokens here dropped the default silently, and a prop a caller
+/// could leave out became one they could not.
+fn case_name(node: Node<'_>, span: Span) -> Option<Expr> {
+    let text = node.text().trim().to_owned();
+    let name = text.strip_prefix('.')?;
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|held| held.is_alphanumeric() || held == '_')
+    {
+        return None;
+    }
+    Some(Expr::Text {
+        value: name.to_owned(),
+        span,
+    })
 }
 
 /// The event a closure name declares: `onLike` declares `like`.

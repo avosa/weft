@@ -130,6 +130,11 @@ compiling.
 component written in Swift, Kotlin or Vue generates the same output on every platform, and the
 conformance suite proves it.
 
+**One arrangement, one definition — found by shape, not by name.** A name check catches one name
+meaning two things. The other direction is the dangerous one: two names meaning one thing, which no
+name can reveal because the names differing is the whole of the problem. Weft compares the shape of
+what each component draws — which primitives, nested how — and says so when two match.
+
 **A shape is arrangement.** A panel rounded where it meets the room and square where it meets the
 screen is a shape, not a material, so Weft says it: `radius-top` and `radius-bottom` reach SwiftUI's
 uneven rectangle, Compose's named corners and the CSS shorthand. What the panel is made of — its
