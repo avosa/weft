@@ -19,7 +19,9 @@ pub(crate) fn wide(w: &mut Writer, head: &str, value: &str, suffix: &str) {
         return;
     }
     let Some((open, close, parts)) = parts_of(value) else {
-        w.line(format!("{head}{value}{suffix}"));
+        if !along_its_shape(w, head, value, suffix) {
+            w.line(format!("{head}{value}{suffix}"));
+        }
         return;
     };
     w.line(format!("{head}{open}"));
@@ -30,6 +32,90 @@ pub(crate) fn wide(w: &mut Writer, head: &str, value: &str, suffix: &str) {
         }
     });
     w.line(format!("{close}{suffix}"));
+}
+
+/// One value broken along the shape it has: a chain breaks before each of its dots, a condition
+/// before its branches. Both are how the same expression is written by hand, so generated source
+/// reads the way the rest of the app does. False where the value is neither.
+fn along_its_shape(w: &mut Writer, head: &str, value: &str, suffix: &str) -> bool {
+    if let Some(dots) = chain_of(value) {
+        w.line(format!("{head}{}", &value[..dots[0]]));
+        w.indented(|w| {
+            let last = dots.len() - 1;
+            for (at, dot) in dots.iter().enumerate() {
+                let end = if at == last {
+                    value.len()
+                } else {
+                    dots[at + 1]
+                };
+                wide(
+                    w,
+                    "",
+                    &value[*dot..end],
+                    if at == last { suffix } else { "" },
+                );
+            }
+        });
+        return true;
+    }
+    if let Some((ask, yes, no)) = condition_of(value) {
+        w.line(format!("{head}{ask}"));
+        w.indented(|w| {
+            wide(w, "? ", &yes, "");
+            wide(w, ": ", &no, suffix);
+        });
+        return true;
+    }
+    false
+}
+
+/// Where a chain's own dots are: the ones outside every bracket, each beginning a call rather
+/// than a decimal point or a leading member. Nothing where there are fewer than two, which would
+/// read no better broken open.
+fn chain_of(value: &str) -> Option<Vec<usize>> {
+    let bytes = value.as_bytes();
+    let mut dots = Vec::new();
+    let mut depth = 0usize;
+    for (at, c) in value.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            // A dot between brackets belongs to what is inside them; one at the very start is the
+            // leading member of a shorthand, not a link in a chain; one between digits is a number.
+            '.' if depth == 0 && at > 0 && !bytes[at - 1].is_ascii_digit() => dots.push(at),
+            _ => {}
+        }
+    }
+    // Every link but the first has to carry a call, or this is a path rather than a chain.
+    if dots.len() < 2 || !value[dots[1]..].contains('(') {
+        return None;
+    }
+    Some(dots)
+}
+
+/// The three parts of a condition written inline — what is asked, and the two answers — where the
+/// question mark and the colon are outside every bracket. Nothing where the value is not one.
+fn condition_of(value: &str) -> Option<(String, String, String)> {
+    let mut depth = 0usize;
+    let mut ask: Option<usize> = None;
+    for (at, c) in value.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            '?' if depth == 0 && ask.is_none() => ask = Some(at),
+            ':' if depth == 0 => {
+                if let Some(mark) = ask {
+                    return Some((
+                        value[..mark].trim().to_owned(),
+                        value[mark + 1..at].trim().to_owned(),
+                        value[at + 1..].trim().to_owned(),
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// What a value opens with, what it closes with, and the parts between, split where the brackets
@@ -98,10 +184,10 @@ pub(crate) fn call(w: &mut Writer, text: &str) {
         w.line(text);
         return;
     };
-    let Some(parts) = split(&text[open + 1..close]) else {
-        w.line(text);
-        return;
-    };
+    // One argument breaks too: a chain or a condition long enough to overrun the line is no more
+    // readable for being the only thing between the brackets.
+    let inner = &text[open + 1..close];
+    let parts = split(inner).unwrap_or_else(|| vec![inner.trim().to_owned()]);
     parameters(
         w,
         &text[..=open],
@@ -147,4 +233,59 @@ fn closing(text: &str, open: usize) -> Option<usize> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A chain too long for one line breaks before each of its own dots, which is where a person
+    /// writing the same animation by hand breaks it.
+    #[test]
+    fn breaks_a_chain_before_its_dots() {
+        let mut w = Writer::spaces();
+        call(
+            &mut w,
+            "withAnimation(.linear(duration: speaking ? WeftDuration.rippleQuick : WeftDuration.ripple).repeatForever(autoreverses: false).delay(WeftDuration.ripple * share)) {",
+        );
+        assert_eq!(
+            w.finish(),
+            concat!(
+                "withAnimation(\n",
+                "    .linear(duration: speaking ? WeftDuration.rippleQuick : WeftDuration.ripple)\n",
+                "        .repeatForever(autoreverses: false)\n",
+                "        .delay(WeftDuration.ripple * share)\n",
+                ") {\n",
+            )
+        );
+    }
+
+    /// A condition too long for one line breaks before each answer, so which answer belongs to
+    /// which question is read down the margin rather than counted across.
+    #[test]
+    fn breaks_a_condition_before_its_answers() {
+        let mut w = Writer::spaces();
+        call(
+            &mut w,
+            ".opacity(running ? (turn < 0.3 ? 0.55 + turn * 1.5 : (turn < 0.6 ? 1 - (turn - 0.3) * 1.5 : 0.55)) : 0.2 + weftShare(share) * 0.8)",
+        );
+        assert_eq!(
+            w.finish(),
+            concat!(
+                ".opacity(\n",
+                "    running\n",
+                "        ? (turn < 0.3 ? 0.55 + turn * 1.5 : (turn < 0.6 ? 1 - (turn - 0.3) * 1.5 : 0.55))\n",
+                "        : 0.2 + weftShare(share) * 0.8\n",
+                ")\n",
+            )
+        );
+    }
+
+    /// A number is not a chain, and a line that already reads is left exactly as it is.
+    #[test]
+    fn leaves_a_line_that_reads() {
+        let mut w = Writer::spaces();
+        call(&mut w, ".padding(.top, 12.5)");
+        assert_eq!(w.finish(), ".padding(.top, 12.5)\n");
+    }
 }
