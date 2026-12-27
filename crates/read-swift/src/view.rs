@@ -596,6 +596,10 @@ impl View<'_> {
             "accessibilityHint" => {
                 element.a11y.hint = Some(single(self)?);
             }
+            // What the element reads as right now, which a reader announces every time it moves.
+            "accessibilityValue" => {
+                element.a11y.value = Some(single(self)?);
+            }
             // A share of the container, which is how `SwiftUI` spells a fraction of a parent. The
             // fraction is whatever the closure multiplies the length by, which is usually a prop.
             "containerRelativeFrame" => self.share(element, modifier)?,
@@ -1217,9 +1221,26 @@ fn event_of(name: &str) -> String {
 
 /// A number written in a frame argument.
 fn number(node: Node<'_>) -> Option<f64> {
-    node.find("integer_literal")
-        .or_else(|| node.find("real_literal"))
-        .and_then(|literal| literal.text().parse().ok())
+    // The value itself, not a literal found somewhere inside it. Searching the whole subtree read
+    // `at % 5 == 0 ? 16 : 9` as the number 5 — a height nobody wrote, taken from the middle of a
+    // condition, with the two real answers dropped and nothing said about it.
+    let said = node.text();
+    let said = said.trim();
+    let said = said
+        .split_once(':')
+        .map_or(said, |(label, value)| {
+            if label
+                .trim()
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '_')
+            {
+                value
+            } else {
+                said
+            }
+        })
+        .trim();
+    said.parse().ok()
 }
 
 /// One piece of text, which may be an interpolation.

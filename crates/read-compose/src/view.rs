@@ -1089,15 +1089,24 @@ impl View<'_> {
             return Ok(());
         };
         for assignment in lambda.find_all("assignment") {
-            if !assignment
-                .text()
-                .trim_start()
-                .starts_with("contentDescription")
-            {
+            let said = assignment.text();
+            let said = said.trim_start();
+            // Compose says what a thing is called with a description and what it reads as right
+            // now with a state: a dial's name once, and its figure every time it moves.
+            let field = if said.starts_with("contentDescription") {
+                "label"
+            } else if said.starts_with("stateDescription") {
+                "value"
+            } else {
                 continue;
-            }
+            };
             if let Some(value) = assignment.children().into_iter().next_back() {
-                element.a11y.label = Some(self.value(value)?);
+                let read = self.value(value)?;
+                if field == "label" {
+                    element.a11y.label = Some(read);
+                } else {
+                    element.a11y.value = Some(read);
+                }
             }
         }
         for call in lambda.find_all("call_expression") {

@@ -354,6 +354,9 @@ fn told(element: &Element) -> Vec<String> {
     if let Some(label) = &element.a11y.label {
         out.push(format!(".accessibilityLabel({})", value_text(label)));
     }
+    if let Some(value) = &element.a11y.value {
+        out.push(format!(".accessibilityValue({})", value_text(value)));
+    }
     if let Some(hint) = &element.a11y.hint {
         out.push(format!(".accessibilityHint({})", value_text(hint)));
     }

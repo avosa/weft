@@ -1121,6 +1121,11 @@ fn aria(a11y: &Accessibility, interactive: bool, text: &dyn Fn(&Value) -> String
     if let Some(hint) = &a11y.hint {
         out.push(written_text("aria-description", hint, text));
     }
+    // The browser's own word for what a thing reads as right now, which a reader announces every
+    // time it changes.
+    if let Some(value) = &a11y.value {
+        out.push(written_text("aria-valuetext", value, text));
+    }
     // A control already names itself as one thing, so a group role on it would be wrong.
     if a11y.merge_children && !interactive {
         out.push(Written::plain("role", "group"));

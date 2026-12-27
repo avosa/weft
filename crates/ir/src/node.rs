@@ -342,6 +342,11 @@ pub struct Accessibility {
     /// What happens when it is activated.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hint: Option<Value>,
+    /// What it reads as right now, where the element is a value rather than a thing: a dial's own
+    /// figure, a rating, a share. Said apart from the name, because a reader announcing a slider
+    /// says the name once and the value every time it moves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<Value>,
     /// Whether the element is decoration a screen reader should skip.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
@@ -353,7 +358,11 @@ pub struct Accessibility {
 impl Accessibility {
     /// Whether anything was said at all.
     pub fn is_empty(&self) -> bool {
-        self.label.is_none() && self.hint.is_none() && !self.hidden && !self.merge_children
+        self.label.is_none()
+            && self.hint.is_none()
+            && self.value.is_none()
+            && !self.hidden
+            && !self.merge_children
     }
 }
 
@@ -720,7 +729,7 @@ impl Node {
                         Action::ToggleState { .. } => {}
                     }
                 }
-                for value in [&element.a11y.label, &element.a11y.hint]
+                for value in [&element.a11y.label, &element.a11y.hint, &element.a11y.value]
                     .into_iter()
                     .flatten()
                 {

@@ -724,6 +724,9 @@ fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
     if let Some(label) = &a11y.label {
         out.push(format!(".accessibilityLabel({})", spoken(label, optionals)));
     }
+    if let Some(value) = &a11y.value {
+        out.push(format!(".accessibilityValue({})", spoken(value, optionals)));
+    }
     if let Some(hint) = &a11y.hint {
         out.push(format!(".accessibilityHint({})", spoken(hint, optionals)));
     }

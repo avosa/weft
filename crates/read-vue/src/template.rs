@@ -943,7 +943,7 @@ impl<'a> Parser<'a> {
     /// Apply one accessibility attribute.
     fn apply_accessibility(&mut self, rest: &str, attribute: &Attr, a11y: &mut Accessibility) {
         match rest {
-            "label" | "hint" => {
+            "label" | "hint" | "value" => {
                 let value = match attribute.kind {
                     AttrKind::Static => Value::Expr {
                         expr: Expr::Text {
@@ -956,10 +956,10 @@ impl<'a> Parser<'a> {
                         None => return,
                     },
                 };
-                if rest == "label" {
-                    a11y.label = Some(value);
-                } else {
-                    a11y.hint = Some(value);
+                match rest {
+                    "label" => a11y.label = Some(value),
+                    "value" => a11y.value = Some(value),
+                    _ => a11y.hint = Some(value),
                 }
             }
             "hidden" => a11y.hidden = attribute.value.as_deref() != Some("false"),
@@ -970,7 +970,8 @@ impl<'a> Parser<'a> {
                 Diagnostic::error(Code::UnknownDirective)
                     .message(format!("`a11y-{other}` is not an accessibility attribute"))
                     .at(self.path, attribute.span, "here")
-                    .help("the attributes are `a11y-label`, `a11y-hint`, `a11y-hidden` and `a11y-merge`"),
+                    .help("the attributes are `a11y-label`, `a11y-hint`, `a11y-value`, `a11y-hidden` and \
+                      `a11y-merge`"),
             ),
         }
     }

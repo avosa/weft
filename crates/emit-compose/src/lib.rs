@@ -881,7 +881,24 @@ fn semantics_imports(component: &Component) -> Vec<&'static str> {
     if hints_anything(component) {
         out.push("androidx.compose.ui.semantics.onClick");
     }
+    // What a thing reads as right now, which Compose says with a state of its own.
+    if values_anything(component) {
+        out.push("androidx.compose.ui.semantics.stateDescription");
+    }
     out
+}
+
+/// Whether anything says what it reads as right now, which Compose spells as a state description.
+fn values_anything(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.a11y.value.is_some()
+        {
+            found = true;
+        }
+    });
+    found
 }
 
 /// Whether anything says what activating it does, which Compose spells as a click action.
