@@ -837,6 +837,12 @@ impl View<'_> {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
                 Width::Fill => vec![".fillMaxWidth()".to_owned()],
+                // Compose chooses the modifier rather than the value: there is no "no maximum" to
+                // hand `widthIn`, and a width that is only sometimes filled is two modifiers.
+                Width::FillWhen { when } => vec![format!(
+                    ".then(if ({}) Modifier.fillMaxWidth() else Modifier)",
+                    expr::write(when)
+                )],
                 Width::Max { limit } => {
                     vec![format!(".widthIn(max = {}.dp)", number(*limit))]
                 }
@@ -867,6 +873,10 @@ impl View<'_> {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
                 Width::Fill => vec![".fillMaxHeight()".to_owned()],
+                Width::FillWhen { when } => vec![format!(
+                    ".then(if ({}) Modifier.fillMaxHeight() else Modifier)",
+                    expr::write(when)
+                )],
                 Width::Max { limit } => {
                     vec![format!(".heightIn(max = {}.dp)", number(*limit))]
                 }
@@ -981,7 +991,7 @@ impl View<'_> {
             Value::Expr { expr } => expr::write(expr),
             Value::Keyword { keyword } => quoted(keyword),
             Value::Width { width } => match width {
-                Width::Fit | Width::Fill => "Dp.Unspecified".to_owned(),
+                Width::Fit | Width::Fill | Width::FillWhen { .. } => "Dp.Unspecified".to_owned(),
                 Width::Given { value } | Width::GivenMax { value } => expr::write(value),
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     format!("{}.dp", number(*limit))
@@ -1034,7 +1044,25 @@ impl View<'_> {
         w.line(format!("{name}("));
         w.indented(|w| {
             for argument in arguments {
-                w.line(format!("{argument},"));
+                // One argument can be the long thing on its own — a modifier chain is one argument
+                // however many links it carries — so it breaks before each of its own links rather
+                // than standing as a line nothing can read.
+                if argument.chars().count() + w.depth() * 4 <= WIDE_LINK {
+                    w.line(format!("{argument},"));
+                    continue;
+                }
+                let links = chain_links(argument);
+                if links.len() < 2 {
+                    w.line(format!("{argument},"));
+                    continue;
+                }
+                w.line(&links[0]);
+                w.indented(|w| {
+                    let last = links.len() - 1;
+                    for (at, link) in links.iter().enumerate().skip(1) {
+                        w.line(format!("{link}{}", if at == last { "," } else { "" }));
+                    }
+                });
             }
         });
         w.line(format!("){tail}"));
@@ -1054,7 +1082,96 @@ fn modifier_argument(parts: &[String], root: bool) -> String {
     let mut out = format!("modifier = {base}");
     for part in parts {
         out.push_str("\n    ");
-        out.push_str(part);
+        out.push_str(&broken(part));
+    }
+    out
+}
+
+/// How wide one link of a chain may run before its own arguments are each given a line. A link
+/// carrying four arguments is as unreadable as a chain of four links on one line.
+const WIDE_LINK: usize = 96;
+
+/// One link of a modifier chain, with its arguments each on a line where the link will not read on
+/// one. Generated source is read like anything else in the app.
+fn broken(part: &str) -> String {
+    if part.chars().count() <= WIDE_LINK {
+        return part.to_owned();
+    }
+    let Some(open) = part.find('(') else {
+        return part.to_owned();
+    };
+    let Some(close) = part.rfind(')') else {
+        return part.to_owned();
+    };
+    if close < open {
+        return part.to_owned();
+    }
+    let arguments = split_arguments(&part[open + 1..close]);
+    if arguments.len() < 2 {
+        return part.to_owned();
+    }
+    let mut out = part[..=open].to_owned();
+    for argument in &arguments {
+        out.push_str("\n        ");
+        out.push_str(argument);
+        out.push(',');
+    }
+    out.push_str("\n    )");
+    out.push_str(&part[close + 1..]);
+    out
+}
+
+/// One call, written the way every call in this emitter is written: on one line where it reads on
+/// one, and one argument to a line where it does not. Reachable from the preview writer, which is
+/// the only other place a call this long is written.
+pub(crate) fn write_call(w: &mut Writer, name: &str, arguments: &[String]) {
+    View::call(w, name, arguments);
+}
+
+/// A chain's own links: the text before its first top-level dot, then each `.link(...)` after it.
+/// A dot inside brackets belongs to what is inside them, and a dot between digits is a number.
+fn chain_links(value: &str) -> Vec<String> {
+    let bytes = value.as_bytes();
+    let mut at_dots = Vec::new();
+    let mut depth = 0usize;
+    for (at, c) in value.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            '.' if depth == 0 && at > 0 && !bytes[at - 1].is_ascii_digit() => at_dots.push(at),
+            _ => {}
+        }
+    }
+    if at_dots.is_empty() {
+        return Vec::new();
+    }
+    let mut out = vec![value[..at_dots[0]].to_owned()];
+    for (at, dot) in at_dots.iter().enumerate() {
+        let end = at_dots.get(at + 1).copied().unwrap_or(value.len());
+        out.push(broken(&value[*dot..end]));
+    }
+    out
+}
+
+/// A call's arguments, split where its brackets and braces are even.
+fn split_arguments(inner: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    for (at, c) in inner.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                out.push(inner[start..at].trim().to_owned());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    let tail = inner[start..].trim();
+    if !tail.is_empty() {
+        out.push(tail.to_owned());
     }
     out
 }

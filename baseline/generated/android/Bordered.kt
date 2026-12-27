@@ -26,9 +26,13 @@ fun Bordered(
 ) {
     Column(
         modifier = modifier
+            
             .padding(WeftSpace.md)
+                
             .background(WeftColor.surface)
+                
             .clip(RoundedCornerShape(WeftRadius.lg))
+                
             .border(1.dp, WeftColor.border, RoundedCornerShape(WeftRadius.lg)),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
     ) {

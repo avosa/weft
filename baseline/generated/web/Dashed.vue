@@ -12,7 +12,15 @@ const props = withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="weft-dashed weft-vstack" :style="{ 'width': '100%', 'padding': 'var(--weft-space-md)', 'border-radius': 'var(--weft-radius-lg)', 'border': '1px dashed var(--weft-color-border)' }">
+  <div
+    class="weft-dashed weft-vstack"
+    :style="{
+      'width': '100%',
+      'padding': 'var(--weft-space-md)',
+      'border-radius': 'var(--weft-radius-lg)',
+      'border': '1px dashed var(--weft-color-border)'
+    }"
+  >
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-footnote)', 'color': 'var(--weft-color-inkMuted)' }">
       {{ props.said }}
     </span>

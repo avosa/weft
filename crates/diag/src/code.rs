@@ -270,6 +270,14 @@ codes! {
          differs. Where the likeness is genuinely a coincidence, say so in a line above the \
          component and the check will take your word for it: `// twin of <name>: <why>`.";
 
+    CappedAndFilled = 507, "a width is filled or capped, not both by a condition",
+        "This width fills its parent down one branch of a condition and stops at a figure down the \
+         other. Each platform says \"no cap\" its own way — `.infinity`, `Dp.Unspecified`, `none` — \
+         and a condition choosing between one of those and a number is three different values of \
+         three different kinds in one expression.\n\nSay the two shapes as two branches: draw the \
+         thing that fills in one and the thing that is capped in the other. The reader of the \
+         generated source then sees what it sees, and each platform writes a width of one kind.";
+
     // Accessibility.
     MissingAccessibilityLabel = 600, "this control has no accessibility label",
         "An interactive element with no text needs a label, or it is unusable with VoiceOver, \

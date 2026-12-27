@@ -300,6 +300,7 @@ fn width(width: &Width) -> String {
     match width {
         Width::Fit => "fit".to_owned(),
         Width::Fill => "fill".to_owned(),
+        Width::FillWhen { when } => format!("fillWhen({})", expression(when, TS)),
         Width::Max { limit } => format!("max({})", emit::number(*limit)),
         Width::GivenMax { value } => format!("givenMax({})", expression(value, TS)),
         Width::Fixed { value } => format!("fixed({})", emit::number(*value)),

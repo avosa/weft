@@ -15,7 +15,13 @@ const props = withDefaults(defineProps<{
 </script>
 
 <template>
-  <span class="weft-triple weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': props.won ? 'var(--weft-color-ink)' : (props.chosen ? 'var(--weft-color-inkMuted)' : 'var(--weft-color-surface)') }">
+  <span
+    class="weft-triple weft-text"
+    :style="{
+      'font': 'var(--weft-type-body)',
+      'color': props.won ? 'var(--weft-color-ink)' : (props.chosen ? 'var(--weft-color-inkMuted)' : 'var(--weft-color-surface)')
+    }"
+  >
     {{ props.word }}
   </span>
 </template>

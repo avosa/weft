@@ -18,12 +18,24 @@ const said = ref<boolean | null | undefined>(undefined)
       {{ props.question }}
     </span>
     <button class="weft-button" type="button" @click="said = true" aria-label="Yes">
-      <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': said === true ? 'var(--weft-color-accent)' : 'var(--weft-color-inkMuted)' }">
+      <span
+        class="weft-text"
+        :style="{
+          'font': 'var(--weft-type-body)',
+          'color': said === true ? 'var(--weft-color-accent)' : 'var(--weft-color-inkMuted)'
+        }"
+      >
         Yes
       </span>
     </button>
     <button class="weft-button" type="button" @click="said = false" aria-label="No">
-      <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': said === false ? 'var(--weft-color-accent)' : 'var(--weft-color-inkMuted)' }">
+      <span
+        class="weft-text"
+        :style="{
+          'font': 'var(--weft-type-body)',
+          'color': said === false ? 'var(--weft-color-accent)' : 'var(--weft-color-inkMuted)'
+        }"
+      >
         No
       </span>
     </button>

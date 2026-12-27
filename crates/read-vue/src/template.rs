@@ -908,14 +908,29 @@ impl<'a> Parser<'a> {
                             return None;
                         }
                     }
+                } else if let Some(inner) = other
+                    .strip_prefix("fillWhen(")
+                    .and_then(|s| s.strip_suffix(')'))
+                {
+                    // Fills where the condition holds, and takes the width of what is inside it
+                    // where it does not: one width, said with a condition.
+                    match expr::lower(inner, attribute.value_span, &self.scope, self.path) {
+                        Ok(when) => Width::FillWhen {
+                            when: Box::new(when),
+                        },
+                        Err(problem) => {
+                            self.diagnostics.push(problem);
+                            return None;
+                        }
+                    }
                 } else {
                     self.diagnostics.push(
                         Diagnostic::error(Code::UnsupportedExpression)
                             .message(format!("`{other}` is not a width"))
                             .at(self.path, attribute.value_span, "here")
                             .help(
-                                "a width is `fit`, `fill`, `max(600)`, `givenMax(x)`, `fixed(44)` or \
-                                 `given(tall)`",
+                                "a width is `fit`, `fill`, `fillWhen(even)`, `max(600)`, `givenMax(x)`, \
+                                 `fixed(44)` or `given(tall)`",
                             ),
                     );
                     return None;

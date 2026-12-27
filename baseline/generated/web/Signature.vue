@@ -31,10 +31,18 @@ const total = computed(() => props.count + props.names.length)
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
       {{ props.title }}
     </span>
-    <span v-if="props.live" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+    <span
+      v-if="props.live"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }"
+    >
       {{ total }}
     </span>
-    <span v-else-if="props.ratio > 0.5" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }">
+    <span
+      v-else-if="props.ratio > 0.5"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }"
+    >
       {{ props.ratio }}
     </span>
     <span v-else class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }">

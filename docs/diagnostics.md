@@ -55,6 +55,7 @@ by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 | `E0504` | only something that answers a tap can be unreachable |
 | `E0505` | a length of time is named, not worked out |
 | `E0506` | another component already draws this arrangement |
+| `E0507` | a width is filled or capped, not both by a condition |
 | `E0600` | this control has no accessibility label |
 | `E0601` | this touch target is below the platform minimum |
 | `E0602` | an image is either described or marked decorative |

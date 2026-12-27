@@ -70,8 +70,8 @@ fn along_its_shape(w: &mut Writer, head: &str, value: &str, suffix: &str) -> boo
 }
 
 /// Where a chain's own dots are: the ones outside every bracket, each beginning a call rather
-/// than a decimal point or a leading member. Nothing where there are fewer than two, which would
-/// read no better broken open.
+/// than a decimal point or a leading member. Nothing where no link carries a call, which is a path
+/// rather than a chain and reads no better broken open.
 fn chain_of(value: &str) -> Option<Vec<usize>> {
     let bytes = value.as_bytes();
     let mut dots = Vec::new();
@@ -86,8 +86,9 @@ fn chain_of(value: &str) -> Option<Vec<usize>> {
             _ => {}
         }
     }
-    // Every link but the first has to carry a call, or this is a path rather than a chain.
-    if dots.len() < 2 || !value[dots[1]..].contains('(') {
+    // A link has to carry a call, or this is a path — `WeftColor.lime` broken over two lines is
+    // only a worse way to write it.
+    if dots.is_empty() || !value[dots[0]..].contains('(') {
         return None;
     }
     Some(dots)
@@ -196,6 +197,50 @@ pub(crate) fn call(w: &mut Writer, text: &str) {
     );
 }
 
+/// A declaration whose constraints are what make it long: the type stays on its own line and the
+/// clause takes the next, one constraint a line where even that does not read. Swift reads a
+/// `where` on its own line, and a reader counts the constraints down the margin rather than across.
+pub(crate) fn clause(
+    w: &mut Writer,
+    head: &str,
+    clause: &str,
+    close: &str,
+    body: impl FnOnce(&mut Writer),
+) {
+    let one = format!("{head} {clause} {close}");
+    if w.depth() * 4 + one.len() <= WIDE {
+        w.line(one);
+    } else {
+        w.line(head);
+        w.indented(|w| {
+            let parts = split(clause).unwrap_or_else(|| vec![clause.trim().to_owned()]);
+            if w.depth() * 4 + clause.len() + close.len() < WIDE || parts.len() < 2 {
+                w.line(format!("{clause} {close}"));
+                return;
+            }
+            let last = parts.len() - 1;
+            for (at, part) in parts.iter().enumerate() {
+                let tail = if at == last {
+                    format!(" {close}")
+                } else {
+                    ",".to_owned()
+                };
+                w.line(format!("{part}{tail}"));
+            }
+        });
+    }
+    w.indented(body);
+    w.line("}");
+}
+
+/// A block whose opening line is a call: the call breaks the way any other does, and the body is
+/// written inside whatever it broke into.
+pub(crate) fn block(w: &mut Writer, head: &str, close: &str, body: impl FnOnce(&mut Writer)) {
+    call(w, head);
+    w.indented(body);
+    w.line(close);
+}
+
 /// A list of arguments, split where the brackets and braces are even. Nothing where there is only
 /// one, which would read no better broken open.
 fn split(inner: &str) -> Option<Vec<String>> {
@@ -277,6 +322,63 @@ mod tests {
                 "        ? (turn < 0.3 ? 0.55 + turn * 1.5 : (turn < 0.6 ? 1 - (turn - 0.3) * 1.5 : 0.55))\n",
                 "        : 0.2 + weftShare(share) * 0.8\n",
                 ")\n",
+            )
+        );
+    }
+
+    /// One link is a chain too: a shape and the stroke on it break apart the same way three
+    /// links do, because the line is just as unreadable at one.
+    #[test]
+    fn breaks_a_chain_of_one_link() {
+        let mut w = Writer::spaces();
+        call(
+            &mut w,
+            ".overlay(RoundedRectangle(cornerRadius: WeftRadius.pill).stroke(speaking ? WeftColor.lime : WeftColor.ringQuiet, lineWidth: 2))",
+        );
+        assert_eq!(
+            w.finish(),
+            concat!(
+                ".overlay(\n",
+                "    RoundedRectangle(cornerRadius: WeftRadius.pill)\n",
+                "        .stroke(speaking ? WeftColor.lime : WeftColor.ringQuiet, lineWidth: 2)\n",
+                ")\n",
+            )
+        );
+    }
+
+    /// A path is not a chain: a name with a dot in it is one name, however long the line is.
+    #[test]
+    fn leaves_a_path_alone() {
+        let mut w = Writer::spaces();
+        call(
+            &mut w,
+            ".foregroundStyle(WeftColor.aVeryLongTokenNameIndeedThatGoesOnAndOnAndOnAndOnPastEveryWidthThisWrapperWouldEverAllowForOneSingleLine)",
+        );
+        assert_eq!(
+            w.finish(),
+            ".foregroundStyle(\n    WeftColor.aVeryLongTokenNameIndeedThatGoesOnAndOnAndOnAndOnPastEveryWidthThisWrapperWouldEverAllowForOneSingleLine\n)\n",
+        );
+    }
+
+    /// A declaration long only because of its constraints puts the clause on its own line, which
+    /// is where Swift reads one anyway.
+    #[test]
+    fn breaks_a_declaration_at_its_clause() {
+        let mut w = Writer::spaces();
+        clause(
+            &mut w,
+            "extension ConversationRow",
+            "where Face == EmptyView, Mark == EmptyView, Seal == EmptyView, Goss == EmptyView, Camera == EmptyView",
+            "{",
+            |w| w.line("let x = 1"),
+        );
+        assert_eq!(
+            w.finish(),
+            concat!(
+                "extension ConversationRow\n",
+                "    where Face == EmptyView, Mark == EmptyView, Seal == EmptyView, Goss == EmptyView, Camera == EmptyView {\n",
+                "    let x = 1\n",
+                "}\n",
             )
         );
     }

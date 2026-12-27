@@ -23,7 +23,8 @@ fun Panel(
     WeftWidthReader { weftWidth ->
         Column(
             modifier = modifier.background(WeftColor.surface),
-            verticalArrangement = Arrangement.spacedBy(weftWidth.pick(compact = WeftSpace.sm, expanded = WeftSpace.lg(weftWidth))),
+            verticalArrangement = Arrangement
+                .spacedBy(weftWidth.pick(compact = WeftSpace.sm, expanded = WeftSpace.lg(weftWidth))),
         ) {
             Text(title, style = WeftType.headline, color = WeftColor.ink)
             when (weftWidth) {

@@ -29,9 +29,13 @@ fun Told(
 ) {
     Column(
         modifier = modifier
+            
             .width(3.dp)
+                
             .height((tall).dp)
+                
             .background(WeftColor.accent)
+                
             .clip(RoundedCornerShape(WeftRadius.pill)),
     ) {
         Spacer(Modifier.weight(1f))

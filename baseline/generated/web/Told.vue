@@ -10,7 +10,15 @@ const props = defineProps<{
 </script>
 
 <template>
-  <div class="weft-told weft-vstack" :style="{ 'width': '3px', 'height': `${props.tall}px`, 'background': 'var(--weft-color-accent)', 'border-radius': 'var(--weft-radius-pill)' }">
+  <div
+    class="weft-told weft-vstack"
+    :style="{
+      'width': '3px',
+      'height': `${props.tall}px`,
+      'background': 'var(--weft-color-accent)',
+      'border-radius': 'var(--weft-radius-pill)'
+    }"
+  >
     <div class="weft-spacer" />
   </div>
 </template>

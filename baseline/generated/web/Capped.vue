@@ -11,7 +11,10 @@ const props = defineProps<{
 </script>
 
 <template>
-  <div class="weft-capped weft-vstack" :style="{ 'width': '100%', 'max-height': `${props.screen * props.cap}px`, 'background': 'var(--weft-color-ink)' }">
+  <div
+    class="weft-capped weft-vstack"
+    :style="{ 'width': '100%', 'max-height': `${props.screen * props.cap}px`, 'background': 'var(--weft-color-ink)' }"
+  >
     <div class="weft-spacer" />
   </div>
 </template>

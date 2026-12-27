@@ -14,7 +14,14 @@ const props = withDefaults(defineProps<{
 
 <template>
   <div class="weft-quiet weft-vstack">
-    <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'font-weight': props.quiet ? 400 : 600, 'color': 'var(--weft-color-ink)' }">
+    <span
+      class="weft-text"
+      :style="{
+        'font': 'var(--weft-type-body)',
+        'font-weight': props.quiet ? 400 : 600,
+        'color': 'var(--weft-color-ink)'
+      }"
+    >
       {{ props.word }}
     </span>
   </div>

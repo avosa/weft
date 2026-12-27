@@ -36,16 +36,30 @@ fun Payload(
             Text(title, style = WeftType.headline, color = WeftColor.ink)
             Box(
                 modifier = Modifier
+                    
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .semantics { contentDescription = "Leave and clear" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onLeave(true) }),
+                        
+                    .semantics { contentDescription = "Leave and clear" }
+                    .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onLeave(true) },
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Leave and clear", style = WeftType.body, color = WeftColor.accent)
             }
             Box(
                 modifier = Modifier
+                    
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .semantics { contentDescription = "Leave" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onLeave(false) }),
+                        
+                    .semantics { contentDescription = "Leave" }
+                    .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onLeave(false) },
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Leave", style = WeftType.body, color = WeftColor.inkMuted)

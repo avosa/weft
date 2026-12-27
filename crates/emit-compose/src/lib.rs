@@ -392,7 +392,9 @@ impl Compose {
                 ));
                 w.indented(|w| {
                     w.block(format!("WeftTheme(dark = {dark}) {{"), "}", |w| {
-                        w.line(format!("{}({arguments})", component.name));
+                        // The preview call wraps the way every other call does: a component with a
+                        // dozen props is a dozen stand-ins, and they read down the margin.
+                        view::write_call(w, &component.name, &arguments);
                     });
                 });
                 w.line("}");
@@ -438,7 +440,9 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     }
     for width in widths(component) {
         match width {
-            ir::Width::Fill => add("androidx.compose.foundation.layout.fillMaxWidth"),
+            ir::Width::Fill | ir::Width::FillWhen { .. } => {
+                add("androidx.compose.foundation.layout.fillMaxWidth");
+            }
             ir::Width::Max { .. } | ir::Width::GivenMax { .. } => {
                 add("androidx.compose.foundation.layout.widthIn");
                 add("androidx.compose.ui.unit.dp");
@@ -452,7 +456,9 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     }
     for height in sizes(component, "height") {
         match height {
-            ir::Width::Fill => add("androidx.compose.foundation.layout.fillMaxHeight"),
+            ir::Width::Fill | ir::Width::FillWhen { .. } => {
+                add("androidx.compose.foundation.layout.fillMaxHeight");
+            }
             ir::Width::Max { .. } | ir::Width::GivenMax { .. } => {
                 add("androidx.compose.foundation.layout.heightIn");
                 add("androidx.compose.ui.unit.dp");
@@ -1039,7 +1045,7 @@ pub fn kotlin_type(ty: &Type) -> String {
 }
 
 /// Arguments for a preview, which stand in for whatever the app would pass.
-fn preview_arguments(component: &Component, tokens: &tokens::TokenSet) -> String {
+fn preview_arguments(component: &Component, tokens: &tokens::TokenSet) -> Vec<String> {
     component
         .props
         .iter()
@@ -1051,8 +1057,7 @@ fn preview_arguments(component: &Component, tokens: &tokens::TokenSet) -> String
                 placeholder(&prop.ty, tokens)
             )
         })
-        .collect::<Vec<_>>()
-        .join(", ")
+        .collect()
 }
 
 /// A stand-in value for a preview.

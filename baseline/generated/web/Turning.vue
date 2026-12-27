@@ -17,7 +17,15 @@ const phase = useWeftLoop('var(--weft-duration-settle)', 'over')
 </script>
 
 <template>
-  <div class="weft-turning weft-vstack" :style="{ 'width': '100%', 'background': 'var(--weft-color-surface)', 'opacity': 0.4 + phase * 0.3, 'border-radius': props.corner }">
+  <div
+    class="weft-turning weft-vstack"
+    :style="{
+      'width': '100%',
+      'background': 'var(--weft-color-surface)',
+      'opacity': 0.4 + phase * 0.3,
+      'border-radius': props.corner
+    }"
+  >
     <div class="weft-spacer" />
   </div>
 </template>

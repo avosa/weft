@@ -49,8 +49,15 @@ fun Roster(
             items(names, key = { it }) { name ->
                 Box(
                     modifier = Modifier
+                        
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .semantics { contentDescription = name }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onPick(name) }),
+                            
+                        .semantics { contentDescription = name }
+                        .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onPick(name) },
+                            ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("$name", style = WeftType.body, color = WeftColor.ink)
@@ -59,8 +66,15 @@ fun Roster(
         }
         Box(
             modifier = Modifier
+                
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .semantics { contentDescription = "Toggle" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { expanded = !expanded }),
+                    
+                .semantics { contentDescription = "Toggle" }
+                .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { expanded = !expanded },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Text("More", style = WeftType.body, color = WeftColor.accent)

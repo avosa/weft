@@ -14,7 +14,14 @@ const landed = useWeftLoop('var(--weft-duration-quick)', 'once')
 </script>
 
 <template>
-  <span class="weft-arriving weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-accent)', 'transform': `scale(${1 + landed * 0.12})` }">
+  <span
+    class="weft-arriving weft-text"
+    :style="{
+      'font': 'var(--weft-type-headline)',
+      'color': 'var(--weft-color-accent)',
+      'transform': `scale(${1 + landed * 0.12})`
+    }"
+  >
     {{ props.said }}
   </span>
 </template>

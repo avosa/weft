@@ -12,7 +12,12 @@ const props = defineProps<{
 
 <template>
   <div class="weft-pips weft-hstack" :style="{ 'gap': 'var(--weft-space-xxs)' }" :aria-label="props.label">
-    <div v-for="(_, at) in props.places" :key="at" class="weft-zstack" :style="{ 'width': '28px', 'height': '5px', 'background': 'var(--weft-color-accent)' }">
+    <div
+      v-for="(_, at) in props.places"
+      :key="at"
+      class="weft-zstack"
+      :style="{ 'width': '28px', 'height': '5px', 'background': 'var(--weft-color-accent)' }"
+    >
       <div class="weft-spacer" />
     </div>
   </div>

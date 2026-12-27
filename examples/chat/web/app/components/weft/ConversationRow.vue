@@ -20,8 +20,23 @@ const weftWidth = useWeftWidth()
 </script>
 
 <template>
-  <button class="weft-conversation-row weft-button" type="button" @click="emit('open', props.conversation.id)" :aria-label="props.conversation.name">
-    <div class="weft-hstack" :style="{ 'gap': weftPick({ compact: 'var(--weft-space-md)', expanded: 'var(--weft-space-lg)' }, weftWidth), 'padding': weftPick({ compact: 'var(--weft-space-md)', expanded: 'var(--weft-space-lg)' }, weftWidth), 'background': 'var(--weft-color-surface)', 'border-radius': 'var(--weft-radius-md)', 'border': '1px solid var(--weft-color-separator)', 'width': '100%' }">
+  <button
+    class="weft-conversation-row weft-button"
+    type="button"
+    @click="emit('open', props.conversation.id)"
+    :aria-label="props.conversation.name"
+  >
+    <div
+      class="weft-hstack"
+      :style="{
+        'gap': weftPick({ compact: 'var(--weft-space-md)', expanded: 'var(--weft-space-lg)' }, weftWidth),
+        'padding': weftPick({ compact: 'var(--weft-space-md)', expanded: 'var(--weft-space-lg)' }, weftWidth),
+        'background': 'var(--weft-color-surface)',
+        'border-radius': 'var(--weft-radius-md)',
+        'border': '1px solid var(--weft-color-separator)',
+        'width': '100%'
+      }"
+    >
       <ChatAvatar :url="props.conversation.avatarUrl" size="medium" />
       <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)', 'width': '100%' }">
         <div class="weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)', 'width': '100%' }">
@@ -29,11 +44,21 @@ const weftWidth = useWeftWidth()
             {{ props.conversation.name }}
           </span>
           <div class="weft-spacer" />
-          <span class="weft-text" :style="{ 'font': 'var(--weft-type-footnote)', 'color': 'var(--weft-color-inkMuted)' }">
+          <span
+            class="weft-text"
+            :style="{ 'font': 'var(--weft-type-footnote)', 'color': 'var(--weft-color-inkMuted)' }"
+          >
             {{ props.conversation.time }}
           </span>
         </div>
-        <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)', '--weft-line-limit': weftPick({ compact: 1, expanded: 2 }, weftWidth) }">
+        <span
+          class="weft-text"
+          :style="{
+            'font': 'var(--weft-type-body)',
+            'color': 'var(--weft-color-inkMuted)',
+            '--weft-line-limit': weftPick({ compact: 1, expanded: 2 }, weftWidth)
+          }"
+        >
           {{ props.conversation.preview }}
         </span>
       </div>

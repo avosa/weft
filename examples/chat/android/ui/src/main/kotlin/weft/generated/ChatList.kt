@@ -25,7 +25,8 @@ fun ChatList(
 ) {
     WeftWidthReader { weftWidth ->
         LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(weftWidth.pick(compact = WeftSpace.xs, expanded = WeftSpace.sm)),
+            verticalArrangement = Arrangement
+                .spacedBy(weftWidth.pick(compact = WeftSpace.xs, expanded = WeftSpace.sm)),
             modifier = modifier.fillMaxWidth().background(WeftColor.surface),
         ) {
             items(rows, key = { it.id }) { row ->

@@ -784,11 +784,56 @@ impl View<'_> {
                 .unwrap_or_default();
             let text = argument.text();
             // The two axes are read the same way; which one a value lands on is the label.
+            // A cap said as "no cap" is a fill. A condition choosing between no cap and the
+            // content's own width is a width every platform writes, so it is read as one. A
+            // condition choosing between no cap and a figure is two kinds of width in one
+            // expression, and reading it as a plain fill dropped the figure without a word.
+            let no_cap = fills(text);
+            let fill_or_fit = fills_or_fits(text);
+            if text.contains("infinity") && !no_cap && fill_or_fit.is_none() {
+                return Err(Diagnostic::error(Code::CappedAndFilled)
+                    .at(self.path, modifier.span, "here")
+                    .help(
+                        "say the two shapes as two branches: the thing that fills in one, the \
+                         thing that is capped in the other",
+                    ));
+            }
+            if let Some(turned) = fill_or_fit
+                && let Some(axis) = match label.as_str() {
+                    "maxWidth" => Some("width"),
+                    "maxHeight" => Some("height"),
+                    _ => None,
+                }
+                && let Some(asked) = condition_node(*argument)
+            {
+                let read = expr::read(asked, self.scope, self.path)?;
+                let when = if turned {
+                    // Said the other way round — `nil` first — which is the same width with the
+                    // condition turned over.
+                    Expr::Unary {
+                        op: ir::UnaryOp::Not,
+                        operand: Box::new(read),
+                        span: modifier.span,
+                    }
+                } else {
+                    read
+                };
+                element.attributes.push(Attribute::uniform(
+                    axis,
+                    Value::Width {
+                        width: Width::FillWhen {
+                            when: Box::new(when),
+                        },
+                    },
+                    modifier.span,
+                ));
+                continue;
+            }
             let (axis, size) = match label.as_str() {
-                "maxWidth" if text.contains("infinity") => ("width", Width::Fill),
+                "maxWidth" if no_cap => ("width", Width::Fill),
                 "maxWidth" => ("width", self.capped(*argument)?),
                 "width" => ("width", self.sized(*argument)?),
-                "maxHeight" if text.contains("infinity") => ("height", Width::Fill),
+                "maxHeight" if no_cap => ("height", Width::Fill),
                 "maxHeight" => ("height", self.capped(*argument)?),
                 "height" => ("height", self.sized(*argument)?),
                 // A minimum is the platform's touch target, which every emitter writes itself.
@@ -1237,4 +1282,39 @@ fn plain_name(said: &str) -> &'static str {
         "disabled" => "disabled",
         _ => "opacity",
     }
+}
+
+/// Whether a width is a condition between filling and taking the width of what is inside it —
+/// `cond ? .infinity : nil` — and whether it is said the other way round. Nothing where the width is
+/// not that shape at all.
+fn fills_or_fits(text: &str) -> Option<bool> {
+    let said = text.trim();
+    let said = said.split_once(':').map_or(said, |(_, value)| value).trim();
+    let (_, answers) = said.split_once('?')?;
+    let (yes, no) = answers.split_once(':')?;
+    if fills(yes.trim()) && no.trim() == "nil" {
+        return Some(false);
+    }
+    if yes.trim() == "nil" && fills(no.trim()) {
+        return Some(true);
+    }
+    None
+}
+
+/// The condition a ternary asks, as the node that says it.
+fn condition_node(argument: Node<'_>) -> Option<Node<'_>> {
+    let held = argument
+        .find("ternary_expression")
+        .or_else(|| argument.child_of("ternary_expression"))
+        .unwrap_or(argument);
+    held.children().into_iter().next()
+}
+
+/// Whether a width argument says "no cap" and nothing else. `.infinity` alone is a fill; the word
+/// inside a condition, an operation or a call is part of something larger, and a width that is
+/// partly a fill is not a width any platform can write.
+fn fills(text: &str) -> bool {
+    let said = text.trim();
+    let said = said.split_once(':').map_or(said, |(_, value)| value).trim();
+    said == ".infinity" || said == "CGFloat.infinity" || said == "Double.infinity"
 }

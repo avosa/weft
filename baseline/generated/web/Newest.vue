@@ -12,7 +12,12 @@ const props = defineProps<{
 <template>
   <div class="weft-newest weft-scroll weft-scroll-newest">
     <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)' }">
-      <span v-for="line in props.lines" :key="line" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+      <span
+        v-for="line in props.lines"
+        :key="line"
+        class="weft-text"
+        :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }"
+      >
         {{ line }}
       </span>
     </div>

@@ -11,7 +11,15 @@ const props = defineProps<{
 
 <template>
   <div class="weft-lines weft-vstack">
-    <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'line-height': '4px', 'letter-spacing': '0.4px', 'color': 'var(--weft-color-ink)' }">
+    <span
+      class="weft-text"
+      :style="{
+        'font': 'var(--weft-type-body)',
+        'line-height': '4px',
+        'letter-spacing': '0.4px',
+        'color': 'var(--weft-color-ink)'
+      }"
+    >
       {{ props.said }}
     </span>
   </div>

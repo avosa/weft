@@ -615,6 +615,10 @@ impl View<'_> {
                 "fillMaxWidth" | "widthIn" | "width" | "fillMaxHeight" | "heightIn" | "height" => {
                     self.sized(element, &link)?;
                 }
+                // Compose has no "no maximum" to hand `widthIn`, so a width that fills only where
+                // a condition holds is written as the modifier chosen: `.then(if (c) … else
+                // Modifier)`. Weft writes that itself, so Weft reads it back.
+                "then" => self.chosen_fill(element, &link)?,
                 // A Column that scrolls is Weft's scroll container, not a stack. Which way it
                 // scrolls is the modifier's own name; down is the way a scroll goes by default.
                 "verticalScroll" | "horizontalScroll" => {
@@ -882,6 +886,55 @@ impl View<'_> {
             "CenterHorizontally" | "CenterVertically" => "center",
             other => other,
         }
+    }
+
+    /// `.then` carries exactly one thing Weft writes, and anything else in it is a modifier chain
+    /// built by hand that no arrangement can hold.
+    fn not_a_chosen_fill(&self, span: diag::Span) -> Diagnostic {
+        Diagnostic::error(Code::UnknownDirective)
+            .message("`.then` reads as a width that fills only where a condition holds")
+            .at(self.path, span, "here")
+            .help(
+                "Weft writes `.then(if (c) Modifier.fillMaxWidth() else Modifier)` for a width \
+                 said with a condition; anything else in a `.then` is a chain Weft does not read",
+            )
+    }
+
+    /// A width that fills only where a condition holds, said as the modifier chosen:
+    /// `.then(if (even) Modifier.fillMaxWidth() else Modifier)`. Which axis it is comes from the
+    /// modifier inside the condition, and the condition itself is the width's own.
+    fn chosen_fill(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
+        let Some(argument) = link.arguments.first() else {
+            return Err(self.not_a_chosen_fill(link.span));
+        };
+        let text = argument.text();
+        let axis = if text.contains("fillMaxHeight") {
+            "height"
+        } else if text.contains("fillMaxWidth") {
+            "width"
+        } else {
+            return Err(self.not_a_chosen_fill(link.span));
+        };
+        let Some(asked) = argument
+            .find("if_expression")
+            .or_else(|| argument.child_of("if_expression"))
+            .and_then(|held| {
+                held.field("condition")
+                    .or_else(|| held.children().into_iter().next())
+            })
+        else {
+            return Err(self.not_a_chosen_fill(link.span));
+        };
+        element.attributes.push(Attribute::uniform(
+            axis,
+            Value::Width {
+                width: Width::FillWhen {
+                    when: Box::new(expr::read(asked, self.scope, self.path)?),
+                },
+            },
+            link.span,
+        ));
+        Ok(())
     }
 
     /// A modifier that sets how wide or how tall the element draws.

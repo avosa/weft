@@ -268,7 +268,7 @@ impl Template<'_> {
         };
 
         if children.is_empty() && content.is_empty() {
-            w.line(format!("{head} />"));
+            open_tag(w, &tag, &attributes, " />");
             return;
         }
         if children.is_empty() && !content.is_empty() {
@@ -276,14 +276,14 @@ impl Template<'_> {
             if one_line.chars().count() + w.depth() * 2 <= 100 {
                 w.line(one_line);
             } else {
-                w.line(format!("{head}>"));
+                open_tag(w, &tag, &attributes, ">");
                 w.indented(|w| w.line(content));
                 w.line(format!("</{tag}>"));
             }
             return;
         }
 
-        w.line(format!("{head}>"));
+        open_tag(w, &tag, &attributes, ">");
         w.indented(|w| {
             if !content.is_empty() {
                 w.line(content);
@@ -727,6 +727,11 @@ impl Template<'_> {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
                 Width::Fill => vec!["'height': '100%'".to_owned()],
+                // The browser takes the condition in the value itself: a height of nothing is the
+                // height of what is inside it, which is what every other platform calls fitting.
+                Width::FillWhen { when } => {
+                    vec![format!("'height': {} ? '100%' : 'auto'", expr::write(when))]
+                }
                 Width::Max { limit } => {
                     vec![format!("'max-height': '{}px'", emit::number(*limit))]
                 }
@@ -751,6 +756,9 @@ impl Template<'_> {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
                 Width::Fill => vec!["'width': '100%'".to_owned()],
+                Width::FillWhen { when } => {
+                    vec![format!("'width': {} ? '100%' : 'auto'", expr::write(when))]
+                }
                 Width::Max { limit } => {
                     vec![
                         "'width': '100%'".to_owned(),
@@ -850,7 +858,7 @@ impl Template<'_> {
             Value::Expr { expr } => expr::write(expr),
             Value::Keyword { keyword } => expr::single_quoted(keyword),
             Value::Width { width } => match width {
-                Width::Fit | Width::Fill => expr::single_quoted("100%"),
+                Width::Fit | Width::Fill | Width::FillWhen { .. } => expr::single_quoted("100%"),
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     expr::single_quoted(&format!("{}px", emit::number(*limit)))
                 }
@@ -893,6 +901,83 @@ impl Template<'_> {
 }
 
 /// The element a primitive becomes.
+/// How wide a generated line is allowed to run before its attributes are each given a line. The
+/// same width the other emitters hold to: generated markup is read like any other markup.
+const WIDE: usize = 120;
+
+/// An opening tag on one line where it reads on one, and one attribute to a line where it does not,
+/// with what closes it on a line of its own — which is how the same tag is written by hand.
+fn open_tag(w: &mut Writer, tag: &str, attributes: &[String], close: &str) {
+    let one = if attributes.is_empty() {
+        format!("<{tag}{close}")
+    } else {
+        format!("<{tag} {}{close}", attributes.join(" "))
+    };
+    if attributes.is_empty() || one.chars().count() + w.depth() * 2 <= WIDE {
+        w.line(one);
+        return;
+    }
+    w.line(format!("<{tag}"));
+    w.indented(|w| {
+        for attribute in attributes {
+            wide_attribute(w, attribute);
+        }
+    });
+    w.line(close.trim_start());
+}
+
+/// One attribute, with an object written across lines where the object is what makes it long: a
+/// style binding carrying a dozen properties reads down the margin rather than off the screen.
+fn wide_attribute(w: &mut Writer, attribute: &str) {
+    if attribute.chars().count() + w.depth() * 2 <= WIDE {
+        w.line(attribute);
+        return;
+    }
+    let Some((head, rest)) = attribute.split_once("=\"{ ") else {
+        w.line(attribute);
+        return;
+    };
+    let Some(inner) = rest.strip_suffix(" }\"") else {
+        w.line(attribute);
+        return;
+    };
+    let parts = properties(inner);
+    if parts.len() < 2 {
+        w.line(attribute);
+        return;
+    }
+    w.line(format!("{head}=\"{{"));
+    w.indented(|w| {
+        let last = parts.len() - 1;
+        for (at, part) in parts.iter().enumerate() {
+            w.line(format!("{part}{}", if at == last { "" } else { "," }));
+        }
+    });
+    w.line("}\"");
+}
+
+/// An object's properties, split where its brackets and quotes are even.
+fn properties(inner: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0usize;
+    let mut quoted = false;
+    let mut start = 0usize;
+    for (at, c) in inner.char_indices() {
+        match c {
+            '\'' => quoted = !quoted,
+            '(' | '[' | '{' if !quoted => depth += 1,
+            ')' | ']' | '}' if !quoted => depth = depth.saturating_sub(1),
+            ',' if depth == 0 && !quoted => {
+                out.push(inner[start..at].trim().to_owned());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(inner[start..].trim().to_owned());
+    out
+}
+
 fn tag_of(primitive: Primitive) -> &'static str {
     match primitive {
         Primitive::Text => "span",

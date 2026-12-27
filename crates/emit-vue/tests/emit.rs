@@ -137,15 +137,12 @@ fn primitives_become_real_elements_with_one_class_each() {
     let vue = emit(CARD);
     // The outermost element carries the component's own name beside its primitive's class, so a
     // stylesheet or a walk can hold this one component.
-    assert!(
-        vue.contains("<div class=\"weft-card weft-vstack\""),
-        "{vue}"
-    );
+    // An element with enough attributes to overrun the line gives each of them a line, so the class
+    // is asserted on its own rather than beside the tag it opens.
+    assert!(vue.contains("class=\"weft-card weft-vstack\""), "{vue}");
     assert!(vue.contains("<span class=\"weft-text\""), "{vue}");
-    assert!(
-        vue.contains("<button class=\"weft-button\" type=\"button\""),
-        "{vue}"
-    );
+    assert!(vue.contains("class=\"weft-button\""), "{vue}");
+    assert!(vue.contains("type=\"button\""), "{vue}");
 }
 
 #[test]

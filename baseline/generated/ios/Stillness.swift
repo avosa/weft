@@ -16,7 +16,10 @@ struct Stillness: View {
                 .weftType(WeftType.body)
                 .foregroundStyle(chosen ? WeftColor.accent : WeftColor.ink)
         }
-            .animation(.easeInOut(duration: weftStillPreferred ? WeftDuration.quick : WeftDuration.settle), value: chosen)
+            .animation(
+                .easeInOut(duration: weftStillPreferred ? WeftDuration.quick : WeftDuration.settle),
+                value: chosen
+            )
     }
 }
 

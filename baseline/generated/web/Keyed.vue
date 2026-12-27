@@ -11,7 +11,12 @@ const props = defineProps<{
 
 <template>
   <div class="weft-keyed weft-list">
-    <span v-for="name in props.names" :key="name" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+    <span
+      v-for="name in props.names"
+      :key="name"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }"
+    >
       {{ name }}
     </span>
   </div>

@@ -35,8 +35,15 @@ fun Unanswered(
         Text(question, style = WeftType.body, color = WeftColor.ink)
         Box(
             modifier = Modifier
+                
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .semantics { contentDescription = "Yes" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { said = true }),
+                    
+                .semantics { contentDescription = "Yes" }
+                .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { said = true },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -47,8 +54,15 @@ fun Unanswered(
         }
         Box(
             modifier = Modifier
+                
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .semantics { contentDescription = "No" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { said = false }),
+                    
+                .semantics { contentDescription = "No" }
+                .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { said = false },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Text(

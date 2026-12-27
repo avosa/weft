@@ -366,7 +366,7 @@ impl View<'_> {
         if !modifiers.is_empty() {
             w.indented(|w| {
                 for modifier in modifiers {
-                    w.line(modifier);
+                    crate::wrap::call(w, modifier);
                 }
             });
         }
@@ -381,7 +381,7 @@ impl View<'_> {
         crate::wrap::call(w, head);
         w.indented(|w| {
             for modifier in modifiers {
-                w.line(modifier);
+                crate::wrap::call(w, modifier);
             }
         });
     }
@@ -575,6 +575,11 @@ impl View<'_> {
             Some(Value::Width { width }) => match width {
                 Width::Fit => {}
                 Width::Fill => out.push(format!(".frame(maxWidth: .infinity{minimum})")),
+                // A maximum of nothing is the platform's own word for "as wide as its content".
+                Width::FillWhen { when } => out.push(format!(
+                    ".frame(maxWidth: {} ? .infinity : nil{minimum})",
+                    crate::expr::write(when)
+                )),
                 Width::Max { limit } => {
                     out.push(format!(".frame(maxWidth: {}{minimum})", number(*limit)));
                 }
@@ -607,6 +612,10 @@ impl View<'_> {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
                 Width::Fill => vec![".frame(maxHeight: .infinity)".to_owned()],
+                Width::FillWhen { when } => vec![format!(
+                    ".frame(maxHeight: {} ? .infinity : nil)",
+                    crate::expr::write(when)
+                )],
                 Width::Max { limit } => {
                     vec![format!(".frame(maxHeight: {})", number(*limit))]
                 }
@@ -643,7 +652,7 @@ impl View<'_> {
             Value::Expr { expr } => expr::write(expr),
             Value::Keyword { keyword } => format!(".{}", camel_from_kebab(keyword)),
             Value::Width { width } => match width {
-                Width::Fit | Width::Fill => ".infinity".to_owned(),
+                Width::Fit | Width::Fill | Width::FillWhen { .. } => ".infinity".to_owned(),
                 Width::Max { limit } | Width::Fixed { value: limit } => number(*limit),
                 Width::Given { value } | Width::GivenMax { value } => expr::write(value),
             },
