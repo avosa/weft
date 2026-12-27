@@ -531,14 +531,18 @@ fn modifier_chain(element: &Element) -> Vec<String> {
         out.push(match modifier {
             "clip" => format!(".clip(RoundedCornerShape({written}))"),
             // Compose takes a share of the fill as a Float, and a bare number there is a Double.
-            "fillMaxWidth" | "fillMaxHeight" if written.parse::<f64>().is_ok() => {
+            // Compose takes a share of the fill, a fraction and a turn's degrees as Floats, and a
+            // bare number in any of those places is a Double. The `f` belongs to a literal only:
+            // appended to anything worked out, it ran into the last name in the expression and made
+            // a word nothing declares.
+            "fillMaxWidth" | "fillMaxHeight" | "alpha" | "rotate"
+                if written.parse::<f64>().is_ok() =>
+            {
                 format!(".{modifier}({written}f)")
             }
-            "fillMaxWidth" | "fillMaxHeight" => format!(".{modifier}(({written}).toFloat())"),
-            // Compose takes a fraction as a Float, and a bare number there is a Double.
-            "alpha" => format!(".alpha({written}f)"),
-            // Turned once and left there, which Compose spells as a fraction of a turn's degrees.
-            "rotate" => format!(".rotate({written}f)"),
+            "fillMaxWidth" | "fillMaxHeight" | "alpha" | "rotate" => {
+                format!(".{modifier}(({written}).toFloat())")
+            }
             "offset" => {
                 let at = |name: &str| {
                     element

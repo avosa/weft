@@ -4,20 +4,27 @@
 
 import SwiftUI
 
-/// A bar that fills a share of what holds it. The share is a width rather than a drawing, so no
-/// platform measures anything: each says a fraction of the parent in its own words.
+/// A ring that leaves and fades, starting a third of the way into its own turn so three of them
+/// read as sound going out rather than one ring blinking.
 struct Shared: View {
-    let share: Double
-    let label: String
+    @State private var out = 0.0
 
     var body: some View {
-        ZStack {
+        VStack {
             Spacer()
         }
-            .frame(height: 8)
-            .containerRelativeFrame(.horizontal) { length, _ in length * share }
-            .background(WeftColor.surface)
-            .accessibilityLabel(label)
+            .frame(width: 40)
+            .frame(height: 40)
+            .background(WeftColor.accent)
+            .clipShape(.rect(cornerRadius: WeftRadius.pill))
+            .opacity(1 - out)
+            .scaleEffect(1 + out * 2.4)
+        .onAppear {
+            guard !weftStillPreferred else { return }
+            withAnimation(.linear(duration: WeftDuration.settle).repeatForever(autoreverses: false).delay(WeftDuration.settle * 0.33)) {
+                out = 1
+            }
+        }
     }
 }
 
@@ -25,35 +32,35 @@ struct Shared: View {
 // phone fails here before it fails on a tablet.
 #if DEBUG
 #Preview("Shared compact light", traits: .fixedLayout(width: 390, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.light)
 }
 #Preview("Shared compact dark", traits: .fixedLayout(width: 390, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.dark)
 }
 #Preview("Shared medium light", traits: .fixedLayout(width: 744, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.light)
 }
 #Preview("Shared medium dark", traits: .fixedLayout(width: 744, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.dark)
 }
 #Preview("Shared expanded light", traits: .fixedLayout(width: 1024, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.light)
 }
 #Preview("Shared expanded dark", traits: .fixedLayout(width: 1024, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.dark)
 }
 #Preview("Shared large light", traits: .fixedLayout(width: 1366, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.light)
 }
 #Preview("Shared large dark", traits: .fixedLayout(width: 1366, height: 800)) {
-    Shared(share: 1, label: "Preview")
+    Shared()
         .preferredColorScheme(.dark)
 }
 #endif

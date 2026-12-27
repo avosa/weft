@@ -4,14 +4,14 @@
   Weft IR 1. Run `weft build` to regenerate.
 -->
 <script setup lang="ts">
-const props = defineProps<{
-    share: number
-    label: string
-}>()
+import { ref } from 'vue'
+import { useWeftLoop } from './weft-width'
+
+const out = useWeftLoop('var(--weft-duration-settle)', 'over', 0, 0.33)
 </script>
 
 <template>
-  <div class="weft-shared weft-zstack" :style="{ 'height': '8px', 'width': `${props.share * 100}%`, 'background': 'var(--weft-color-surface)' }" :aria-label="props.label">
+  <div class="weft-shared weft-vstack" :style="{ 'width': '40px', 'height': '40px', 'background': 'var(--weft-color-accent)', 'border-radius': 'var(--weft-radius-pill)', 'opacity': 1 - out, 'transform': `scale(${1 + out * 2.4})` }">
     <div class="weft-spacer" />
   </div>
 </template>

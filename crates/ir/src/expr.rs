@@ -430,6 +430,14 @@ pub enum Expr {
         /// leaving each platform to desynchronise them its own way.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         after: Option<Box<Expr>>,
+        /// How far into its own turn it starts, as a share of that turn.
+        ///
+        /// Three rings leaving a person in turn wait a third of a cycle each, and a cycle that is
+        /// retuned has to carry its stagger with it. A share has no units, so every platform works
+        /// the wait out in its own — seconds, whole milliseconds, a custom property read back —
+        /// and a duration is never multiplied where only two of the three could do it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        share: Option<Box<Expr>>,
         /// Where it was written.
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,

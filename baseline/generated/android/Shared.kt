@@ -4,38 +4,54 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 /**
- * A bar that fills a share of what holds it. The share is a width rather than a drawing, so no
- * platform measures anything: each says a fraction of the parent in its own words.
+ * A ring that leaves and fades, starting a third of the way into its own turn so three of them
+ * read as sound going out rather than one ring blinking.
  */
 @Composable
 fun Shared(
-    share: Double,
-    label: String,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    val out = if (weftStillPreferred) 0.0 else
+        rememberInfiniteTransition(label = "turn").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween((WeftDuration.settle).toInt()), RepeatMode.Restart, StartOffset(((WeftDuration.settle) * (0.33)).toInt())),
+            label = "turn",
+        ).value.toDouble()
+
+    Column(
         modifier = modifier
-            .height(8.dp)
-            .fillMaxWidth((share).toFloat())
-            .background(WeftColor.surface)
-            .semantics { contentDescription = label },
+            .width(40.dp)
+            .height(40.dp)
+            .background(WeftColor.accent)
+            .clip(RoundedCornerShape(WeftRadius.pill))
+            .scale((1.0 + out * 2.4).toFloat())
+            .alpha((1.0 - out).toFloat()),
     ) {
-        Spacer(Modifier.fillMaxSize())
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -45,7 +61,7 @@ fun Shared(
 @Composable
 private fun SharedCompactLightPreview() {
     WeftTheme(dark = false) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 
@@ -53,7 +69,7 @@ private fun SharedCompactLightPreview() {
 @Composable
 private fun SharedCompactDarkPreview() {
     WeftTheme(dark = true) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 
@@ -61,7 +77,7 @@ private fun SharedCompactDarkPreview() {
 @Composable
 private fun SharedMediumLightPreview() {
     WeftTheme(dark = false) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 
@@ -69,7 +85,7 @@ private fun SharedMediumLightPreview() {
 @Composable
 private fun SharedMediumDarkPreview() {
     WeftTheme(dark = true) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 
@@ -77,7 +93,7 @@ private fun SharedMediumDarkPreview() {
 @Composable
 private fun SharedExpandedLightPreview() {
     WeftTheme(dark = false) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 
@@ -85,7 +101,7 @@ private fun SharedExpandedLightPreview() {
 @Composable
 private fun SharedExpandedDarkPreview() {
     WeftTheme(dark = true) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 
@@ -93,7 +109,7 @@ private fun SharedExpandedDarkPreview() {
 @Composable
 private fun SharedLargeLightPreview() {
     WeftTheme(dark = false) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 
@@ -101,7 +117,7 @@ private fun SharedLargeLightPreview() {
 @Composable
 private fun SharedLargeDarkPreview() {
     WeftTheme(dark = true) {
-        Shared(share = 1.0, label = "Preview")
+        Shared()
     }
 }
 

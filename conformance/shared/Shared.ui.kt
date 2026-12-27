@@ -1,19 +1,20 @@
+package weft.generated
+
 /**
- * A bar that fills a share of what holds it. The share is a width rather than a drawing, so no
- * platform measures anything: each says a fraction of the parent in its own words.
+ * A ring that leaves and fades, starting a third of the way into its own turn so three of them
+ * read as sound going out rather than one ring blinking.
  */
 @Composable
-fun Shared(
-    share: Double,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .height(8.dp)
-            .fillMaxWidth((share).toFloat())
-            .background(WeftColor.surface)
-            .semantics { contentDescription = label },
+fun Shared() {
+    val out = weftLoop(WeftDuration.settle, share = 0.33)
+    Column(
+        modifier = Modifier
+            .width(40.dp)
+            .height(40.dp)
+            .background(WeftColor.accent)
+            .clip(RoundedCornerShape(WeftRadius.pill))
+            .alpha((1.0 - out).toFloat())
+            .scale((1.0 + out * 2.4).toFloat()),
     ) {
         Spacer()
     }
