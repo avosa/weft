@@ -842,6 +842,9 @@ impl View<'_> {
                 }
                 Width::Fixed { value } => vec![format!(".width({}.dp)", number(*value))],
                 Width::Given { value } => vec![format!(".width({})", self.given(value))],
+                Width::GivenMax { value } => {
+                    vec![format!(".widthIn(max = {})", self.given(value))]
+                }
             },
             _ => Vec::new(),
         }
@@ -869,6 +872,9 @@ impl View<'_> {
                 }
                 Width::Fixed { value } => vec![format!(".height({}.dp)", number(*value))],
                 Width::Given { value } => vec![format!(".height({})", self.given(value))],
+                Width::GivenMax { value } => {
+                    vec![format!(".heightIn(max = {})", self.given(value))]
+                }
             },
             _ => Vec::new(),
         }
@@ -908,10 +914,23 @@ impl View<'_> {
         self.value(attribute)
     }
 
-    /// The same, reading into a conditional's arms. `None` where nothing in it is a bare number.
+    /// The same, reading into a conditional's arms and across a sum. `None` where nothing in it is
+    /// a bare number.
+    ///
+    /// Something that is already a length keeps its own spelling and takes no units: the room a
+    /// device wants at an edge is a length the platform hands over, and so is a token from the
+    /// space or radius scale. Mixed with a bare number — the padding under a foot that is there or
+    /// not — only the number needs saying in units, and reading the whole thing as "not a length"
+    /// left that number bare beside a value that was one, which Kotlin will not add together.
     fn measured_expr(expr: &Expr, unit: &str) -> Option<String> {
         match expr {
             Expr::Number { .. } | Expr::Int { .. } => Some(format!("{}.{unit}", expr::write(expr))),
+            Expr::Inset { .. } => Some(expr::write(expr)),
+            Expr::Token { token, .. }
+                if matches!(token.kind, ir::TokenKind::Dimension | ir::TokenKind::Radius) =>
+            {
+                Some(expr::write(expr))
+            }
             Expr::Conditional {
                 condition,
                 then,
@@ -924,6 +943,23 @@ impl View<'_> {
                     "if ({}) {then} else {otherwise}",
                     expr::write(condition)
                 ))
+            }
+            // A length plus a length: the padding a foot asks for on top of the room the device
+            // wants. Each side says its own units, because one of them may already have them.
+            Expr::Binary {
+                op: op @ (ir::BinaryOp::Add | ir::BinaryOp::Subtract),
+                left,
+                right,
+                ..
+            } => {
+                let left = Self::measured_expr(left, unit)?;
+                let right = Self::measured_expr(right, unit)?;
+                let said = if matches!(op, ir::BinaryOp::Add) {
+                    "+"
+                } else {
+                    "-"
+                };
+                Some(format!("({left} {said} {right})"))
             }
             _ => None,
         }
@@ -946,7 +982,7 @@ impl View<'_> {
             Value::Keyword { keyword } => quoted(keyword),
             Value::Width { width } => match width {
                 Width::Fit | Width::Fill => "Dp.Unspecified".to_owned(),
-                Width::Given { value } => expr::write(value),
+                Width::Given { value } | Width::GivenMax { value } => expr::write(value),
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     format!("{}.dp", number(*limit))
                 }

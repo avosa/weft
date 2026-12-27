@@ -786,20 +786,10 @@ impl View<'_> {
             // The two axes are read the same way; which one a value lands on is the label.
             let (axis, size) = match label.as_str() {
                 "maxWidth" if text.contains("infinity") => ("width", Width::Fill),
-                "maxWidth" => (
-                    "width",
-                    Width::Max {
-                        limit: self.length_of(*argument, modifier)?,
-                    },
-                ),
+                "maxWidth" => ("width", self.capped(*argument)?),
                 "width" => ("width", self.sized(*argument)?),
                 "maxHeight" if text.contains("infinity") => ("height", Width::Fill),
-                "maxHeight" => (
-                    "height",
-                    Width::Max {
-                        limit: self.length_of(*argument, modifier)?,
-                    },
-                ),
+                "maxHeight" => ("height", self.capped(*argument)?),
                 "height" => ("height", self.sized(*argument)?),
                 // A minimum is the platform's touch target, which every emitter writes itself.
                 _ => continue,
@@ -938,17 +928,22 @@ impl View<'_> {
         })
     }
 
-    /// A length Weft reads as a number and nothing else, which is what a limit takes: a maximum
-    /// worked out while drawing would let a layout change without anybody saying so.
-    fn length_of(&self, argument: Node<'_>, modifier: &Modifier<'_>) -> Result<f64, Diagnostic> {
-        number(argument).ok_or_else(|| {
-            Diagnostic::error(Code::UnknownDirective)
-                .message(format!(
-                    "`{}` is not a length Weft can read",
-                    argument.text().trim()
-                ))
-                .at(self.path, modifier.span, "here")
-                .help("a frame takes a number; pass anything that varies as its own component")
+    /// A limit: a literal where one was written, and otherwise a limit worked out while drawing.
+    ///
+    /// A literal stays a literal for the same reason a fixed size does — it is what a phone-only
+    /// design is checked against — but a panel that may take two thirds of the screen and no more
+    /// knows that number only once the screen is there.
+    fn capped(&self, argument: Node<'_>) -> Result<Width, Diagnostic> {
+        if let Some(limit) = number(argument) {
+            return Ok(Width::Max { limit });
+        }
+        let held = argument
+            .children()
+            .into_iter()
+            .next_back()
+            .unwrap_or(argument);
+        Ok(Width::GivenMax {
+            value: Box::new(expr::read(held, self.scope, self.path)?),
         })
     }
 

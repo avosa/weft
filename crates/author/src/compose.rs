@@ -490,6 +490,10 @@ fn sized(width: &Width, tall: bool) -> String {
         Width::Fill => ".fillMaxWidth()".to_owned(),
         Width::Max { limit } if tall => format!(".heightIn(max = {}.dp)", emit::number(*limit)),
         Width::Max { limit } => format!(".widthIn(max = {}.dp)", emit::number(*limit)),
+        Width::GivenMax { value } if tall => {
+            format!(".heightIn(max = ({}).dp)", expression(value, KOTLIN))
+        }
+        Width::GivenMax { value } => format!(".widthIn(max = ({}).dp)", expression(value, KOTLIN)),
         Width::Fixed { value } if tall => format!(".height({}.dp)", emit::number(*value)),
         Width::Fixed { value } => format!(".width({}.dp)", emit::number(*value)),
         // Worked out as it draws, so the units are put on the value rather than a number.
@@ -668,6 +672,9 @@ fn value_text(value: &Value) -> String {
             Width::Fit => "Modifier".to_owned(),
             Width::Fill => "Modifier.fillMaxWidth()".to_owned(),
             Width::Max { limit } => format!("Modifier.widthIn(max = {}.dp)", emit::number(*limit)),
+            Width::GivenMax { value } => {
+                format!("Modifier.widthIn(max = ({}).dp)", expression(value, KOTLIN))
+            }
             Width::Fixed { value } => format!("Modifier.width({}.dp)", emit::number(*value)),
             Width::Given { value } => {
                 format!("Modifier.width(({}).dp)", expression(value, KOTLIN))

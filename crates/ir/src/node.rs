@@ -165,6 +165,15 @@ pub enum Width {
         /// The width, in density-independent units.
         value: f64,
     },
+    /// As wide as its parent allows, up to a limit worked out as the component draws.
+    ///
+    /// A panel that may take two thirds of the screen and no more, where two thirds is a number
+    /// only the screen knows. The literal form stays separate for the same reason `Fixed` does: a
+    /// literal is checked against a phone-only design and a worked-out one cannot be.
+    GivenMax {
+        /// What says the limit, in density-independent units.
+        value: Box<crate::expr::Expr>,
+    },
     /// Exactly as wide as a value says, worked out as the component draws.
     ///
     /// A bar whose height is the beat it is on, or a block a caller sizes: the number is not known

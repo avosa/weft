@@ -536,10 +536,12 @@ impl Checker<'_> {
     /// is not one of them, or a required one that is missing, is a build failure on all three
     /// rather than something to discover per platform.
     fn check_use_of(&mut self, sibling: &Component, element: &Element) {
-        // Weft's own attributes ride on any element, whatever it is.
-        let weft_own = ["slot", "key", "width", "visible"];
+        // What is said around an element rides on any element, a component as much as a primitive:
+        // where it is drawn is the caller's to say, and only what it holds is its own. The list of
+        // those lives in the IR, and a second shorter one here meant a panel could not pad its own
+        // head.
         for attribute in &element.attributes {
-            if weft_own.contains(&attribute.name.as_str()) {
+            if ir::placement(&attribute.name) || attribute.name == "key" {
                 continue;
             }
             if sibling.prop(&attribute.name).is_some() {
