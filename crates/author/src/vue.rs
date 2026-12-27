@@ -301,6 +301,7 @@ fn width(width: &Width) -> String {
         Width::Fit => "fit".to_owned(),
         Width::Fill => "fill".to_owned(),
         Width::Max { limit } => format!("max({})", emit::number(*limit)),
+        Width::GivenMax { value } => format!("givenMax({})", expression(value, TS)),
         Width::Fixed { value } => format!("fixed({})", emit::number(*value)),
         // Worked out as the page draws, which the reader reads back as the value it was given.
         Width::Given { value } => format!("given({})", expression(value, TS)),

@@ -888,7 +888,10 @@ impl View<'_> {
     fn sized(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
         let first = link.arguments.first().and_then(|n| number(*n));
         let name = link.name.as_str();
-        let axis = if name.contains("Height") || name == "height" {
+        // `fillMaxHeight` capitalises it and `heightIn` does not, so the test is on the word
+        // however it is written: looking only for the capital read `heightIn` as a width, and a
+        // panel capped in height was capped across instead.
+        let axis = if name.to_ascii_lowercase().contains("height") {
             "height"
         } else {
             "width"
@@ -914,8 +917,14 @@ impl View<'_> {
         }
         let width = match name {
             "fillMaxWidth" | "fillMaxHeight" => Width::Fill,
-            "widthIn" | "heightIn" => Width::Max {
-                limit: first.unwrap_or(0.0),
+            // A limit is a literal where one was written, and otherwise one worked out while
+            // drawing: a panel that may take two thirds of the screen knows that number only once
+            // the screen is there.
+            "widthIn" | "heightIn" => match first {
+                Some(limit) => Width::Max { limit },
+                None => Width::GivenMax {
+                    value: Box::new(self.told(link)?),
+                },
             },
             // A literal stays a literal, because a fixed size is checked against a phone-only
             // design and a size worked out while drawing cannot be. Anything else is the value

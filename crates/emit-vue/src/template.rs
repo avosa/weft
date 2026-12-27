@@ -737,6 +737,9 @@ impl Template<'_> {
                 Width::Given { value } => {
                     vec![format!("'height': {}", self.given(value))]
                 }
+                Width::GivenMax { value } => {
+                    vec![format!("'max-height': {}", self.given(value))]
+                }
             },
             _ => Vec::new(),
         }
@@ -752,6 +755,12 @@ impl Template<'_> {
                     vec![
                         "'width': '100%'".to_owned(),
                         format!("'max-width': '{}px'", emit::number(*limit)),
+                    ]
+                }
+                Width::GivenMax { value } => {
+                    vec![
+                        "'width': '100%'".to_owned(),
+                        format!("'max-width': {}", self.given(value)),
                     ]
                 }
                 Width::Fixed { value } => {
@@ -845,7 +854,7 @@ impl Template<'_> {
                 Width::Max { limit } | Width::Fixed { value: limit } => {
                     expr::single_quoted(&format!("{}px", emit::number(*limit)))
                 }
-                Width::Given { value } => self.given(value),
+                Width::Given { value } | Width::GivenMax { value } => self.given(value),
             },
         }
     }

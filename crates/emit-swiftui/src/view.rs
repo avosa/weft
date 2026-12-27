@@ -578,6 +578,12 @@ impl View<'_> {
                 Width::Max { limit } => {
                     out.push(format!(".frame(maxWidth: {}{minimum})", number(*limit)));
                 }
+                Width::GivenMax { value } => {
+                    out.push(format!(
+                        ".frame(maxWidth: {}{minimum})",
+                        crate::expr::write(value)
+                    ));
+                }
                 Width::Fixed { value } => {
                     out.push(format!(".frame(width: {}{minimum})", number(*value)));
                 }
@@ -603,6 +609,9 @@ impl View<'_> {
                 Width::Fill => vec![".frame(maxHeight: .infinity)".to_owned()],
                 Width::Max { limit } => {
                     vec![format!(".frame(maxHeight: {})", number(*limit))]
+                }
+                Width::GivenMax { value } => {
+                    vec![format!(".frame(maxHeight: {})", crate::expr::write(value))]
                 }
                 Width::Fixed { value } => vec![format!(".frame(height: {})", number(*value))],
                 Width::Given { value } => {
@@ -636,7 +645,7 @@ impl View<'_> {
             Value::Width { width } => match width {
                 Width::Fit | Width::Fill => ".infinity".to_owned(),
                 Width::Max { limit } | Width::Fixed { value: limit } => number(*limit),
-                Width::Given { value } => expr::write(value),
+                Width::Given { value } | Width::GivenMax { value } => expr::write(value),
             },
         }
     }

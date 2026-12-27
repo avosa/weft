@@ -485,6 +485,7 @@ fn frame(width: &Width) -> String {
         Width::Fit => ".frame(maxWidth: nil)".to_owned(),
         Width::Fill => ".frame(maxWidth: .infinity)".to_owned(),
         Width::Max { limit } => format!(".frame(maxWidth: {})", emit::number(*limit)),
+        Width::GivenMax { value } => format!(".frame(maxWidth: {})", expression(value, SWIFT)),
         Width::Fixed { value } => format!(".frame(width: {})", emit::number(*value)),
         // Worked out as it draws, so what is written is the value rather than a number.
         Width::Given { value } => format!(".frame(width: {})", expression(value, SWIFT)),
@@ -497,6 +498,7 @@ fn frame_height(width: &Width) -> String {
         Width::Fit => ".frame(maxHeight: nil)".to_owned(),
         Width::Fill => ".frame(maxHeight: .infinity)".to_owned(),
         Width::Max { limit } => format!(".frame(maxHeight: {})", emit::number(*limit)),
+        Width::GivenMax { value } => format!(".frame(maxHeight: {})", expression(value, SWIFT)),
         Width::Fixed { value } => format!(".frame(height: {})", emit::number(*value)),
         Width::Given { value } => format!(".frame(height: {})", expression(value, SWIFT)),
     }

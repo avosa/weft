@@ -439,7 +439,7 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     for width in widths(component) {
         match width {
             ir::Width::Fill => add("androidx.compose.foundation.layout.fillMaxWidth"),
-            ir::Width::Max { .. } => {
+            ir::Width::Max { .. } | ir::Width::GivenMax { .. } => {
                 add("androidx.compose.foundation.layout.widthIn");
                 add("androidx.compose.ui.unit.dp");
             }
@@ -453,7 +453,7 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     for height in sizes(component, "height") {
         match height {
             ir::Width::Fill => add("androidx.compose.foundation.layout.fillMaxHeight"),
-            ir::Width::Max { .. } => {
+            ir::Width::Max { .. } | ir::Width::GivenMax { .. } => {
                 add("androidx.compose.foundation.layout.heightIn");
                 add("androidx.compose.ui.unit.dp");
             }
