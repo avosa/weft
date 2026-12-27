@@ -862,8 +862,18 @@ impl View<'_> {
             .iter()
             .find_map(|node| node.inner("value_argument"))
         {
+            // Rounded at one end only names which end, and names both of that end's corners with
+            // the same value; the first of them says the whole of it.
+            let said = modifier.arguments.first().map_or("", Node::text);
+            let name = if said.contains("topLeadingRadius") {
+                "radius-top"
+            } else if said.contains("bottomLeadingRadius") {
+                "radius-bottom"
+            } else {
+                "radius"
+            };
             element.attributes.push(Attribute {
-                name: "radius".to_owned(),
+                name: name.to_owned(),
                 value: self.responsive(radius)?,
                 span: modifier.span,
             });

@@ -756,6 +756,20 @@ impl View<'_> {
         {
             parts.push(format!(".clip(RoundedCornerShape({}))", self.value(radius)));
         }
+        // Rounded at one end only, which is the shape of a panel rising from an edge: the corners
+        // it meets the screen at stay square, because a corner there would show the screen through.
+        for (name, ends) in [
+            ("radius-top", ["topStart", "topEnd"]),
+            ("radius-bottom", ["bottomStart", "bottomEnd"]),
+        ] {
+            if let Some(radius) = element.attribute(name) {
+                let held = self.value(radius);
+                parts.push(format!(
+                    ".clip(RoundedCornerShape({} = {held}, {} = {held}))",
+                    ends[0], ends[1]
+                ));
+            }
+        }
         // A hairline in the same shape the corners have, so a rounded card gets a rounded edge.
         if let Some(border) = element.attribute("border") {
             let width = element

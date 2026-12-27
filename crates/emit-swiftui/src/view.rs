@@ -409,6 +409,18 @@ impl View<'_> {
     ///
     /// An edge drawn in dashes says the shape of something that is not there yet, which a solid
     /// one would read as a thing in its own right.
+    /// Rounded at one end only, which is the shape of anything rising from an edge: the corners it
+    /// meets the screen at stay square, because a corner there would show the screen through it.
+    fn one_end(&self, said: &str, attribute: &ir::Attribute) -> String {
+        let held = self.value(attribute);
+        let (one, other) = if said == "radius-top" {
+            ("topLeadingRadius", "topTrailingRadius")
+        } else {
+            ("bottomLeadingRadius", "bottomTrailingRadius")
+        };
+        format!(".clipShape(.rect({one}: {held}, {other}: {held}))")
+    }
+
     fn bordered(&self, element: &Element, attribute: &Attribute) -> String {
         let width = element
             .attribute("border-width")
@@ -485,6 +497,9 @@ impl View<'_> {
                         ".clipShape(.rect(cornerRadius: {}))",
                         self.value(attribute)
                     ));
+                }
+                said @ ("radius-top" | "radius-bottom") => {
+                    out.push(self.one_end(said, attribute));
                 }
                 // A hairline is drawn over the element in the same shape its corners have, so a
                 // rounded card gets a rounded edge rather than a square one over round corners.

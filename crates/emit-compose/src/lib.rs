@@ -417,7 +417,11 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     if mentions(component, "line-limit") {
         add("androidx.compose.ui.text.style.TextOverflow");
     }
-    if mentions(component, "radius") || mentions(component, "corner-radius") {
+    if mentions(component, "radius")
+        || mentions(component, "corner-radius")
+        || mentions(component, "radius-top")
+        || mentions(component, "radius-bottom")
+    {
         add("androidx.compose.foundation.shape.RoundedCornerShape");
         add("androidx.compose.ui.draw.clip");
     }

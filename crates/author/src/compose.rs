@@ -469,7 +469,7 @@ fn modifier_name(name: &str) -> Option<&'static str> {
         // Both axes ride one modifier, and so do the three parts of a shadow.
         "nudge-x" | "nudge-y" => Some("offset"),
         "shadow" | "shadow-radius" => Some("shadow"),
-        "radius" => Some("clip"),
+        "radius" | "radius-top" | "radius-bottom" => Some("clip"),
         "aspect" => Some("aspectRatio"),
         // A share of the parent is how far the fill goes, which Compose takes as a fraction of
         // it. Written as an argument it named a parameter no composable has.
@@ -496,6 +496,16 @@ fn sized(width: &Width, tall: bool) -> String {
         Width::Given { value } if tall => format!(".height(({}).dp)", expression(value, KOTLIN)),
         Width::Given { value } => format!(".width(({}).dp)", expression(value, KOTLIN)),
     }
+}
+
+/// Rounded at one end only names both of that end's corners with the same value.
+fn one_end(said: &str, written: &str) -> String {
+    let (one, other) = if said == "radius-top" {
+        ("topStart", "topEnd")
+    } else {
+        ("bottomStart", "bottomEnd")
+    };
+    format!(".clip(RoundedCornerShape({one} = {written}, {other} = {written}))")
 }
 
 fn modifier_chain(element: &Element) -> Vec<String> {
@@ -529,6 +539,7 @@ fn modifier_chain(element: &Element) -> Vec<String> {
         }
         let written = self::written(&attribute.value);
         out.push(match modifier {
+            "clip" if attribute.name != "radius" => one_end(&attribute.name, &written),
             "clip" => format!(".clip(RoundedCornerShape({written}))"),
             // Compose takes a share of the fill as a Float, and a bare number there is a Double.
             // Compose takes a share of the fill, a fraction and a turn's degrees as Floats, and a

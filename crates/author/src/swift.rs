@@ -337,6 +337,32 @@ fn argument_label(name: &str) -> Option<&'static str> {
 }
 
 /// Every modifier the element carries, in the order a reader reads them back.
+/// Rounded at one end only, which is the shape of anything rising from an edge: the corners it
+/// meets the screen at stay square.
+fn one_end(said: &str, written: &str) -> String {
+    let (one, other) = if said == "radius-top" {
+        ("topLeadingRadius", "topTrailingRadius")
+    } else {
+        ("bottomLeadingRadius", "bottomTrailingRadius")
+    };
+    format!(".clipShape(.rect({one}: {written}, {other}: {written}))")
+}
+
+/// What assistive technology is told about an element, which is said after everything that draws it.
+fn told(element: &Element) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(label) = &element.a11y.label {
+        out.push(format!(".accessibilityLabel({})", value_text(label)));
+    }
+    if let Some(hint) = &element.a11y.hint {
+        out.push(format!(".accessibilityHint({})", value_text(hint)));
+    }
+    if element.a11y.hidden {
+        out.push(".accessibilityHidden(true)".to_owned());
+    }
+    out
+}
+
 fn modifiers(element: &Element) -> Vec<String> {
     let mut out = Vec::new();
     let component = element.kind.primitive().is_none();
@@ -417,6 +443,7 @@ fn modifiers(element: &Element) -> Vec<String> {
             "shadow" => shadowed(element),
             "aspect" => format!(".aspectRatio({written}, contentMode: .fill)"),
             "radius" => format!(".clipShape(.rect(cornerRadius: {written}))"),
+            said @ ("radius-top" | "radius-bottom") => one_end(said, &written),
             "border" => format!(
                 ".weftBorder({written}, {}{})",
                 border_width(element),
@@ -438,15 +465,7 @@ fn modifiers(element: &Element) -> Vec<String> {
         });
     }
     out.retain(|modifier| !modifier.is_empty());
-    if let Some(label) = &element.a11y.label {
-        out.push(format!(".accessibilityLabel({})", value_text(label)));
-    }
-    if let Some(hint) = &element.a11y.hint {
-        out.push(format!(".accessibilityHint({})", value_text(hint)));
-    }
-    if element.a11y.hidden {
-        out.push(".accessibilityHidden(true)".to_owned());
-    }
+    out.extend(told(element));
     if element.a11y.merge_children {
         out.push(".accessibilityElement(children: .combine)".to_owned());
     }

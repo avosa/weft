@@ -826,8 +826,13 @@ impl View<'_> {
     }
 
     fn valued(&self, element: &mut Element, link: &Link) -> Result<(), Diagnostic> {
+        let said = link.arguments.first().map_or("", |node| node.text());
         let name = match link.name.as_str() {
             "alpha" => "opacity",
+            // Rounded at one end only names which end, and names both of that end's corners with
+            // the same value; the first of them says the whole of it.
+            "clip" if said.contains("topStart") => "radius-top",
+            "clip" if said.contains("bottomStart") => "radius-bottom",
             "clip" => "radius",
             "aspectRatio" => "aspect",
             "rotate" => "rotation",

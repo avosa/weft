@@ -36,20 +36,17 @@ for (const { set, directory, name } of found) {
     for (const error of errors) console.error(`${name}: ${error.message}`)
     continue
   }
-  if (!descriptor.scriptSetup) {
-    failed = true
-    console.error(`${name}: no script setup block`)
-    continue
-  }
-
   const id = name.replace(/\.vue$/, '')
   try {
-    const script = compileScript(descriptor, { id })
+    // A component that takes nothing and remembers nothing has no script at all, which is a whole
+    // valid single-file component: Vue refuses an empty `<script setup>`, so Weft writes none.
+    // There is then nothing to compile and nothing to type-check, only a template to parse.
+    const script = descriptor.scriptSetup ? compileScript(descriptor, { id }) : null
     const template = compileTemplate({
       source: descriptor.template?.content ?? '',
       filename: name,
       id,
-      compilerOptions: { bindingMetadata: script.bindings },
+      compilerOptions: { bindingMetadata: script?.bindings },
     })
     if (template.errors.length > 0) {
       failed = true
@@ -57,7 +54,9 @@ for (const { set, directory, name } of found) {
       continue
     }
     // The compiled script is type-checked below, with the host's own stand-in models.
-    await writeFile(join(work, `${set.replace(/\W+/g, '_')}_${id}.ts`), script.content)
+    if (script) {
+      await writeFile(join(work, `${set.replace(/\W+/g, '_')}_${id}.ts`), script.content)
+    }
   } catch (error) {
     failed = true
     console.error(`${name}: ${error instanceof Error ? error.message : String(error)}`)
