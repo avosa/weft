@@ -262,6 +262,14 @@ codes! {
          stagger, a delay and a dwell are design decisions somebody should be able to retune in \
          one file, not arithmetic spread through components.";
 
+    SameArrangementTwice = 506, "another component already draws this arrangement",
+        "Two components in this project draw the same tree: the same elements, nested the same \
+         way, with the same things said around them. One of them is a second definition of the \
+         other under a different name, which is the one duplicate a name can never \
+         show.\n\nDraw the one that already exists, widening it with a property if this use \
+         differs. Where the likeness is genuinely a coincidence, say so in a line above the \
+         component and the check will take your word for it: `// twin of <name>: <why>`.";
+
     // Accessibility.
     MissingAccessibilityLabel = 600, "this control has no accessibility label",
         "An interactive element with no text needs a label, or it is unusable with VoiceOver, \
