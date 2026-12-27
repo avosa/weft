@@ -316,6 +316,10 @@ impl Audit {
 /// it halfway through a conversion.
 /// An animation is not on this list: Weft has motion, and a view that fades something in is still
 /// arrangement. What is here is what a platform draws itself, with no arrangement to share.
+/// How many ready views the report names before it asks for `--every`, which is the same twenty
+/// the repeated-name list stops at.
+const READY_SHOWN: usize = 20;
+
 const FEEL: [(&str, &str); 6] = [
     (
         "a canvas",
@@ -763,6 +767,38 @@ fn say_kinship(found: &Audit, every: bool) {
 
 /// What the audit found, said plainly: the shape of a codebase's UI, what is written twice, what
 /// the platform keeps and what stopped the rest.
+/// The views Weft can carry exactly as they stand, by name. A count of them is a number nobody can
+/// act on: the whole point of saying four views are ready is being able to open those four, so the
+/// next conversion is chosen from the audit rather than guessed at.
+fn say_ready(found: &Audit, every: bool) {
+    let ready = found.ready();
+    if ready.is_empty() {
+        return;
+    }
+    report::done("");
+    report::done(&format!(
+        "{} ready to carry as they stand, which is what `weft import` takes:",
+        ready.len()
+    ));
+    let shown = if every { ready.len() } else { READY_SHOWN };
+    let here = std::env::current_dir().ok();
+    for path in ready.iter().take(shown) {
+        // As a person would type it: a path resolved through the compiler's own directory reads
+        // "weft/../android/..." and cannot be pasted anywhere.
+        let said = here
+            .as_ref()
+            .and_then(|here| path.strip_prefix(here).ok())
+            .unwrap_or(path);
+        report::done(&format!("  {}", said.display()));
+    }
+    if ready.len() > shown {
+        report::done(&format!(
+            "  and {} more; `--every` names them all",
+            ready.len() - shown
+        ));
+    }
+}
+
 fn say(found: &Audit, wanted: &[(PathBuf, String)], every: bool) {
     report::done(&format!(
         "{} files, {} of them views",
@@ -807,6 +843,8 @@ fn say(found: &Audit, wanted: &[(PathBuf, String)], every: bool) {
         "  {:>4}  already Weft     written from a shared source",
         found.of(Kind::Weft)
     ));
+
+    say_ready(found, every);
 
     let repeated = found.written_more_than_once();
     if !repeated.is_empty() {
