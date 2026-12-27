@@ -206,6 +206,14 @@ codes! {
          long after the line that caused it.\n\nThe message names every word the property \
          holds.";
 
+    TokenNamespaceAsType = 312, "this is a set of tokens, not a type a prop can hold",
+        "`WeftColor`, `WeftSpace`, `WeftType` and the rest are sets of tokens — names a value is \
+         chosen from, never types a property is declared as. Read as a type, each becomes a model \
+         the application is expected to provide, and the generated source then names a type nobody \
+         wrote on any platform.\n\nDeclare the property as the kind of value it holds — `Color`, \
+         `WeftLength`, `WeftCorner`, `WeftTextStyle`, `WeftSeconds`, `WeftFill` — and give it a \
+         token from the matching set as its default.";
+
     // Tokens and adapters.
     UnknownToken = 400, "no token has this name",
         "Token names come from the DTCG file named in `[design] tokens`. The message suggests the \

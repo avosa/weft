@@ -88,7 +88,7 @@ impl Session {
             changed: BTreeSet::new(),
         };
         session.read_tokens(report);
-        session.read_adapters();
+        session.read_adapters(report);
         session.read_capabilities(report);
         session.read_sources(report);
         session.check(report);
@@ -114,7 +114,7 @@ impl Session {
         let tokens_before = self.tokens.clone();
 
         self.read_tokens(report);
-        self.read_adapters();
+        self.read_adapters(report);
         self.read_capabilities(report);
         let touched = self.read_sources(report);
         self.check(report);
@@ -175,10 +175,20 @@ impl Session {
         self.tokens = tokens;
     }
 
-    fn read_adapters(&mut self) {
+    fn read_adapters(&mut self, report: &mut Report) {
         let directory = self.weft.path(&self.weft.config.project.adapters);
         let targets: Vec<ir::Target> = self.weft.config.targets().to_vec();
-        let (adapters, _) = Adapters::load(&directory, &targets);
+        let (adapters, diagnostics) = Adapters::load(&directory, &targets);
+        // A diagnostic needs the file it points into, and these are read before any component is.
+        // Said rather than dropped: a file Weft could not read left every component in the project
+        // naming an adapter nothing declared, which is a hundred and fifty errors about the wrong
+        // thing and not one word about the file.
+        if let Ok(entries) = std::fs::read_dir(&directory) {
+            for entry in entries.filter_map(Result::ok) {
+                add_source(report, &entry.path());
+            }
+        }
+        report.extend(diagnostics);
         self.adapters = adapters;
     }
 
