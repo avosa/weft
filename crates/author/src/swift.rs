@@ -484,6 +484,10 @@ fn frame(width: &Width) -> String {
     match width {
         Width::Fit => ".frame(maxWidth: nil)".to_owned(),
         Width::Fill => ".frame(maxWidth: .infinity)".to_owned(),
+        Width::FillWhen { when } => format!(
+            ".frame(maxWidth: {} ? .infinity : nil)",
+            expression(when, SWIFT)
+        ),
         Width::Max { limit } => format!(".frame(maxWidth: {})", emit::number(*limit)),
         Width::GivenMax { value } => format!(".frame(maxWidth: {})", expression(value, SWIFT)),
         Width::Fixed { value } => format!(".frame(width: {})", emit::number(*value)),
@@ -497,6 +501,10 @@ fn frame_height(width: &Width) -> String {
     match width {
         Width::Fit => ".frame(maxHeight: nil)".to_owned(),
         Width::Fill => ".frame(maxHeight: .infinity)".to_owned(),
+        Width::FillWhen { when } => format!(
+            ".frame(maxHeight: {} ? .infinity : nil)",
+            expression(when, SWIFT)
+        ),
         Width::Max { limit } => format!(".frame(maxHeight: {})", emit::number(*limit)),
         Width::GivenMax { value } => format!(".frame(maxHeight: {})", expression(value, SWIFT)),
         Width::Fixed { value } => format!(".frame(height: {})", emit::number(*value)),

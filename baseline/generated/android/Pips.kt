@@ -33,8 +33,11 @@ fun Pips(
         (0 until places).forEach { at ->
             Box(
                 modifier = Modifier
+                    
                     .width(28.dp)
+                        
                     .height(5.dp)
+                        
                     .background(WeftColor.accent),
             ) {
                 Spacer(Modifier.fillMaxSize())

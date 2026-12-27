@@ -10,7 +10,15 @@ const props = defineProps<{
 </script>
 
 <template>
-  <div class="weft-filled weft-vstack" :style="{ 'gap': 'var(--weft-space-sm)', 'padding': 'var(--weft-space-md)', 'background': 'var(--weft-gradient-money)', 'border-radius': 'var(--weft-radius-lg)' }">
+  <div
+    class="weft-filled weft-vstack"
+    :style="{
+      'gap': 'var(--weft-space-sm)',
+      'padding': 'var(--weft-space-md)',
+      'background': 'var(--weft-gradient-money)',
+      'border-radius': 'var(--weft-radius-lg)'
+    }"
+  >
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
       {{ props.title }}
     </span>

@@ -13,10 +13,18 @@ const props = defineProps<{
 
 <template>
   <div class="weft-conditions weft-vstack" :style="{ 'gap': 'var(--weft-space-sm)' }">
-    <span v-if="props.count === 1 && props.live || props.count > 3" class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
+    <span
+      v-if="props.count === 1 && props.live || props.count > 3"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }"
+    >
       busy
     </span>
-    <span v-if="props.note !== undefined" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }">
+    <span
+      v-if="props.note !== undefined"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }"
+    >
       {{ props.note ?? '' }}
     </span>
   </div>

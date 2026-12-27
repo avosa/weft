@@ -488,6 +488,14 @@ fn sized(width: &Width, tall: bool) -> String {
         Width::Fit => String::new(),
         Width::Fill if tall => ".fillMaxHeight()".to_owned(),
         Width::Fill => ".fillMaxWidth()".to_owned(),
+        Width::FillWhen { when } if tall => format!(
+            ".then(if ({}) Modifier.fillMaxHeight() else Modifier)",
+            expression(when, KOTLIN)
+        ),
+        Width::FillWhen { when } => format!(
+            ".then(if ({}) Modifier.fillMaxWidth() else Modifier)",
+            expression(when, KOTLIN)
+        ),
         Width::Max { limit } if tall => format!(".heightIn(max = {}.dp)", emit::number(*limit)),
         Width::Max { limit } => format!(".widthIn(max = {}.dp)", emit::number(*limit)),
         Width::GivenMax { value } if tall => {
@@ -671,6 +679,10 @@ fn value_text(value: &Value) -> String {
         Value::Width { width } => match width {
             Width::Fit => "Modifier".to_owned(),
             Width::Fill => "Modifier.fillMaxWidth()".to_owned(),
+            Width::FillWhen { when } => format!(
+                "if ({}) Modifier.fillMaxWidth() else Modifier",
+                expression(when, KOTLIN)
+            ),
             Width::Max { limit } => format!("Modifier.widthIn(max = {}.dp)", emit::number(*limit)),
             Width::GivenMax { value } => {
                 format!("Modifier.widthIn(max = ({}).dp)", expression(value, KOTLIN))

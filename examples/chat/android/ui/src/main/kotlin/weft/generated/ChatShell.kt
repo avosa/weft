@@ -38,8 +38,11 @@ fun ChatShell(
                 WeftWidthClass.Compact, WeftWidthClass.Medium -> {
                     Column(
                         modifier = Modifier
+                            
                             .fillMaxWidth()
+                                
                             .padding(WeftSpace.lg(weftWidth))
+                                
                             .background(WeftColor.surface),
                         verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
                     ) {
@@ -47,8 +50,15 @@ fun ChatShell(
                         Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
                         Box(
                             modifier = Modifier
+                                
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                .semantics { contentDescription = "Compose" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onCompose() }),
+                                    
+                                .semantics { contentDescription = "Compose" }
+                                .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { onCompose() },
+                                    ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text("New", style = WeftType.headline, color = WeftColor.accent)
@@ -58,8 +68,11 @@ fun ChatShell(
                 WeftWidthClass.Expanded, WeftWidthClass.Large, WeftWidthClass.Xlarge -> {
                     Row(
                         modifier = Modifier
+                            
                             .fillMaxWidth()
+                                
                             .padding(WeftSpace.xl(weftWidth))
+                                
                             .background(WeftColor.surface),
                         horizontalArrangement = Arrangement.spacedBy(WeftSpace.lg(weftWidth)),
                     ) {
@@ -74,8 +87,15 @@ fun ChatShell(
                             )
                             Box(
                                 modifier = Modifier
+                                    
                                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                    .semantics { contentDescription = "Compose" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onCompose() }),
+                                        
+                                    .semantics { contentDescription = "Compose" }
+                                    .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { onCompose() },
+                                        ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text("New", style = WeftType.headline, color = WeftColor.accent)

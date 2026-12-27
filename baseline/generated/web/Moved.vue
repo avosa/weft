@@ -14,7 +14,13 @@ const props = withDefaults(defineProps<{
 
 <template>
   <div class="weft-moved weft-vstack" :style="{ 'transition': 'all var(--weft-duration-liquid) ease' }">
-    <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': props.chosen ? 'var(--weft-color-accent)' : 'var(--weft-color-ink)' }">
+    <span
+      class="weft-text"
+      :style="{
+        'font': 'var(--weft-type-body)',
+        'color': props.chosen ? 'var(--weft-color-accent)' : 'var(--weft-color-ink)'
+      }"
+    >
       {{ props.said }}
     </span>
   </div>

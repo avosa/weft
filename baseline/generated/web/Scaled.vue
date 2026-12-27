@@ -14,7 +14,15 @@ const breath = useWeftLoop('var(--weft-duration-settle)', 'back')
 </script>
 
 <template>
-  <span class="weft-scaled weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-accent)', 'transform': `scale(${1 - breath * 0.2})`, 'opacity': 1 - breath * 0.45 }">
+  <span
+    class="weft-scaled weft-text"
+    :style="{
+      'font': 'var(--weft-type-body)',
+      'color': 'var(--weft-color-accent)',
+      'transform': `scale(${1 - breath * 0.2})`,
+      'opacity': 1 - breath * 0.45
+    }"
+  >
     {{ props.said }}
   </span>
 </template>

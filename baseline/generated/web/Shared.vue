@@ -11,7 +11,17 @@ const out = useWeftLoop('var(--weft-duration-settle)', 'over', 0, 0.33)
 </script>
 
 <template>
-  <div class="weft-shared weft-vstack" :style="{ 'width': '40px', 'height': '40px', 'background': 'var(--weft-color-accent)', 'border-radius': 'var(--weft-radius-pill)', 'opacity': 1 - out, 'transform': `scale(${1 + out * 2.4})` }">
+  <div
+    class="weft-shared weft-vstack"
+    :style="{
+      'width': '40px',
+      'height': '40px',
+      'background': 'var(--weft-color-accent)',
+      'border-radius': 'var(--weft-radius-pill)',
+      'opacity': 1 - out,
+      'transform': `scale(${1 + out * 2.4})`
+    }"
+  >
     <div class="weft-spacer" />
   </div>
 </template>

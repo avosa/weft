@@ -306,15 +306,21 @@ impl SwiftUi {
         for slot in &slots {
             arguments.push(format!("{slot}: {{ EmptyView() }}"));
         }
-        w.block(format!("extension {name} where {bound} {{"), "}", |w| {
-            // A component with many props runs past what any of these apps lint at, so the
-            // signature and the call it forwards take one parameter to a line.
-            wrap::parameters(w, "init(", &parameters, ") {");
-            w.indented(|w| {
-                wrap::parameters(w, "self.init(", &arguments, &tail);
-            });
-            w.line("}");
-        });
+        wrap::clause(
+            w,
+            &format!("extension {name}"),
+            &format!("where {bound}"),
+            "{",
+            |w| {
+                // A component with many props runs past what any of these apps lint at, so the
+                // signature and the call it forwards take one parameter to a line.
+                wrap::parameters(w, "init(", &parameters, ") {");
+                w.indented(|w| {
+                    wrap::parameters(w, "self.init(", &arguments, &tail);
+                });
+                w.line("}");
+            },
+        );
     }
 
     /// Local state and derived values.
@@ -402,8 +408,9 @@ impl SwiftUi {
                 };
                 w.block(".onAppear {", "}", |w| {
                     w.line("guard !weftStillPreferred else { return }");
-                    w.block(
-                        format!(
+                    wrap::block(
+                        w,
+                        &format!(
                             "withAnimation({}{}) {{",
                             swift_turn(*turning, &expr::write(duration)),
                             // A share of the turn, worked out in this platform's own unit: a

@@ -25,7 +25,13 @@ public struct WeftTextStyle: Sendable {
     public let lineHeight: CGFloat?
     public let tracking: CGFloat?
 
-    public init(family: String? = nil, size: CGFloat, weight: Font.Weight, lineHeight: CGFloat? = nil, tracking: CGFloat? = nil) {
+    public init(
+        family: String? = nil,
+        size: CGFloat,
+        weight: Font.Weight,
+        lineHeight: CGFloat? = nil,
+        tracking: CGFloat? = nil
+    ) {
         self.family = family
         self.size = size
         self.weight = weight

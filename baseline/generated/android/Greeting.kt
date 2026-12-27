@@ -34,8 +34,11 @@ fun Greeting(
     WeftWidthReader { weftWidth ->
         Column(
             modifier = modifier
+                
                 .fillMaxWidth()
+                    
                 .padding(WeftSpace.lg(weftWidth))
+                    
                 .background(WeftColor.surface),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
         ) {
@@ -43,8 +46,15 @@ fun Greeting(
             Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
             Box(
                 modifier = Modifier
+                    
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .semantics { contentDescription = "Open" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onOpen() }),
+                        
+                    .semantics { contentDescription = "Open" }
+                    .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onOpen() },
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Open", style = WeftType.headline, color = WeftColor.accent)

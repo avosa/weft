@@ -40,7 +40,9 @@ fun Scaled(
         style = WeftType.body,
         color = WeftColor.accent,
         modifier = modifier
+            
             .scale((1 - breath * 0.2).toFloat())
+                
             .alpha((1 - breath * 0.45).toFloat()),
     )
 }

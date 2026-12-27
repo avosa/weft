@@ -3,6 +3,10 @@
 package androidx.compose.ui
 
 interface Modifier {
+    // The real one chains a modifier onto another, which is how a modifier chosen by a condition
+    // joins the chain: `.then(if (even) Modifier.fillMaxWidth() else Modifier)`.
+    fun then(other: Modifier): Modifier = other
+
     companion object : Modifier
 }
 

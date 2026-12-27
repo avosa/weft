@@ -19,20 +19,45 @@ const weftWidth = useWeftWidth()
 </script>
 
 <template>
-  <div class="weft-gallery weft-scroll" :style="{ 'gap': 'var(--weft-space-md)', 'padding': 'var(--weft-space-lg)', 'background': 'var(--weft-color-surface)', 'width': '100%' }">
+  <div
+    class="weft-gallery weft-scroll"
+    :style="{
+      'gap': 'var(--weft-space-md)',
+      'padding': 'var(--weft-space-lg)',
+      'background': 'var(--weft-color-surface)',
+      'width': '100%'
+    }"
+  >
     <div class="weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)', 'align-items': 'center' }">
-      <img class="weft-image" :src="props.url" :style="{ 'object-fit': 'cover', 'aspect-ratio': 1.78, 'border-radius': 'var(--weft-radius-md)' }" aria-hidden="true" />
+      <img
+        class="weft-image"
+        :src="props.url"
+        :style="{ 'object-fit': 'cover', 'aspect-ratio': 1.78, 'border-radius': 'var(--weft-radius-md)' }"
+        aria-hidden="true"
+      />
       <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)', 'width': '100%', 'max-width': '320px' }">
-        <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)', '--weft-line-limit': 1 }">
+        <span
+          class="weft-text"
+          :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)', '--weft-line-limit': 1 }"
+        >
           {{ props.title }}
         </span>
-        <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)', 'opacity': 0.8 }">
+        <span
+          class="weft-text"
+          :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)', 'opacity': 0.8 }"
+        >
           {{ props.note }}
         </span>
       </div>
       <img class="weft-image" src="star" :style="{ 'object-fit': 'contain' }" aria-hidden="true" />
       <div class="weft-spacer" />
-      <button class="weft-button" type="button" @click="emit('pick')" aria-label="Pick" aria-description="Shows the detail">
+      <button
+        class="weft-button"
+        type="button"
+        @click="emit('pick')"
+        aria-label="Pick"
+        aria-description="Shows the detail"
+      >
         <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-accent)' }">
           Pick
         </span>
@@ -40,10 +65,18 @@ const weftWidth = useWeftWidth()
     </div>
     <hr class="weft-divider" />
     <div class="weft-zstack" :style="{ 'align-items': 'center', 'width': '120px' }">
-      <span v-if="props.shown" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+      <span
+        v-if="props.shown"
+        class="weft-text"
+        :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }"
+      >
         shown
       </span>
-      <span v-else class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }">
+      <span
+        v-else
+        class="weft-text"
+        :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }"
+      >
         hidden
       </span>
     </div>

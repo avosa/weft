@@ -51,16 +51,30 @@ fun Signature(
         }
         Box(
             modifier = Modifier
+                
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .semantics { contentDescription = "Toggle" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { expanded = !expanded }),
+                    
+                .semantics { contentDescription = "Toggle" }
+                .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { expanded = !expanded },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Text("More", style = WeftType.body, color = WeftColor.accent)
         }
         Box(
             modifier = Modifier
+                
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .semantics { contentDescription = "Close" }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onClose() }),
+                    
+                .semantics { contentDescription = "Close" }
+                .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onClose() },
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             Text("Close", style = WeftType.body, color = WeftColor.accent)
@@ -74,7 +88,15 @@ fun Signature(
 @Composable
 private fun SignatureCompactLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 
@@ -82,7 +104,15 @@ private fun SignatureCompactLightPreview() {
 @Composable
 private fun SignatureCompactDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 
@@ -90,7 +120,15 @@ private fun SignatureCompactDarkPreview() {
 @Composable
 private fun SignatureMediumLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 
@@ -98,7 +136,15 @@ private fun SignatureMediumLightPreview() {
 @Composable
 private fun SignatureMediumDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 
@@ -106,7 +152,15 @@ private fun SignatureMediumDarkPreview() {
 @Composable
 private fun SignatureExpandedLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 
@@ -114,7 +168,15 @@ private fun SignatureExpandedLightPreview() {
 @Composable
 private fun SignatureExpandedDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 
@@ -122,7 +184,15 @@ private fun SignatureExpandedDarkPreview() {
 @Composable
 private fun SignatureLargeLightPreview() {
     WeftTheme(dark = false) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 
@@ -130,7 +200,15 @@ private fun SignatureLargeLightPreview() {
 @Composable
 private fun SignatureLargeDarkPreview() {
     WeftTheme(dark = true) {
-        Signature(title = "Preview", count = 3, ratio = 1.0, live = true, names = emptyList(), size = "small", compact = true)
+        Signature(
+            title = "Preview",
+            count = 3,
+            ratio = 1.0,
+            live = true,
+            names = emptyList(),
+            size = "small",
+            compact = true,
+        )
     }
 }
 

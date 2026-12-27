@@ -30,7 +30,13 @@ public enum WeftWidthClass: Int, CaseIterable, Sendable {
 
     /// The value written for this class, or the nearest smaller one that has a value. A value
     /// written only for a wide class still draws on a phone rather than vanishing.
-    public func pick<T>(compact: T? = nil, medium: T? = nil, expanded: T? = nil, large: T? = nil, xlarge: T? = nil) -> T {
+    public func pick<T>(
+        compact: T? = nil,
+        medium: T? = nil,
+        expanded: T? = nil,
+        large: T? = nil,
+        xlarge: T? = nil
+    ) -> T {
         let values: [(WeftWidthClass, T?)] = [
             (.compact, compact),
             (.medium, medium),

@@ -4,7 +4,15 @@
   Weft IR 1. Run `weft build` to regenerate.
 -->
 <template>
-  <div class="weft-panelled weft-vstack" :style="{ 'width': '100%', 'height': '200px', 'background': 'var(--weft-color-ink)', 'border-radius': `${'var(--weft-radius-lg)'} ${'var(--weft-radius-lg)'} 0 0` }">
+  <div
+    class="weft-panelled weft-vstack"
+    :style="{
+      'width': '100%',
+      'height': '200px',
+      'background': 'var(--weft-color-ink)',
+      'border-radius': `${'var(--weft-radius-lg)'} ${'var(--weft-radius-lg)'} 0 0`
+    }"
+  >
     <div class="weft-spacer" />
   </div>
 </template>

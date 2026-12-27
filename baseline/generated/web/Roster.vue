@@ -17,15 +17,29 @@ const expanded = ref(false)
 </script>
 
 <template>
-  <div class="weft-roster weft-vstack" :style="{ 'gap': 'var(--weft-space-sm)', 'background': 'var(--weft-color-surface)' }">
-    <span v-if="props.total === 0" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }">
+  <div
+    class="weft-roster weft-vstack"
+    :style="{ 'gap': 'var(--weft-space-sm)', 'background': 'var(--weft-color-surface)' }"
+  >
+    <span
+      v-if="props.total === 0"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)' }"
+    >
       None yet
     </span>
     <span v-else class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
       {{ props.total }}
     </span>
     <div class="weft-list">
-      <button v-for="name in props.names" :key="name" class="weft-button" type="button" @click="emit('pick', name)" :aria-label="name">
+      <button
+        v-for="name in props.names"
+        :key="name"
+        class="weft-button"
+        type="button"
+        @click="emit('pick', name)"
+        :aria-label="name"
+      >
         <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
           {{ name }}
         </span>

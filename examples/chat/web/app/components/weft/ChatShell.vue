@@ -18,7 +18,16 @@ const weftWindowWidth = useWeftWindowWidth()
 </script>
 
 <template>
-  <div v-if="weftWindowWidth === 'compact' || weftWindowWidth === 'medium'" class="weft-vstack" :style="{ 'gap': 'var(--weft-space-md)', 'padding': 'var(--weft-space-lg)', 'background': 'var(--weft-color-surface)', 'width': '100%' }">
+  <div
+    v-if="weftWindowWidth === 'compact' || weftWindowWidth === 'medium'"
+    class="weft-vstack"
+    :style="{
+      'gap': 'var(--weft-space-md)',
+      'padding': 'var(--weft-space-lg)',
+      'background': 'var(--weft-color-surface)',
+      'width': '100%'
+    }"
+  >
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
       {{ props.title }}
     </span>
@@ -31,7 +40,16 @@ const weftWindowWidth = useWeftWindowWidth()
       </span>
     </button>
   </div>
-  <div v-if="weftWindowWidth === 'expanded' || weftWindowWidth === 'large' || weftWindowWidth === 'xlarge'" class="weft-hstack" :style="{ 'gap': 'var(--weft-space-lg)', 'padding': 'var(--weft-space-xl)', 'background': 'var(--weft-color-surface)', 'width': '100%' }">
+  <div
+    v-if="weftWindowWidth === 'expanded' || weftWindowWidth === 'large' || weftWindowWidth === 'xlarge'"
+    class="weft-hstack"
+    :style="{
+      'gap': 'var(--weft-space-lg)',
+      'padding': 'var(--weft-space-xl)',
+      'background': 'var(--weft-color-surface)',
+      'width': '100%'
+    }"
+  >
     <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-sm)', 'width': '100%', 'max-width': '320px' }">
       <span class="weft-text" :style="{ 'font': 'var(--weft-type-largeTitle)', 'color': 'var(--weft-color-ink)' }">
         {{ props.title }}

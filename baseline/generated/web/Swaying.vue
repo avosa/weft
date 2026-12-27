@@ -11,7 +11,16 @@ const breath = useWeftLoop('var(--weft-duration-quick)', 'back')
 </script>
 
 <template>
-  <div class="weft-swaying weft-vstack" :style="{ 'width': '100%', 'background': 'var(--weft-color-accent)', 'opacity': 1 - breath * 0.6, 'border-radius': 'var(--weft-radius-pill)' }" aria-hidden="true">
+  <div
+    class="weft-swaying weft-vstack"
+    :style="{
+      'width': '100%',
+      'background': 'var(--weft-color-accent)',
+      'opacity': 1 - breath * 0.6,
+      'border-radius': 'var(--weft-radius-pill)'
+    }"
+    aria-hidden="true"
+  >
     <div class="weft-spacer" />
   </div>
 </template>

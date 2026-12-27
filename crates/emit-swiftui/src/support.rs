@@ -437,8 +437,9 @@ fn width_class(w: &mut Writer) {
                 .into_iter()
                 .map(|class| format!("{}: T? = nil", class.as_str()))
                 .collect();
-            w.block(
-                format!("public func pick<T>({}) -> T {{", parameters.join(", ")),
+            crate::wrap::block(
+                w,
+                &format!("public func pick<T>({}) -> T {{", parameters.join(", ")),
                 "}",
                 |w| {
                     w.line("let values: [(WeftWidthClass, T?)] = [");
@@ -620,7 +621,8 @@ fn text_style(w: &mut Writer) {
         w.line("public let lineHeight: CGFloat?");
         w.line("public let tracking: CGFloat?");
         w.blank();
-        w.block(
+        crate::wrap::block(
+            w,
             "public init(family: String? = nil, size: CGFloat, weight: Font.Weight, \
              lineHeight: CGFloat? = nil, tracking: CGFloat? = nil) {",
             "}",

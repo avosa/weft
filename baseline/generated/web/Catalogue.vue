@@ -13,8 +13,18 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="weft-catalogue weft-grid" :style="{ '--weft-columns': 4, 'gap': 'var(--weft-space-xs)', 'width': '100%' }">
-    <button v-for="name in props.names" :key="name" class="weft-button" type="button" @click="emit('pick', name)" :aria-label="name">
+  <div
+    class="weft-catalogue weft-grid"
+    :style="{ '--weft-columns': 4, 'gap': 'var(--weft-space-xs)', 'width': '100%' }"
+  >
+    <button
+      v-for="name in props.names"
+      :key="name"
+      class="weft-button"
+      type="button"
+      @click="emit('pick', name)"
+      :aria-label="name"
+    >
       <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
         {{ name }}
       </span>

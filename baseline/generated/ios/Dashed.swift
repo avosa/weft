@@ -18,7 +18,10 @@ struct Dashed: View {
             .frame(maxWidth: .infinity)
             .padding(WeftSpace.md)
             .clipShape(.rect(cornerRadius: WeftRadius.lg))
-            .overlay(RoundedRectangle(cornerRadius: WeftRadius.lg).stroke(WeftColor.border, style: StrokeStyle(lineWidth: 1, dash: [6])))
+            .overlay(
+                RoundedRectangle(cornerRadius: WeftRadius.lg)
+                    .stroke(WeftColor.border, style: StrokeStyle(lineWidth: 1, dash: [6]))
+            )
     }
 }
 

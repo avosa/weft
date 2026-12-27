@@ -14,7 +14,12 @@ const props = withDefaults(defineProps<{
 
 <template>
   <div class="weft-listing weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)' }" :aria-label="props.label">
-    <span v-for="name in props.names" :key="name" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+    <span
+      v-for="name in props.names"
+      :key="name"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }"
+    >
       {{ name }}
     </span>
   </div>

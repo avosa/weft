@@ -62,6 +62,12 @@ its own needs a label, and an image is either described or marked decorative.
 Widths: `width="fit"`, `"fill"`, `"max(600)"` or `"fixed(44)"`. A fixed width above 360 is an
 error, because it stops adapting at exactly the point a tablet begins.
 
+`"fillWhen(even)"` is a width said with a condition: the element fills its parent where the
+condition holds and takes the width of what is inside it where it does not — a word in a row that
+shares its width evenly, and the same word in a row that hugs its words. A condition between filling
+and a *figure* is `E0507` instead: each platform spells "no cap" its own way, so the two shapes are
+written as two branches.
+
 ## Expressions
 
 Literals, names, properties, indexing, arithmetic, comparison, logic, `??`, the conditional

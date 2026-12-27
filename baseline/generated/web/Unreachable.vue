@@ -14,7 +14,15 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <button class="weft-unreachable weft-button" type="button" @click="emit('take')" :disabled="props.taken" :aria-disabled="props.taken" :style="{ 'pointer-events': props.taken ? 'none' : 'auto', 'opacity': props.taken ? 0.5 : 1 }" :aria-label="props.name">
+  <button
+    class="weft-unreachable weft-button"
+    type="button"
+    @click="emit('take')"
+    :disabled="props.taken"
+    :aria-disabled="props.taken"
+    :style="{ 'pointer-events': props.taken ? 'none' : 'auto', 'opacity': props.taken ? 0.5 : 1 }"
+    :aria-label="props.name"
+  >
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
       {{ props.name }}
     </span>

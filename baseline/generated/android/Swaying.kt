@@ -44,10 +44,15 @@ fun Swaying(
 
     Column(
         modifier = modifier
+            
             .fillMaxWidth()
+                
             .background(WeftColor.accent)
+                
             .clip(RoundedCornerShape(WeftRadius.pill))
+                
             .alpha((1 - breath * 0.6).toFloat())
+                
             .clearAndSetSemantics {},
     ) {
         Spacer(Modifier.weight(1f))

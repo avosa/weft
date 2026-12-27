@@ -14,14 +14,28 @@ const weftWidth = useWeftWidth()
 </script>
 
 <template>
-  <div class="weft-panel weft-vstack" :style="{ 'gap': weftPick({ compact: 'var(--weft-space-sm)', expanded: 'var(--weft-space-lg)' }, weftWidth), 'background': 'var(--weft-color-surface)' }">
+  <div
+    class="weft-panel weft-vstack"
+    :style="{
+      'gap': weftPick({ compact: 'var(--weft-space-sm)', expanded: 'var(--weft-space-lg)' }, weftWidth),
+      'background': 'var(--weft-color-surface)'
+    }"
+  >
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
       {{ props.title }}
     </span>
-    <span v-if="weftWidth === 'compact' || weftWidth === 'medium'" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)', '--weft-line-limit': 2 }">
+    <span
+      v-if="weftWidth === 'compact' || weftWidth === 'medium'"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-inkMuted)', '--weft-line-limit': 2 }"
+    >
       {{ props.detail }}
     </span>
-    <span v-if="weftWidth === 'expanded' || weftWidth === 'large' || weftWidth === 'xlarge'" class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+    <span
+      v-if="weftWidth === 'expanded' || weftWidth === 'large' || weftWidth === 'xlarge'"
+      class="weft-text"
+      :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }"
+    >
       {{ props.detail }}
     </span>
   </div>

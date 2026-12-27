@@ -11,10 +11,30 @@ const props = defineProps<{
 
 <template>
   <div class="weft-fanned weft-zstack" :style="{ 'width': '88px', 'height': '88px' }">
-    <div class="weft-zstack" :style="{ 'width': '88px', 'height': '88px', 'background': 'var(--weft-color-surfaceRaised)', 'border-radius': 'var(--weft-radius-lg)', 'transform': 'translate(-10px, -6px) rotate(-9deg)' }">
+    <div
+      class="weft-zstack"
+      :style="{
+        'width': '88px',
+        'height': '88px',
+        'background': 'var(--weft-color-surfaceRaised)',
+        'border-radius': 'var(--weft-radius-lg)',
+        'transform': 'translate(-10px, -6px) rotate(-9deg)'
+      }"
+    >
       <div class="weft-spacer" />
     </div>
-    <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-onAccent)', 'width': '88px', 'height': '88px', 'background': 'var(--weft-color-accent)', 'border-radius': 'var(--weft-radius-lg)', 'box-shadow': '0 0 11px var(--weft-color-accent)' }">
+    <span
+      class="weft-text"
+      :style="{
+        'font': 'var(--weft-type-headline)',
+        'color': 'var(--weft-color-onAccent)',
+        'width': '88px',
+        'height': '88px',
+        'background': 'var(--weft-color-accent)',
+        'border-radius': 'var(--weft-radius-lg)',
+        'box-shadow': '0 0 11px var(--weft-color-accent)'
+      }"
+    >
       {{ props.count }}
     </span>
   </div>

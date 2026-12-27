@@ -28,8 +28,11 @@ fun Capped(
 ) {
     Column(
         modifier = modifier
+            
             .fillMaxWidth()
+                
             .heightIn(max = (screen * cap).dp)
+                
             .background(WeftColor.ink),
     ) {
         Spacer(Modifier.weight(1f))

@@ -28,9 +28,13 @@ fun Panelled(
 ) {
     Column(
         modifier = modifier
+            
             .fillMaxWidth()
+                
             .height(200.dp)
+                
             .background(WeftColor.ink)
+                
             .clip(RoundedCornerShape(topStart = WeftRadius.lg, topEnd = WeftRadius.lg)),
     ) {
         Spacer(Modifier.weight(1f))

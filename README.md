@@ -65,8 +65,8 @@ new source, removes the old one, and refuses anything that would not survive the
 
 Every diagnostic names the line, explains the rule in plain English and suggests the fix.
 
-```
-$ weft explain E0200
+```sh
+weft explain E0200
 ```
 
 ## Day one

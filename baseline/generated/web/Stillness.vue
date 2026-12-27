@@ -15,8 +15,17 @@ const weftStillPreferred = useWeftStillPreferred()
 </script>
 
 <template>
-  <div class="weft-stillness weft-vstack" :style="{ 'transition': `all ${weftStillPreferred ? 'var(--weft-duration-quick)' : 'var(--weft-duration-settle)'} ease` }">
-    <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': props.chosen ? 'var(--weft-color-accent)' : 'var(--weft-color-ink)' }">
+  <div
+    class="weft-stillness weft-vstack"
+    :style="{ 'transition': `all ${weftStillPreferred ? 'var(--weft-duration-quick)' : 'var(--weft-duration-settle)'} ease` }"
+  >
+    <span
+      class="weft-text"
+      :style="{
+        'font': 'var(--weft-type-body)',
+        'color': props.chosen ? 'var(--weft-color-accent)' : 'var(--weft-color-ink)'
+      }"
+    >
       {{ props.said }}
     </span>
   </div>

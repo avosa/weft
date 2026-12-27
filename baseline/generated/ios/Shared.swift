@@ -21,7 +21,11 @@ struct Shared: View {
             .scaleEffect(1 + out * 2.4)
         .onAppear {
             guard !weftStillPreferred else { return }
-            withAnimation(.linear(duration: WeftDuration.settle).repeatForever(autoreverses: false).delay(WeftDuration.settle * 0.33)) {
+            withAnimation(
+                .linear(duration: WeftDuration.settle)
+                    .repeatForever(autoreverses: false)
+                    .delay(WeftDuration.settle * 0.33)
+            ) {
                 out = 1
             }
         }

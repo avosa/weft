@@ -23,7 +23,8 @@ fun Triple(
     Text(
         word,
         style = WeftType.body,
-        color = if (won) WeftColor.ink else (if (chosen) WeftColor.inkMuted else WeftColor.surface),
+        color = if (won) WeftColor
+            .ink else (if (chosen) WeftColor.inkMuted else WeftColor.surface),
     )
 }
 

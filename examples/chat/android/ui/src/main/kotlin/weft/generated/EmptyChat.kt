@@ -37,8 +37,11 @@ fun EmptyChat(
     WeftWidthReader { weftWidth ->
         Column(
             modifier = modifier
+                
                 .fillMaxWidth()
+                    
                 .padding(WeftSpace.xl(weftWidth))
+                    
                 .background(WeftColor.surface),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
         ) {
@@ -49,8 +52,15 @@ fun EmptyChat(
             Text(t("chat.nothing.here.yet"), style = WeftType.footnote, color = WeftColor.inkMuted)
             Box(
                 modifier = Modifier
+                    
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .semantics { contentDescription = action }.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { onStart() }),
+                        
+                    .semantics { contentDescription = action }
+                    .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onStart() },
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(action, style = WeftType.headline, color = WeftColor.onAccent)

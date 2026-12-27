@@ -43,9 +43,13 @@ fun Turning(
 
     Column(
         modifier = modifier
+            
             .fillMaxWidth()
+                
             .background(WeftColor.surface)
+                
             .clip(RoundedCornerShape(corner))
+                
             .alpha((0.4 + phase * 0.3).toFloat()),
     ) {
         Spacer(Modifier.weight(1f))

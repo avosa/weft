@@ -155,6 +155,16 @@ pub enum Width {
     Fit,
     /// As wide as its parent allows.
     Fill,
+    /// As wide as its parent allows where a condition holds, and as wide as its content where it
+    /// does not.
+    ///
+    /// A word in a row that shares its width evenly fills; the same word in a row that hugs its
+    /// words does not. Every platform writes this one: a conditional maximum on iOS, a modifier
+    /// chosen on Android, a grow that is on or off on the web.
+    FillWhen {
+        /// What says it fills.
+        when: Box<crate::expr::Expr>,
+    },
     /// As wide as its parent allows, up to a limit.
     Max {
         /// The limit, in density-independent units.

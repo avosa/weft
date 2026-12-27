@@ -17,7 +17,15 @@ const weftWidth = useWeftWidth()
 </script>
 
 <template>
-  <div class="weft-greeting weft-vstack" :style="{ 'gap': 'var(--weft-space-md)', 'padding': 'var(--weft-space-lg)', 'background': 'var(--weft-color-surface)', 'width': '100%' }">
+  <div
+    class="weft-greeting weft-vstack"
+    :style="{
+      'gap': 'var(--weft-space-md)',
+      'padding': 'var(--weft-space-lg)',
+      'background': 'var(--weft-color-surface)',
+      'width': '100%'
+    }"
+  >
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
       Hello {{ props.title }}, welcome
     </span>
