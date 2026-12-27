@@ -271,7 +271,7 @@ fn turning(w: &mut Writer) {
     );
     w.block(
         "export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | \
-         'once' = 'over', after: string | number = 0): Ref<number> {",
+         'once' = 'over', after: string | number = 0, share = 0): Ref<number> {",
         "}",
         |w| {
             w.line("const turn = ref(0)");
@@ -317,6 +317,9 @@ fn turning(w: &mut Writer) {
                     "waited = typeof after === 'number' ? after * 1000 : \
                      weftMilliseconds(after)",
                 );
+                // A share of the turn rather than a length: only the page knows how many
+                // milliseconds a custom property resolves to, so the share is taken here.
+                w.line("if (share !== 0) waited = length * share");
                 w.line("frame = requestAnimationFrame(step)");
             });
             w.blank();

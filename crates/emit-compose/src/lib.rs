@@ -249,11 +249,18 @@ impl Compose {
                 duration,
                 turning,
                 after,
+                share,
                 ..
             } = &state.initial
             {
                 let span = expr::write(duration);
-                let waited = after.as_ref().map(|after| expr::write(after));
+                // A share of the turn, worked out in this platform's own unit: a duration here is
+                // already whole milliseconds, so the share multiplies it.
+                let waited = after.as_ref().map(|after| expr::write(after)).or_else(|| {
+                    share
+                        .as_ref()
+                        .map(|share| format!("({span}) * ({})", expr::write(share)))
+                });
                 // A value that goes once is an ordinary animation settling at its end; one that
                 // keeps going is the endless transition, restarting or reversing.
                 if *turning == ir::Turning::Once {

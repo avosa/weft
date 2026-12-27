@@ -508,11 +508,37 @@ fn read_loop(
             return;
         }
     };
-    // After how long one turn takes comes how long it waits before the first one.
+    // After how long one turn takes comes how long it waits before the first one, or how far into
+    // its own turn it starts as a share of that turn. TypeScript has no argument labels, so a share
+    // is written as the one thing it could be: `weftLoop(duration.ripple, { share: 0.33 })`.
     let mut after = None;
+    let mut share = None;
     if let Some(held) = call.arguments.get(1).and_then(|a| a.as_expression()) {
+        let shared = match held {
+            ast::Expression::ObjectExpression(object) => {
+                object
+                    .properties
+                    .iter()
+                    .find_map(|property| match property {
+                        ast::ObjectPropertyKind::ObjectProperty(one)
+                            if one
+                                .key
+                                .static_name()
+                                .is_some_and(|held| held.as_str() == Some("share")) =>
+                        {
+                            Some(&one.value)
+                        }
+                        _ => None,
+                    })
+            }
+            _ => None,
+        };
+        let (held, into) = match shared {
+            Some(value) => (value, &mut share),
+            None => (held, &mut after),
+        };
         match expr::lower_parsed(held, "", span, &script.scope, path) {
-            Ok(waited) => after = Some(Box::new(waited)),
+            Ok(value) => *into = Some(Box::new(value)),
             Err(problem) => {
                 report.push(problem);
                 return;
@@ -531,6 +557,7 @@ fn read_loop(
             duration: Box::new(duration),
             turning,
             after,
+            share,
             span,
         },
         span,

@@ -1,18 +1,19 @@
 import SwiftUI
 
-/// A bar that fills a share of what holds it. The share is a width rather than a drawing, so no
-/// platform measures anything: each says a fraction of the parent in its own words.
+/// A ring that leaves and fades, starting a third of the way into its own turn so three of them
+/// read as sound going out rather than one ring blinking.
 struct Shared: WeftComponent {
-  let share: Double
-  let label: String
+  @State private var out = weftLoop(WeftDuration.settle, share: 0.33)
 
   var body: some View {
-    ZStack {
+    VStack {
       Spacer()
     }
-      .frame(height: 8)
-      .containerRelativeFrame(.horizontal) { length, _ in length * share }
-      .background(WeftColor.surface)
-      .accessibilityLabel(label)
+      .frame(width: 40)
+      .frame(height: 40)
+      .background(WeftColor.accent)
+      .clipShape(RoundedRectangle(cornerRadius: WeftRadius.pill))
+      .opacity(1.0 - out)
+      .scaleEffect(1.0 + out * 2.4)
   }
 }

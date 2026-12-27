@@ -248,12 +248,17 @@ impl Vue {
                 duration,
                 turning,
                 after,
+                share,
                 ..
             } = &state.initial
             {
-                let waited = match after {
-                    Some(after) => format!(", {}", expr::write(after)),
-                    None => String::new(),
+                // A share of the turn is handed over as a share: only the page knows how many
+                // milliseconds a custom property resolves to, so only the page can take a third
+                // of it. Multiplying here would multiply the property's name.
+                let waited = match (after, share) {
+                    (Some(after), _) => format!(", {}", expr::write(after)),
+                    (None, Some(share)) => format!(", 0, {}", expr::write(share)),
+                    (None, None) => String::new(),
                 };
                 w.line(format!(
                     "const {} = useWeftLoop({}, '{}'{waited})",

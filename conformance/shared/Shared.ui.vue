@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// A bar that fills a share of what holds it. The share is a width rather than a drawing, so no
-// platform measures anything: each says a fraction of the parent in its own words.
-const props = defineProps<{ share: number; label: string }>()
+// A ring that leaves and fades, starting a third of the way into its own turn so three of them
+// read as sound going out rather than one ring blinking.
+const out = weftLoop(duration.settle, { share: 0.33 })
 </script>
 
 <template>
-  <ZStack height="fixed(8)" :width-share="share" :background="color.surface" :a11y-label="label">
+  <VStack width="fixed(40)" height="fixed(40)" :background="color.accent" :radius="radius.pill" :opacity="1.0 - out" :scale="1.0 + out * 2.4">
     <Spacer />
-  </ZStack>
+  </VStack>
 </template>

@@ -394,6 +394,7 @@ impl SwiftUi {
                     duration,
                     turning,
                     after,
+                    share,
                     ..
                 } = &state.initial
                 else {
@@ -405,9 +406,16 @@ impl SwiftUi {
                         format!(
                             "withAnimation({}{}) {{",
                             swift_turn(*turning, &expr::write(duration)),
-                            match after {
-                                Some(after) => format!(".delay({})", expr::write(after)),
-                                None => String::new(),
+                            // A share of the turn, worked out in this platform's own unit: a
+                            // duration here is already seconds, so the share multiplies it.
+                            match (after, share) {
+                                (Some(after), _) => format!(".delay({})", expr::write(after)),
+                                (None, Some(share)) => format!(
+                                    ".delay({} * {})",
+                                    expr::write(duration),
+                                    expr::write(share)
+                                ),
+                                (None, None) => String::new(),
                             }
                         ),
                         "}",
