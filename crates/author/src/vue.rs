@@ -312,7 +312,11 @@ fn width(width: &Width) -> String {
 /// The accessibility attributes, in the order a reader reads them.
 fn a11y(element: &Element) -> Vec<(String, String)> {
     let mut out = Vec::new();
-    for (name, value) in [("label", &element.a11y.label), ("hint", &element.a11y.hint)] {
+    for (name, value) in [
+        ("label", &element.a11y.label),
+        ("hint", &element.a11y.hint),
+        ("value", &element.a11y.value),
+    ] {
         let Some(value) = value else { continue };
         // A plain string is written plainly; anything else is bound.
         match value {

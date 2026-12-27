@@ -741,6 +741,7 @@ impl Checker<'_> {
     fn check_element(&mut self, element: &Element, parent: Option<Primitive>) {
         self.check_keywords(element);
         self.check_disabled(element);
+        self.check_one_size(element);
         match &element.kind {
             ElementKind::Component { name } if name != "template" => {
                 // A name is either another component in the project or an adapter the app writes.
@@ -879,6 +880,31 @@ impl Checker<'_> {
     /// Every platform disables a control differently, and only one of the three passes it down to
     /// what it holds, so the same line on a container would draw three different screens. Weft
     /// refuses it there instead.
+    /// One element says how wide, and how tall, once each. Two frames on one element are one
+    /// inside the other in `SwiftUI`, a duplicate key the browser throws away, and whichever came
+    /// first on Android.
+    fn check_one_size(&mut self, element: &Element) {
+        for (axis, said_as) in [("width", "wide"), ("height", "tall")] {
+            let said: Vec<&ir::Attribute> = element
+                .attributes
+                .iter()
+                .filter(|attribute| attribute.name == axis)
+                .collect();
+            if said.len() < 2 {
+                continue;
+            }
+            self.diagnostics.push(
+                Diagnostic::error(Code::SizeSaidTwice)
+                    .message(format!("this element says how {said_as} it is twice"))
+                    .at(self.path(), said[1].span, "written here")
+                    .help(
+                        "say the inner size on the thing itself and the outer one on a box around \
+                         it, which is what two frames mean",
+                    ),
+            );
+        }
+    }
+
     fn check_disabled(&mut self, element: &Element) {
         let Some(disabled) = element.attribute("disabled") else {
             return;

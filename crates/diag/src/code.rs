@@ -278,6 +278,13 @@ codes! {
          thing that fills in one and the thing that is capped in the other. The reader of the \
          generated source then sees what it sees, and each platform writes a width of one kind.";
 
+    SizeSaidTwice = 508, "this element says how wide, or how tall, twice",
+        "One element here is given a size on the same axis twice. SwiftUI reads two frames as one \
+         inside the other, the browser reads two widths as a mistake and keeps the last, and \
+         Compose takes whichever modifier came first — three different pictures from one line, \
+         which is the thing Weft exists to prevent.\n\nSay the inner size on the thing itself and \
+         the outer one on a box around it, which is what the nesting means.";
+
     // Accessibility.
     MissingAccessibilityLabel = 600, "this control has no accessibility label",
         "An interactive element with no text needs a label, or it is unusable with VoiceOver, \

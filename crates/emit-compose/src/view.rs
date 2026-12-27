@@ -525,15 +525,19 @@ impl View<'_> {
             parts.push(format!(".scale({})", self.fraction(scale)));
         }
         if element.attribute("nudge-x").is_some() || element.attribute("nudge-y").is_some() {
-            // The units go on the whole of what says how far, not on the end of it: a value that
-            // is one thing or another put `.dp` on only the last branch, and the two branches then
-            // held different kinds.
+            // The units go on the whole of what says how far, not on the end of it. A value that is
+            // one thing or another put `.dp` on only the last branch; a value worked out put it on
+            // the last term, so `run / 2 - through * run` became a number times a length. Anything
+            // but a single term is bracketed, which is the only thing that holds for both.
             let at = |name: &str| {
                 element.attribute(name).map_or_else(
                     || "0".to_owned(),
                     |found| {
                         let written = self.value(found);
-                        if written.contains("if ") {
+                        if written
+                            .trim_start_matches('-')
+                            .contains(['+', '-', '*', '/', ' '])
+                        {
                             format!("({written})")
                         } else {
                             written
@@ -1216,6 +1220,9 @@ fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<Strin
     let mut body: Vec<String> = Vec::new();
     if let Some(label) = a11y.label.as_ref().map(text) {
         body.push(format!("contentDescription = {label}"));
+    }
+    if let Some(value) = a11y.value.as_ref().map(text) {
+        body.push(format!("stateDescription = {value}"));
     }
     if let Some(hint) = a11y.hint.as_ref().map(text) {
         body.push(format!("onClick(label = {hint}, action = null)"));

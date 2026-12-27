@@ -420,3 +420,26 @@ const props = withDefaults(defineProps<{ said: string; style?: TypeStyle; room?:
         "{kotlin}"
     );
 }
+
+/// A nudge worked out from a value carries its units around the whole of what says how far, not on
+/// the end of it: `run / 2 - through * run` with `.dp` on the last term is a number times a length,
+/// which Kotlin refuses.
+#[test]
+fn a_worked_out_nudge_carries_its_units_around_the_whole_of_it() {
+    let kotlin = emit(
+        r#"
+<script setup lang="ts">
+const props = defineProps<{ run: number; through: number }>()
+</script>
+
+<template>
+  <VStack :nudge-x="props.run / 2.0 - props.through * props.run" />
+</template>
+"#,
+        false,
+    );
+    assert!(
+        kotlin.contains(".offset(x = (run / 2.0 - through * run).dp"),
+        "{kotlin}"
+    );
+}

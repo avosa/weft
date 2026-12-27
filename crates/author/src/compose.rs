@@ -482,6 +482,36 @@ fn modifier_name(name: &str) -> Option<&'static str> {
 }
 
 /// Every modifier the element carries, in the order a reader reads them back.
+/// How far an element is nudged, on both axes, as the one modifier Compose says it with.
+///
+/// The units go on the whole of what says how far, not on the end of it: a value that is one thing
+/// or another put `.dp` on only the last branch, and a value worked out put it on the last term, so
+/// `run / 2 - through * run` became a number times a length. Anything but a single term is
+/// bracketed, which is the only thing that holds for both.
+fn nudged(element: &Element) -> String {
+    let at = |name: &str| {
+        element.attribute(name).map_or_else(
+            || "0".to_owned(),
+            |found| {
+                let written = self::written(&found.value);
+                if written
+                    .trim_start_matches('-')
+                    .contains(['+', '-', '*', '/', ' '])
+                {
+                    format!("({written})")
+                } else {
+                    written
+                }
+            },
+        )
+    };
+    format!(
+        ".offset(x = {}.dp, y = {}.dp)",
+        at("nudge-x"),
+        at("nudge-y")
+    )
+}
+
 /// How wide or how tall, as the modifier Compose says it with.
 fn sized(width: &Width, tall: bool) -> String {
     match width {
@@ -566,18 +596,7 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             "fillMaxWidth" | "fillMaxHeight" | "alpha" | "rotate" => {
                 format!(".{modifier}(({written}).toFloat())")
             }
-            "offset" => {
-                let at = |name: &str| {
-                    element
-                        .attribute(name)
-                        .map_or_else(|| "0".to_owned(), |found| self::written(&found.value))
-                };
-                format!(
-                    ".offset(x = {}.dp, y = {}.dp)",
-                    at("nudge-x"),
-                    at("nudge-y")
-                )
-            }
+            "offset" => nudged(element),
             // Compose takes how far a shadow spreads as an elevation and tints the lights it casts.
             "shadow" => {
                 let at = |name: &str, fallback: &str| {
@@ -611,6 +630,10 @@ fn modifier_chain(element: &Element) -> Vec<String> {
     let mut body: Vec<String> = Vec::new();
     if let Some(label) = &element.a11y.label {
         body.push(format!("contentDescription = {}", value_text(label)));
+    }
+    // What it reads as right now, which Compose says with a state rather than a description.
+    if let Some(value) = &element.a11y.value {
+        body.push(format!("stateDescription = {}", value_text(value)));
     }
     // A hint is what activating the element does, which TalkBack reads from the action's label.
     if let Some(hint) = &element.a11y.hint {
