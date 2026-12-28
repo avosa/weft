@@ -141,6 +141,15 @@ fn model_imports(root: Node<'_>) -> Vec<ir::Import> {
         let Some(path) = text.split_whitespace().nth(1) else {
             continue;
         };
+        // The toolkit a platform arranges with is Weft's to write, per target: carried across, an
+        // `androidx.compose` import landed at the top of a Swift file that could never compile.
+        // What a component does need carried is the application's own model types.
+        if PLATFORM_MODULES
+            .iter()
+            .any(|module| path.trim().starts_with(module))
+        {
+            continue;
+        }
         if let Some((module, name)) = path.trim().rsplit_once('.')
             && name.starts_with(|first: char| first.is_uppercase())
         {
@@ -152,6 +161,17 @@ fn model_imports(root: Node<'_>) -> Vec<ir::Import> {
     }
     out
 }
+
+/// Namespaces that belong to the platform rather than to the application. Every target writes its
+/// own arrangement toolkit, so an import from one of these says nothing a component carries.
+const PLATFORM_MODULES: [&str; 6] = [
+    "androidx.",
+    "android.",
+    "kotlin.",
+    "kotlinx.",
+    "java.",
+    "javax.",
+];
 
 /// A component's name is its file name without the extension.
 pub fn component_name(path: &Path) -> String {

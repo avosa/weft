@@ -445,6 +445,9 @@ impl View<'_> {
     /// Every modifier an element's attributes and accessibility ask for, in a stable order.
     fn modifiers(&self, element: &Element) -> Vec<String> {
         let mut out = Vec::new();
+        // A share of the parent is held back to the end of the chain: a fill written after it would
+        // paint the whole width the share measured against rather than the share of it.
+        let mut share: Option<String> = None;
         let interactive = element
             .kind
             .primitive()
@@ -539,16 +542,16 @@ impl View<'_> {
                 // already taken is drawn, and drawn unreachable, in one place.
                 "disabled" => out.push(format!(".disabled({})", self.value(attribute))),
                 "width" => out.extend(self.width(attribute, interactive)),
-                // A share of the container. `SwiftUI` has no fraction of its own, so it reads the
-                // length from the container it is in.
-                "width-share" => out.push(format!(
-                    ".containerRelativeFrame(.horizontal) {{ length, _ in length * {} }}",
-                    self.value(attribute)
-                )),
-                "height-share" => out.push(format!(
-                    ".containerRelativeFrame(.vertical) {{ length, _ in length * {} }}",
-                    self.value(attribute)
-                )),
+                // A share of the parent. This platform has no fraction of its own, and
+                // `containerRelativeFrame` reads the nearest scroll view or window rather than
+                // the stack a view sits in — nested, it sized a bar against the whole screen. The
+                // support file measures the parent instead, once, behind the view.
+                "width-share" => {
+                    share = Some(format!(".weftWidthShare({})", self.value(attribute)));
+                }
+                "height-share" => {
+                    share = Some(format!(".weftHeightShare({})", self.value(attribute)));
+                }
                 "height" => out.extend(self.height(attribute)),
                 other => out.push(format!(
                     ".{}({})",
@@ -563,6 +566,7 @@ impl View<'_> {
             out.push(".frame(minWidth: 44, minHeight: 44)".to_owned());
         }
 
+        out.extend(share);
         out.extend(accessibility(&element.a11y, self.optionals));
         out
     }

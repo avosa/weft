@@ -112,6 +112,20 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
 ///
 /// `SwiftUI` is the dialect itself. Anything else is the app's own module, and the types a
 /// component reads from it are the models the other two targets have to import by name.
+/// Frameworks that belong to the platform rather than to the application. Every target writes its
+/// own arrangement toolkit, so an import of one of these says nothing a component carries.
+const PLATFORM_MODULES: [&str; 9] = [
+    "SwiftUI",
+    "Foundation",
+    "UIKit",
+    "Combine",
+    "Observation",
+    "CoreGraphics",
+    "CoreFoundation",
+    "Dispatch",
+    "OSLog",
+];
+
 fn model_imports(root: Node<'_>) -> Vec<ir::Import> {
     let mut out = Vec::new();
     for node in root.find_all("import_declaration") {
@@ -119,7 +133,10 @@ fn model_imports(root: Node<'_>) -> Vec<ir::Import> {
         let Some(module) = text.split_whitespace().nth(1) else {
             continue;
         };
-        if module == "SwiftUI" || module == "Foundation" {
+        // The frameworks a platform arranges and runs with are Weft's to write, per target:
+        // carried across, one of these landed at the top of a Kotlin file that could never
+        // compile. What a component does need carried is the application's own model types.
+        if PLATFORM_MODULES.contains(&module) {
             continue;
         }
         // A model type is named after the module it comes from: `import Core.LiveGift` names one,

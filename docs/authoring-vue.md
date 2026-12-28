@@ -68,6 +68,16 @@ shares its width evenly, and the same word in a row that hugs its words. A condi
 and a *figure* is `E0507` instead: each platform spells "no cap" its own way, so the two shapes are
 written as two branches.
 
+`width-share` and `height-share` take a *fraction* of what the parent allows, where 1 is all of it:
+a bar filled to the part of a story already watched, a column given a third of a row. A share is
+not a scale — what is inside keeps its own size and is never stretched — and it is a fraction of the
+**parent**, not of the screen. Compose and the browser each say that in one word; this toolchain
+measures the parent on iOS and writes the frame from it, because `containerRelativeFrame` there
+reads the nearest scroll view or window instead, which sizes a nested bar against the whole screen.
+
+A fill written on the same element lands inside the share, so a colour or a gradient paints the
+fraction rather than the width it was measured against.
+
 ## Expressions
 
 Literals, names, properties, indexing, arithmetic, comparison, logic, `??`, the conditional
