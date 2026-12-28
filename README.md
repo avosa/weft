@@ -105,6 +105,13 @@ that will be wrong the first time the compiler learns something new.
 
 [docs/diagnostics.md](docs/diagnostics.md) lists every one.
 
+## What it costs
+
+Nothing on this page is a performance claim, because the numbers that would support one mostly do
+not exist yet. [docs/laboratory.md](docs/laboratory.md) is the record: what has been measured, by
+which tool and on what day, and — the longer half — every axis that has not been, with what each
+one needs. A number that is not in that file is not said anywhere else.
+
 ## Install
 
 **Weft has no release yet, so today you build it.** It needs Rust and nothing else:
