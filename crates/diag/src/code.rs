@@ -197,7 +197,10 @@ codes! {
          names the cases it does hold.";
 
     WholeAgainstFractional = 310, "a fractional value and a whole one in one expression",
-        "Swift reads `amount == 0` against a fractional value by widening the literal, and Kotlin          reads the same line as a type error. Rather than pick one platform's rule and quietly          apply it to the other, Weft asks for the comparison to say which number it means.\n\nWrite          the literal as the fractional it stands for: `0.0` rather than `0`.";
+        "Swift reads `amount == 0` against a fractional value by widening the literal, and Kotlin \
+         reads the same line as a type error. Rather than pick one platform's rule and quietly \
+         apply it to the other, Weft asks for the comparison to say which number it means.\n\nWrite \
+         the literal as the fractional it stands for: `0.0` rather than `0`.";
 
     KeywordUnknown = 311, "this is not one of the names this property holds",
         "A property whose value is a name holds one from a fixed set, and each platform writes it \

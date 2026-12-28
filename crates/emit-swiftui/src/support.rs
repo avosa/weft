@@ -331,7 +331,8 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
 fn still_preferred(w: &mut Writer) {
     w.comment(
         "/// ",
-        "Whether the person using this device asked for less movement, which every animation          Weft writes reads before it runs.",
+        "Whether the person using this device asked for less movement, which every animation \
+         Weft writes reads before it runs.",
     );
     w.line("@MainActor public var weftStillPreferred: Bool {");
     w.indented(|w| {
@@ -350,7 +351,8 @@ fn still_preferred(w: &mut Writer) {
 fn safe_area(w: &mut Writer) {
     w.comment(
         "/// ",
-        "The room the device takes at the top of the screen, in points. Read from the active          scene, because a component is drawn inside a window rather than inside a screen.",
+        "The room the device takes at the top of the screen, in points. Read from the active \
+         scene, because a component is drawn inside a window rather than inside a screen.",
     );
     w.line("@MainActor public var weftSafeTop: CGFloat {");
     w.indented(|w| {
@@ -663,7 +665,11 @@ fn text_style(w: &mut Writer) {
         w.blank();
         w.comment(
             "/// ",
-            "Take this fraction of the width the parent allows. Compose and the browser each say              a fraction of the parent in one word; this platform has none, and              `containerRelativeFrame` reads the nearest scroll view or window rather than the              stack the view sits in — so nested, it sized a bar against the whole screen. The              parent's own length is read behind the view, where reading it changes no layout.",
+            "Take this fraction of the width the parent allows. Compose and the browser each \
+             say a fraction of the parent in one word; this platform has none, and \
+             `containerRelativeFrame` reads the nearest scroll view or window rather than the \
+             stack the view sits in — so nested, it sized a bar against the whole screen. The \
+             parent's own length is read behind the view, where reading it changes no layout.",
         );
         w.block(
             "func weftWidthShare(_ share: Double) -> some View {",
@@ -671,7 +677,10 @@ fn text_style(w: &mut Writer) {
             |w| w.line("modifier(WeftShare(share: share, axis: .horizontal))"),
         );
         w.blank();
-        w.comment("/// ", "The same fraction, of the height the parent allows.");
+        w.comment(
+            "/// ",
+            "The same fraction, of the height the parent allows.",
+        );
         w.block(
             "func weftHeightShare(_ share: Double) -> some View {",
             "}",
