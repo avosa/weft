@@ -62,6 +62,16 @@ pub struct Script {
     pub scope: Scope,
 }
 
+/// Modules that belong to the platform rather than to the application. Every target writes its own
+/// arrangement toolkit, so an import from one of these says nothing a component carries.
+const PLATFORM_MODULES: [&str; 5] = [
+    "vue",
+    "vue-router",
+    "pinia",
+    "vue-demi",
+    "@vue/runtime-core",
+];
+
 /// Read the script block of `text`.
 pub fn read(path: &Path, text: &str, block: &Block, report: &mut Report) -> Option<Script> {
     let source = &text[block.span.range()];
@@ -96,6 +106,13 @@ pub fn read(path: &Path, text: &str, block: &Block, report: &mut Report) -> Opti
         match statement {
             ast::Statement::ImportDeclaration(declaration) => {
                 let module = declaration.source.value.display().to_string();
+                // The framework a platform arranges and reacts with is Weft's to write, per
+                // target: carried across, a `from 'vue'` landed at the top of a Swift file that
+                // could never compile. What a component does need carried is the application's
+                // own model types.
+                if PLATFORM_MODULES.contains(&module.as_str()) {
+                    continue;
+                }
                 // A value import brings in nothing Weft can write; only types cross the boundary.
                 let Some(specifiers) = &declaration.specifiers else {
                     continue;

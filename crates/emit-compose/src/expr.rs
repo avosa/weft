@@ -4,6 +4,46 @@ pub(crate) use emit::kotlin_safe as safe;
 use emit::{TokenNames, number, quoted};
 use ir::{BinaryOp, Builtin, Expr, UnaryOp};
 
+/// Whether an expression names a gradient token anywhere inside it.
+pub fn names_a_gradient(expr: &Expr) -> bool {
+    match expr {
+        Expr::Token { token, .. } => token.kind == ir::TokenKind::Gradient,
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => names_a_gradient(condition) || names_a_gradient(then) || names_a_gradient(otherwise),
+        Expr::Binary { left, right, .. } => names_a_gradient(left) || names_a_gradient(right),
+        Expr::Unary { operand, .. } => names_a_gradient(operand),
+        _ => false,
+    }
+}
+
+/// The same expression with every colour token read as a brush, for the one place Kotlin needs it:
+/// a fill that is a gradient on one branch and a colour on another. Compose has a `background` for
+/// a colour and a `background` for a brush and will not unify the two, so the colour becomes the
+/// brush it already is — one of a single stop.
+pub fn as_brush(expr: &Expr) -> String {
+    match expr {
+        Expr::Token { token, .. } if token.kind == ir::TokenKind::Color => {
+            format!("SolidColor({})", write(expr))
+        }
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => format!(
+            "if ({}) {} else {}",
+            write(condition),
+            as_brush(then),
+            as_brush(otherwise)
+        ),
+        _ => write(expr),
+    }
+}
+
 /// One expression as Kotlin, parenthesised only where precedence needs it.
 pub fn write(expr: &Expr) -> String {
     match expr {
@@ -265,6 +305,47 @@ mod tests {
             }),
             "hi"
         );
+    }
+
+    /// Compose takes a fill as a colour or as a brush and never as both, so a fill that is a
+    /// gradient on one branch and a colour on another reads the colour as the brush it already is.
+    #[test]
+    fn a_fill_that_mixes_a_gradient_and_a_colour_reads_as_a_brush() {
+        let fill = Expr::Conditional {
+            condition: Box::new(prop("overMedia", &[])),
+            then: Box::new(Expr::Token {
+                token: TokenRef::new(TokenKind::Color, "onMedia"),
+                span: Span::ZERO,
+            }),
+            otherwise: Box::new(Expr::Token {
+                token: TokenRef::new(TokenKind::Gradient, "pool"),
+                span: Span::ZERO,
+            }),
+            span: Span::ZERO,
+        };
+        assert!(names_a_gradient(&fill));
+        assert_eq!(
+            as_brush(&fill),
+            "if (overMedia) SolidColor(WeftColor.onMedia) else WeftGradient.pool"
+        );
+    }
+
+    /// Two colours need no brush between them: the type is already common to both branches.
+    #[test]
+    fn a_fill_of_two_colours_stays_a_colour() {
+        let fill = Expr::Conditional {
+            condition: Box::new(prop("overMedia", &[])),
+            then: Box::new(Expr::Token {
+                token: TokenRef::new(TokenKind::Color, "onMediaDim"),
+                span: Span::ZERO,
+            }),
+            otherwise: Box::new(Expr::Token {
+                token: TokenRef::new(TokenKind::Color, "surface2"),
+                span: Span::ZERO,
+            }),
+            span: Span::ZERO,
+        };
+        assert!(!names_a_gradient(&fill));
     }
 
     #[test]

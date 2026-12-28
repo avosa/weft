@@ -56,6 +56,53 @@ public extension View {
             .tracking(style.tracking ?? 0)
             .lineSpacing((style.lineHeight ?? style.size) - style.size)
     }
+
+    /// Take this fraction of the width the parent allows. Compose and the browser each say a
+    /// fraction of the parent in one word; this platform has none, and `containerRelativeFrame`
+    /// reads the nearest scroll view or window rather than the stack the view sits in — so
+    /// nested, it sized a bar against the whole screen. The parent's own length is read behind
+    /// the view, where reading it changes no layout.
+    func weftWidthShare(_ share: Double) -> some View {
+        modifier(WeftShare(share: share, axis: .horizontal))
+    }
+
+    /// The same fraction, of the height the parent allows.
+    func weftHeightShare(_ share: Double) -> some View {
+        modifier(WeftShare(share: share, axis: .vertical))
+    }
+}
+
+/// A fraction of the parent, measured where measuring costs nothing. The outer frame takes
+/// everything the parent allows, so the geometry reader behind it reports the parent's own
+/// length rather than the sized content's — which would have fed back into itself. The inner
+/// frame is the fraction of that, held at the leading edge.
+private struct WeftShare: ViewModifier {
+    let share: Double
+    let axis: Axis
+    @State private var length: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let across = axis == .horizontal
+        return content
+            .frame(
+                width: across ? length * share : nil,
+                height: across ? nil : length * share,
+                alignment: across ? .leading : .top
+            )
+            .frame(
+                maxWidth: across ? .infinity : nil,
+                maxHeight: across ? nil : .infinity,
+                alignment: across ? .leading : .top
+            )
+            .background {
+                GeometryReader { room in
+                    let room = across ? room.size.width : room.size.height
+                    Color.clear
+                        .onAppear { length = room }
+                        .onChange(of: room) { _, now in length = now }
+                }
+            }
+    }
 }
 
 /// A picture from a URL or from the asset catalogue, so one primitive covers both. A URL needs

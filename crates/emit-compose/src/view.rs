@@ -752,7 +752,7 @@ impl View<'_> {
         }
         parts.extend(self.padding_parts(element));
         if let Some(background) = element.attribute("background") {
-            parts.push(format!(".background({})", self.value(background)));
+            parts.push(format!(".background({})", self.fill(background)));
         }
         if let Some(radius) = element
             .attribute("radius")
@@ -908,6 +908,27 @@ impl View<'_> {
             .map(|(class, value)| format!("{} = {}", class.as_str(), self.one(value)))
             .collect();
         format!("weftWidth.pick({})", arguments.join(", "))
+    }
+
+    /// A fill, which Compose takes as either a colour or a brush and never as both. A fill that is
+    /// a gradient on one branch and a colour on another has no common type between them, so every
+    /// colour in it is read as the single-stop brush it already is.
+    fn fill(&self, attribute: &Attribute) -> String {
+        let mixed = attribute
+            .value
+            .base()
+            .and_then(|value| match value {
+                Value::Expr { expr } => Some(expr),
+                _ => None,
+            })
+            .is_some_and(expr::names_a_gradient);
+        if !mixed {
+            return self.value(attribute);
+        }
+        match attribute.value.base() {
+            Some(Value::Expr { expr }) => expr::as_brush(expr),
+            _ => self.value(attribute),
+        }
     }
 
     /// One attribute's value where Kotlin wants a length. A token already names a `Dp`; a plain

@@ -660,6 +660,72 @@ fn text_style(w: &mut Writer) {
                 });
             },
         );
+        w.blank();
+        w.comment(
+            "/// ",
+            "Take this fraction of the width the parent allows. Compose and the browser each say              a fraction of the parent in one word; this platform has none, and              `containerRelativeFrame` reads the nearest scroll view or window rather than the              stack the view sits in — so nested, it sized a bar against the whole screen. The              parent's own length is read behind the view, where reading it changes no layout.",
+        );
+        w.block(
+            "func weftWidthShare(_ share: Double) -> some View {",
+            "}",
+            |w| w.line("modifier(WeftShare(share: share, axis: .horizontal))"),
+        );
+        w.blank();
+        w.comment("/// ", "The same fraction, of the height the parent allows.");
+        w.block(
+            "func weftHeightShare(_ share: Double) -> some View {",
+            "}",
+            |w| w.line("modifier(WeftShare(share: share, axis: .vertical))"),
+        );
+    });
+    w.blank();
+    share_modifier(w);
+}
+
+/// The measuring behind `weftWidthShare`, written once rather than at every use.
+fn share_modifier(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "A fraction of the parent, measured where measuring costs nothing. The outer frame takes \
+         everything the parent allows, so the geometry reader behind it reports the parent's own \
+         length rather than the sized content's — which would have fed back into itself. The \
+         inner frame is the fraction of that, held at the leading edge.",
+    );
+    w.block("private struct WeftShare: ViewModifier {", "}", |w| {
+        w.line("let share: Double");
+        w.line("let axis: Axis");
+        w.line("@State private var length: CGFloat = 0");
+        w.blank();
+        w.block("func body(content: Content) -> some View {", "}", |w| {
+            w.line("let across = axis == .horizontal");
+            w.line("return content");
+            w.indented(|w| {
+                w.line(".frame(");
+                w.indented(|w| {
+                    w.line("width: across ? length * share : nil,");
+                    w.line("height: across ? nil : length * share,");
+                    w.line("alignment: across ? .leading : .top");
+                });
+                w.line(")");
+                w.line(".frame(");
+                w.indented(|w| {
+                    w.line("maxWidth: across ? .infinity : nil,");
+                    w.line("maxHeight: across ? nil : .infinity,");
+                    w.line("alignment: across ? .leading : .top");
+                });
+                w.line(")");
+                w.block(".background {", "}", |w| {
+                    w.block("GeometryReader { room in", "}", |w| {
+                        w.line("let room = across ? room.size.width : room.size.height");
+                        w.line("Color.clear");
+                        w.indented(|w| {
+                            w.line(".onAppear { length = room }");
+                            w.line(".onChange(of: room) { _, now in length = now }");
+                        });
+                    });
+                });
+            });
+        });
     });
 }
 

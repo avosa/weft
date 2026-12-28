@@ -92,6 +92,14 @@ impl View<'_> {
                     nodes.push(self.adaptive(statement)?);
                     continue;
                 }
+                // `for (i in 0 until count) { … }` is the same walk `(0 until count).forEach` is,
+                // written as a statement. Read as a call it came out as `i()` — the loop variable
+                // mistaken for the thing being drawn.
+                "for_statement" => {
+                    Self::flush(&mut pending, &mut nodes);
+                    nodes.push(self.counted(statement)?);
+                    continue;
+                }
                 _ => {}
             }
             if is_each(statement) {
@@ -264,6 +272,45 @@ impl View<'_> {
             index: None,
             list: expr::read(list, self.scope, self.path)?,
             key,
+            body: Box::new(inner.block(body)?),
+            span: node.span(),
+        })
+    }
+
+    /// `for (item in list) { … }`, the walk written as a statement rather than as a call.
+    fn counted(&self, node: Node<'_>) -> Result<IrNode, Diagnostic> {
+        let item = node
+            .child_of("variable_declaration")
+            .map(|declared| declared.text().trim().to_owned())
+            .ok_or_else(|| self.needs(node, "a name for each item"))?;
+        // A `for` holds exactly three things: the name, the thing walked, and the body. The `in`
+        // and the brackets are not nodes of their own, so the walked thing is whatever is neither
+        // the name nor the body.
+        let list = node
+            .children()
+            .into_iter()
+            .find(|child| {
+                !matches!(
+                    child.kind(),
+                    "variable_declaration" | "block" | "comment" | "line_comment" | "block_comment"
+                )
+            })
+            .ok_or_else(|| self.needs(node, "a list to walk"))?;
+        let mut scope = self.scope.clone();
+        scope.bind(&item, ir::Binding::LoopItem);
+        let inner = View {
+            path: self.path,
+            scope: &scope,
+            slots: self.slots,
+        };
+        let body = node
+            .child_of("block")
+            .ok_or_else(|| self.needs(node, "something to draw for each item"))?;
+        Ok(IrNode::Each {
+            item: item.clone(),
+            index: None,
+            list: expr::read(list, self.scope, self.path)?,
+            key: Expr::bound(item, ir::Binding::LoopItem, node.span()),
             body: Box::new(inner.block(body)?),
             span: node.span(),
         })

@@ -405,12 +405,33 @@ impl Compose {
     }
 }
 
+/// Whether any fill this component draws names a gradient inside an expression, which is the one
+/// case a colour beside it has to be read as a brush.
+fn mixes_a_fill(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && let Some(attribute) = element.attribute("background")
+            && let Some(ir::Value::Expr { expr }) = attribute.value.base()
+            && crate::expr::names_a_gradient(expr)
+        {
+            found = true;
+        }
+    });
+    found
+}
+
 /// Every import the attributes a component carries ask for.
 fn attribute_imports(component: &Component) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut add = |import: &str| out.push(import.to_owned());
     if mentions(component, "background") {
         add("androidx.compose.foundation.background");
+        // A fill that is a gradient on one branch and a colour on another reads the colour as the
+        // single-stop brush it already is, because Compose will not unify the two types.
+        if mixes_a_fill(component) {
+            add("androidx.compose.ui.graphics.SolidColor");
+        }
     }
     if mentions(component, "border") {
         add("androidx.compose.foundation.border");

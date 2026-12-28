@@ -98,6 +98,61 @@ fn a_loop_binds_its_item_everywhere_in_its_body() {
     assert_eq!(element.handlers[0].event, "tap");
 }
 
+/// The toolkit a platform arranges with is written per target, so carrying one of its imports
+/// across put an `androidx` line at the top of a Swift file that could never compile. What a
+/// component does carry is the application's own model types.
+#[test]
+fn only_the_applications_own_types_are_carried() {
+    let component = read_named(
+        "Seat",
+        "import androidx.compose.foundation.layout.Row\n\
+         import androidx.compose.ui.Modifier\n\
+         import kotlin.math.roundToInt\n\
+         import com.myzonerocks.mobile.core.model.Post\n\
+         @Composable\n\
+         fun Seat(post: Post) {\n\
+             Row {\n\
+                 Text(text = post.id)\n\
+             }\n\
+         }\n",
+    );
+    let carried: Vec<&str> = component
+        .imports
+        .iter()
+        .map(|import| import.name.as_str())
+        .collect();
+    assert_eq!(carried, ["Post"]);
+}
+
+/// A `for` statement is the same walk a `forEach` is. Read as a call it came out as the loop
+/// variable applied to nothing, so the body it drew was lost.
+#[test]
+fn a_counted_loop_written_as_a_statement_is_a_walk() {
+    let component = read_named(
+        "Bars",
+        "@Composable\n\
+         fun Bars(count: Int) {\n\
+             Row {\n\
+                 for (segment in 0 until count) {\n\
+                     Text(text = \"hi\")\n\
+                 }\n\
+             }\n\
+         }\n",
+    );
+    let Some(Node::Each {
+        item, key, body, ..
+    }) = shape::each(&component.body)
+    else {
+        panic!("a loop, not {:?}", component.body)
+    };
+    assert_eq!(item, "segment");
+    assert_eq!(shape::binding(key), Some(Binding::LoopItem));
+    let Node::Element { element } = body.as_ref() else {
+        panic!("the body it draws, not {body:?}")
+    };
+    assert_eq!(element.kind.primitive(), Some(Primitive::Text));
+}
+
 #[test]
 fn a_conditional_keeps_its_fallback() {
     let component = read(ROSTER);
