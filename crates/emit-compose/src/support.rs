@@ -372,7 +372,8 @@ fn still_preferred(w: &mut Writer) {
         "/**",
         " * ",
         " */",
-        "Whether the person using this device asked for less movement. Android says it by          scaling every transition to nothing, which is what is read here.",
+        "Whether the person using this device asked for less movement. Android says it by scaling \
+         every transition to nothing, which is what is read here.",
     );
     w.line("val weftStillPreferred: Boolean");
     w.indented(|w| {
@@ -399,7 +400,8 @@ fn safe_area(w: &mut Writer) {
         "/**",
         " * ",
         " */",
-        "The room the device takes at the top of the screen. Read from the window's own insets,          so a cutout, a status bar and a gesture bar are all accounted for.",
+        "The room the device takes at the top of the screen. Read from the window's own insets, so \
+         a cutout, a status bar and a gesture bar are all accounted for.",
     );
     w.line("val weftSafeTop: Dp");
     w.indented(|w| {
@@ -856,7 +858,8 @@ fn dashed_border(w: &mut Writer) {
         "/**",
         " * ",
         " */",
-        "An edge drawn in dashes of the given length, in the same shape the corners have. A          solid edge says a thing is there; a dashed one says the shape of what is coming.",
+        "An edge drawn in dashes of the given length, in the same shape the corners have. A solid \
+         edge says a thing is there; a dashed one says the shape of what is coming.",
     );
     w.line("fun Modifier.weftDashedBorder(");
     w.indented(|w| {
