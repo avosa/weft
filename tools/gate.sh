@@ -67,6 +67,11 @@ run "an independent target works" sh tools/verify-extension.sh
 # implementation: the protocol Weft writes is satisfied by hand and the compiler checks it.
 run "a capability is typed on every target" sh tools/verify-capability.sh
 
+# What the compiler costs is measured rather than asserted. The measurement itself is the check: a
+# tool that stops producing a number is a claim nobody can check any more, which is the one thing
+# `docs/laboratory.md` forbids.
+run "the laboratory still measures" sh tools/laboratory/measures.sh
+
 # A feature ships as the ecosystem's own package. The proof is a consumer: a Swift package that
 # compiles with Weft off PATH, and a project that takes the sources and generates its own output.
 run "a package is usable with no weft" sh tools/verify-pack.sh
