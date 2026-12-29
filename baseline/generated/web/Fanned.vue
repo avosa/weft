@@ -28,6 +28,7 @@ const props = defineProps<{
       :style="{
         'font': 'var(--weft-type-headline)',
         'color': 'var(--weft-color-onAccent)',
+        'font-variant-numeric': 'tabular-nums',
         'width': '88px',
         'height': '88px',
         'background': 'var(--weft-color-accent)',

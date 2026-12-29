@@ -598,24 +598,11 @@ impl View<'_> {
                 Self::named_value(element, value, label.as_deref() == Some("fit"), node.span());
             }
             // The arguments whose Weft name is simply another word for the Kotlin one.
-            Some(named @ ("style" | "color")) => {
-                let name = if named == "style" {
-                    "type"
-                } else {
-                    "foreground"
-                };
-                element.attributes.push(Attribute {
-                    name: name.to_owned(),
-                    value: self.responsive(value)?,
-                    span: node.span(),
-                });
-            }
-            // One word heavier than its line. Weft names weights as `SwiftUI` does, so the
-            // Kotlin member comes back to that name.
+            Some(named @ ("style" | "color")) => self.styling(element, named, value, node)?,
+            // Weft names weights as `SwiftUI` does, so the Kotlin member comes back to that name.
             Some("fontWeight") => Self::weight(element, node, value),
             Some("columns") => self.columns(element, node, value)?,
-            // What a line is allowed to do: how many of them there may be, how far apart they sit,
-            // and how far apart their letters do.
+            // What a line may do: how many there are, how far apart they sit, their letters too.
             Some(said @ ("lineHeight" | "letterSpacing" | "maxLines")) => {
                 let name = match said {
                     "lineHeight" => "line-spacing",
@@ -1291,6 +1278,63 @@ impl View<'_> {
     ///
     /// `weftWidth.pick(compact = a, expanded = b)` is the spelling every emitter writes and every
     /// reader reads, so a responsive value survives a round trip through any of the three.
+    /// What a text is drawn with: the style it takes, or the colour it is drawn in.
+    fn styling(
+        &self,
+        element: &mut Element,
+        named: &str,
+        value: Node<'_>,
+        node: Node<'_>,
+    ) -> Result<(), Diagnostic> {
+        if named == "style" && Self::lined_digits(element, value, node.span()) {
+            return Ok(());
+        }
+        let name = if named == "style" {
+            "type"
+        } else {
+            "foreground"
+        };
+        element.attributes.push(Attribute {
+            name: name.to_owned(),
+            value: self.responsive(value)?,
+            span: node.span(),
+        });
+        Ok(())
+    }
+
+    /// Digits held to one width, which this target says as a feature of the face: the style is
+    /// what it was before the copy, and the feature is the word on its own. Nothing, and nothing
+    /// written, where the style says no such thing.
+    fn lined_digits(element: &mut Element, value: Node<'_>, span: diag::Span) -> bool {
+        let Some((group, rest)) = value
+            .text()
+            .contains("fontFeatureSettings")
+            .then(|| value.text().split(".copy(").next().map(str::trim))
+            .flatten()
+            .and_then(|plain| plain.split_once('.'))
+        else {
+            return false;
+        };
+        let Some(kind) = expr::token_group(group) else {
+            return false;
+        };
+        element.attributes.push(Attribute::uniform(
+            "type",
+            ir::Value::Token {
+                token: ir::TokenRef::new(kind, rest.to_owned()),
+            },
+            span,
+        ));
+        element.attributes.push(Attribute::uniform(
+            "digits",
+            ir::Value::Keyword {
+                keyword: "lined".to_owned(),
+            },
+            span,
+        ));
+        true
+    }
+
     fn responsive(&self, node: Node<'_>) -> Result<Responsive<Value>, Diagnostic> {
         let inner = if node.kind() == "value_argument" {
             node.children().into_iter().next_back().unwrap_or(node)

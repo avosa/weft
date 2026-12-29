@@ -448,6 +448,8 @@ fn modifiers(element: &Element) -> Vec<String> {
                     .map_or_else(String::new, |value| self::written(&value.value))
             ),
             "weight" => format!(".fontWeight({written})"),
+            // Digits held to one width, which this language says with nothing in the brackets.
+            "digits" => ".monospacedDigit()".to_owned(),
             "line-limit" => format!(".lineLimit({written})"),
             "line-spacing" => format!(".lineSpacing({written})"),
             "tracking" => format!(".tracking({written})"),
