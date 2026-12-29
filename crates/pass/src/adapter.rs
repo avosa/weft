@@ -298,9 +298,9 @@ mod tests {
     const FILE: &str = r#"
 [Avatar]
 kind = "brand"
-ios = "GossAvatar"
-android = "GossAvatar"
-web = "GAvatar"
+ios = "AppAvatar"
+android = "AppAvatar"
+web = "AppAvatar"
 doc = "A person's picture, a rounded square on every platform"
 
 [Toggle]
@@ -348,12 +348,12 @@ kind = "extern"
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/app.toml"),
-            "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\nharmonyos = \"GossAvatar\"\n",
+            "[Avatar]\nkind = \"brand\"\nios = \"AppAvatar\"\nharmonyos = \"AppAvatar\"\n",
             &targets(&["ios", "harmonyos"]),
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         let avatar = adapters.get("Avatar").unwrap();
-        assert_eq!(avatar.symbol(&target("harmonyos")), Some("GossAvatar"));
+        assert_eq!(avatar.symbol(&target("harmonyos")), Some("AppAvatar"));
         assert_eq!(avatar.targets().count(), 2);
     }
 
@@ -362,13 +362,13 @@ kind = "extern"
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/app.toml"),
-            "[Avatar]\nkind = \"brand\"\nweb = \"GAvatar\"\n",
+            "[Avatar]\nkind = \"brand\"\nweb = \"AppAvatar\"\n",
             &targets(&["web", "web-react"]),
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
         assert_eq!(
             adapters.get("Avatar").unwrap().symbol(&target("web-react")),
-            Some("GAvatar")
+            Some("AppAvatar")
         );
     }
 
@@ -377,12 +377,12 @@ kind = "extern"
         let mut adapters = Adapters::new();
         adapters.absorb(
             Path::new("weft/adapters/app.toml"),
-            "[Avatar]\nkind = \"brand\"\nweb = \"GAvatar\"\nweb-react = \"RAvatar\"\n",
+            "[Avatar]\nkind = \"brand\"\nweb = \"AppAvatar\"\nweb-react = \"RAvatar\"\n",
             &targets(&["web", "web-react"]),
         );
         let avatar = adapters.get("Avatar").unwrap();
         assert_eq!(avatar.symbol(&target("web-react")), Some("RAvatar"));
-        assert_eq!(avatar.symbol(&target("web")), Some("GAvatar"));
+        assert_eq!(avatar.symbol(&target("web")), Some("AppAvatar"));
     }
 
     #[test]
@@ -390,7 +390,7 @@ kind = "extern"
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/app.toml"),
-            "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n",
+            "[Avatar]\nkind = \"brand\"\nios = \"AppAvatar\"\n",
             &targets(&["ios", "android", "web"]),
         );
         assert_eq!(diagnostics.len(), 1);
@@ -406,7 +406,7 @@ kind = "extern"
         let mut adapters = Adapters::new();
         let diagnostics = adapters.absorb(
             Path::new("weft/adapters/app.toml"),
-            "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n",
+            "[Avatar]\nkind = \"brand\"\nios = \"AppAvatar\"\n",
             &targets(&["ios"]),
         );
         assert!(diagnostics.is_empty(), "{diagnostics:?}");

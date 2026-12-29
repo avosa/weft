@@ -22,7 +22,7 @@ const DARK: &str = r##"{
 
 const WIDE: &str = r#"{ "space": { "$type": "dimension", "md": { "$value": "20px" } } }"#;
 
-const ADAPTERS: &str = "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n";
+const ADAPTERS: &str = "[Avatar]\nkind = \"brand\"\nios = \"AppAvatar\"\n";
 
 fn tokens(wide: bool) -> TokenSet {
     let mut set = TokenSet::new();
@@ -218,7 +218,7 @@ fn a_registered_component_is_written_as_what_it_becomes_on_ios() {
         false,
     );
     assert!(
-        swift.contains("GossAvatar(url: url, size: .small)"),
+        swift.contains("AppAvatar(url: url, size: .small)"),
         "{swift}"
     );
 }

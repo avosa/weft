@@ -442,13 +442,13 @@ const emit = defineEmits<{ open: [] }>()
              <template><Avatar :url=\"url\" /></template>",
         );
         request.adapters =
-            "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\nandroid = \"GossAvatar\"\n\
-             web = \"GAvatar\"\n"
+            "[Avatar]\nkind = \"brand\"\nios = \"AppAvatar\"\nandroid = \"AppAvatar\"\n\
+             web = \"AppAvatar\"\n"
                 .to_owned();
         let answer = compile(&request);
         assert!(!answer.failed, "{:?}", answer.problems);
         let swift = &answer.outputs[0].files[0].text;
-        assert!(swift.contains("GossAvatar(url: url)"), "{swift}");
+        assert!(swift.contains("AppAvatar(url: url)"), "{swift}");
     }
 
     #[test]

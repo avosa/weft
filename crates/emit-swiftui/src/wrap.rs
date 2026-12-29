@@ -368,7 +368,7 @@ mod tests {
         clause(
             &mut w,
             "extension ConversationRow",
-            "where Face == EmptyView, Mark == EmptyView, Seal == EmptyView, Goss == EmptyView, Camera == EmptyView",
+            "where Face == EmptyView, Mark == EmptyView, Seal == EmptyView, Badge == EmptyView, Camera == EmptyView",
             "{",
             |w| w.line("let x = 1"),
         );
@@ -376,7 +376,7 @@ mod tests {
             w.finish(),
             concat!(
                 "extension ConversationRow\n",
-                "    where Face == EmptyView, Mark == EmptyView, Seal == EmptyView, Goss == EmptyView, Camera == EmptyView {\n",
+                "    where Face == EmptyView, Mark == EmptyView, Seal == EmptyView, Badge == EmptyView, Camera == EmptyView {\n",
                 "    let x = 1\n",
                 "}\n",
             )

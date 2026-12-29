@@ -21,7 +21,7 @@ const DARK: &str = r##"{
 
 const WIDE: &str = r#"{ "space": { "$type": "dimension", "md": { "$value": "20px" } } }"#;
 
-const ADAPTERS: &str = "[Avatar]\nkind = \"brand\"\nandroid = \"GossAvatar\"\n";
+const ADAPTERS: &str = "[Avatar]\nkind = \"brand\"\nandroid = \"AppAvatar\"\n";
 
 fn tokens(wide: bool) -> TokenSet {
     let mut set = TokenSet::new();
