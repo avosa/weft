@@ -35,11 +35,8 @@ fun Covered(
     Box(contentAlignment = Alignment.TopEnd) {
         Column(
             modifier = modifier
-                
                 .padding(WeftSpace.md)
-                    
                 .background(WeftColor.surface)
-                    
                 .clip(RoundedCornerShape(WeftRadius.lg)),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
             horizontalAlignment = Alignment.CenterHorizontally,

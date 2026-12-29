@@ -40,7 +40,6 @@ fun ConversationRow(
     WeftWidthReader { weftWidth ->
         Box(
             modifier = modifier
-                
                 .semantics(mergeDescendants = true) { contentDescription = conversation.name }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -51,15 +50,10 @@ fun ConversationRow(
         ) {
             Row(
                 modifier = Modifier
-                    
                     .fillMaxWidth()
-                        
                     .padding(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth)))
-                        
                     .background(WeftColor.surface)
-                        
                     .clip(RoundedCornerShape(WeftRadius.md))
-                        
                     .border(1.dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md)),
                 horizontalArrangement = Arrangement
                     .spacedBy(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth))),
