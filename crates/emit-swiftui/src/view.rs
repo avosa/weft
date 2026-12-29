@@ -567,6 +567,8 @@ impl View<'_> {
                     out.push(format!(".weftType({})", self.value(attribute)));
                 }
                 "line-limit" => out.push(format!(".lineLimit({})", self.value(attribute))),
+                // Digits held to one width, so a count or a clock does not shift as it changes.
+                "digits" => out.push(".monospacedDigit()".to_owned()),
                 "line-spacing" => out.push(format!(".lineSpacing({})", self.value(attribute))),
                 "tracking" => out.push(format!(".tracking({})", self.value(attribute))),
                 "aspect" => out.push(format!(
