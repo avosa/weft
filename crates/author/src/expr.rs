@@ -1,13 +1,18 @@
 //! Writing an expression the way a person writes it in each of the three languages.
 
 use emit::number;
-use ir::{BinaryOp, Builtin, Expr};
+use ir::{BinaryOp, Binding, Builtin, Expr};
 
 /// Which language an expression is being written for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dialect {
-    /// `TypeScript`, as a Vue template and `<script setup>` read it.
+    /// `TypeScript`, as a Vue template reads it: a property is named on its own there, because
+    /// the template is given them.
     TypeScript,
+    /// `TypeScript`, as `<script setup>` reads it. A property is reached through the object that
+    /// declared it there — written bare, as a template writes it, the language has never heard
+    /// of the name.
+    TypeScriptInScript,
     /// Swift, as the `SwiftUI` reader reads it.
     Swift,
     /// Kotlin, as the Compose reader reads it.
@@ -21,7 +26,7 @@ impl Dialect {
             return written.to_owned();
         };
         match self {
-            Self::TypeScript => written.to_owned(),
+            Self::TypeScript | Self::TypeScriptInScript => written.to_owned(),
             Self::Swift | Self::Kotlin => {
                 format!("Weft{}.{name}", emit::upper_camel(group))
             }
@@ -36,7 +41,7 @@ impl Dialect {
         match self {
             Self::Swift => format!(".{name}"),
             // A template has no type to hang the name off, so the name is the string itself.
-            Self::TypeScript => format!("'{name}'"),
+            Self::TypeScript | Self::TypeScriptInScript => format!("'{name}'"),
             Self::Kotlin => name.to_owned(),
         }
     }
@@ -45,7 +50,7 @@ impl Dialect {
     fn inset(self, edge: &str) -> String {
         let name = format!("weftSafe{}{}", edge[..1].to_uppercase(), &edge[1..]);
         match self {
-            Self::Swift | Self::Kotlin | Self::TypeScript => name,
+            Self::Swift | Self::Kotlin | Self::TypeScript | Self::TypeScriptInScript => name,
         }
     }
 
@@ -53,7 +58,7 @@ impl Dialect {
     fn list(self, items: &[String]) -> String {
         let inside = items.join(", ");
         match self {
-            Self::Swift | Self::TypeScript => format!("[{inside}]"),
+            Self::Swift | Self::TypeScript | Self::TypeScriptInScript => format!("[{inside}]"),
             Self::Kotlin => format!("listOf({inside})"),
         }
     }
@@ -64,13 +69,13 @@ impl Dialect {
             Self::Swift => format!("{start} ..< {end}"),
             Self::Kotlin => format!("{start} until {end}"),
             // A template counts a number itself, and the loop carries the position beside it.
-            Self::TypeScript => end.to_owned(),
+            Self::TypeScript | Self::TypeScriptInScript => end.to_owned(),
         }
     }
 
     const fn nothing(self) -> &'static str {
         match self {
-            Self::TypeScript => "undefined",
+            Self::TypeScript | Self::TypeScriptInScript => "undefined",
             Self::Swift => "nil",
             Self::Kotlin => "null",
         }
@@ -86,11 +91,11 @@ impl Dialect {
             BinaryOp::Remainder => "%",
             // TypeScript has two equalities and only one of them is sane.
             BinaryOp::Equal => match self {
-                Self::TypeScript => "===",
+                Self::TypeScript | Self::TypeScriptInScript => "===",
                 _ => "==",
             },
             BinaryOp::NotEqual => match self {
-                Self::TypeScript => "!==",
+                Self::TypeScript | Self::TypeScriptInScript => "!==",
                 _ => "!=",
             },
             BinaryOp::Less => "<",
@@ -153,7 +158,9 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
                 (None, Some(share)) => {
                     let held = write(share, dialect);
                     match dialect {
-                        Dialect::TypeScript => format!("{name}({span}, {{ share: {held} }})"),
+                        Dialect::TypeScript | Dialect::TypeScriptInScript => {
+                            format!("{name}({span}, {{ share: {held} }})")
+                        }
                         Dialect::Swift => format!("{name}({span}, share: {held})"),
                         Dialect::Kotlin => format!("{name}({span}, share = {held})"),
                     }
@@ -162,11 +169,19 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
             }
         }
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
-        Expr::Ref { name, path, .. } => {
+        Expr::Ref {
+            name,
+            path,
+            binding,
+            ..
+        } => {
             // Kotlin reads `when` as one of its own words wherever it stands, the body as much as
             // the signature, so the name is written the way Kotlin says a name.
             let mut text = match dialect {
                 Dialect::Kotlin => emit::kotlin_safe(name),
+                Dialect::TypeScriptInScript if *binding == Binding::Prop => {
+                    format!("props.{name}")
+                }
                 _ => name.clone(),
             };
             for part in path {
@@ -213,7 +228,7 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr], dialect: Dialect) -> S
     let joined = written.join(", ");
     match dialect {
         // A template reads a call with no arguments as a property: `items.count`.
-        Dialect::TypeScript => {
+        Dialect::TypeScript | Dialect::TypeScriptInScript => {
             if builtin.arity() == 0 {
                 format!("{target}.{}", builtin.name())
             } else {
@@ -257,7 +272,7 @@ fn translation(key: &str, holes: &[(String, Expr)], dialect: Dialect) -> String 
         .map(|(name, value)| {
             let value = write(value, dialect);
             match dialect {
-                Dialect::TypeScript => format!("{name}: {value}"),
+                Dialect::TypeScript | Dialect::TypeScriptInScript => format!("{name}: {value}"),
                 Dialect::Swift => format!("{}: {value}", quoted(name, dialect)),
                 Dialect::Kotlin => format!("{} to {value}", quoted(name, dialect)),
             }
@@ -265,7 +280,9 @@ fn translation(key: &str, holes: &[(String, Expr)], dialect: Dialect) -> String 
         .collect();
     match dialect {
         // Each language spells a map of holes its own way, and each already does so in the app.
-        Dialect::TypeScript => format!("t({key}, {{ {} }})", filled.join(", ")),
+        Dialect::TypeScript | Dialect::TypeScriptInScript => {
+            format!("t({key}, {{ {} }})", filled.join(", "))
+        }
         Dialect::Swift => format!("t({key}, [{}])", filled.join(", ")),
         Dialect::Kotlin => format!("t({key}, mapOf({}))", filled.join(", ")),
     }
@@ -325,7 +342,9 @@ pub fn quoted(text: &str, dialect: Dialect) -> String {
     let escaped = text.replace('\\', "\\\\");
     match dialect {
         // A Vue attribute is written in double quotes, so the expression inside uses single ones.
-        Dialect::TypeScript => format!("'{}'", escaped.replace('\'', "\\'")),
+        Dialect::TypeScript | Dialect::TypeScriptInScript => {
+            format!("'{}'", escaped.replace('\'', "\\'"))
+        }
         _ => format!("\"{}\"", escaped.replace('"', "\\\"")),
     }
 }

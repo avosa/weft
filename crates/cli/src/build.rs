@@ -213,6 +213,40 @@ fn generate(loaded: &check::Project, targets: &[Target], options: &Options) -> (
         );
     }
 
+    // What an editor needs to read a component, written beside the components themselves. A
+    // component is written in the dialect's own vocabulary and none of it is a symbol the
+    // language knows, so without this every file a person opens is a page of red on correct work.
+    //
+    // Only where a project writes its components in that language: a project whose components are
+    // Swift has no use for a TypeScript declaration, and a file nobody reads is a file to wonder
+    // about.
+    let in_vue = loaded.components.iter().any(|component| {
+        component
+            .source
+            .extension()
+            .is_some_and(|kind| kind == "vue")
+    });
+    let adapters: Vec<String> = loaded.adapters.names().map(ToOwned::to_owned).collect();
+    let components: Vec<String> = loaded
+        .components
+        .iter()
+        .map(|component| component.name.clone())
+        .collect();
+    if in_vue {
+        place(
+            &loaded.weft.root,
+            &[crate::dialect::generated(
+                &loaded.tokens,
+                &adapters,
+                &components,
+            )],
+            options,
+            &owned,
+            &mut written,
+            &mut failures,
+        );
+    }
+
     (written, failures)
 }
 
