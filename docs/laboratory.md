@@ -41,7 +41,7 @@ Run on `examples/chat`, 2026-12-27, `arm64-apple-ios17-simulator`, release optim
 | Binary size, web | Two builds of the client; the client inlines a shared component into whichever chunk imports it, so a component's own bytes are not a file |
 | Battery | A device held at a fixed brightness over a fixed run, which is the longest of these to make honest |
 | Against a runtime framework | A third build of the same feature, which does not exist yet |
-| goss under load | All of the above while the camera engine runs, a video plays and a live room is up |
+| A whole application under load | All of the above while the heaviest things an application does are running at once — a camera, a video, a live connection — because a compiler that costs nothing on a quiet screen is not the question |
 
 No device was attached when this was written: `adb devices` found none, and the paired iPhone
 installs but is not scriptable from here. Every axis above waits on hardware rather than on code.

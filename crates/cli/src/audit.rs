@@ -1101,11 +1101,11 @@ mod tests {
     /// A client named by its full path is still named after itself.
     #[test]
     fn a_client_given_by_full_path_is_named_after_its_own_directory() {
-        let root = Path::new("/work/goss");
+        let root = Path::new("/work/app");
         let found = named(
             &[
-                PathBuf::from("/work/goss/ios"),
-                PathBuf::from("/work/goss/android"),
+                PathBuf::from("/work/app/ios"),
+                PathBuf::from("/work/app/android"),
                 PathBuf::from("web"),
             ],
             root,

@@ -453,9 +453,9 @@ An adapter says what a component name becomes on each target, and whether it is 
 # app.toml
 [Avatar]
 kind = "brand"
-ios = "GossAvatar"
-android = "GossAvatar"
-web = "GAvatar"
+ios = "AppAvatar"
+android = "AppAvatar"
+web = "AppAvatar"
 
 [MapView]
 kind = "extern"

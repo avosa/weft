@@ -246,9 +246,9 @@ An adapter says what a component name becomes on each platform, and whether it i
 # weft/adapters/app.toml
 [Avatar]
 kind = "brand"
-ios = "GossAvatar"
-android = "GossAvatar"
-web = "GAvatar"
+ios = "AppAvatar"
+android = "AppAvatar"
+web = "AppAvatar"
 
 [Toggle]
 kind = "platform"

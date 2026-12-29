@@ -55,10 +55,10 @@ An adapter then names what each component becomes there, beside the ones it alre
 ```toml
 [Avatar]
 kind = "brand"
-ios = "GossAvatar"
-android = "GossAvatar"
-web = "GAvatar"
-harmonyos = "GossAvatar"
+ios = "AppAvatar"
+android = "AppAvatar"
+web = "AppAvatar"
+harmonyos = "AppAvatar"
 ```
 
 Any key in an adapter that is not `kind` or `doc` is a target identifier, so a new target needs

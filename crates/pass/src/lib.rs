@@ -55,8 +55,8 @@ mod tests {
       "type": { "$type": "typography", "body": { "$value": { "fontSize": "17px" } } }
     }"##;
 
-    const ADAPTERS: &str = "[Avatar]\nkind = \"brand\"\nios = \"GossAvatar\"\n\
-                            android = \"GossAvatar\"\nweb = \"GAvatar\"\n";
+    const ADAPTERS: &str = "[Avatar]\nkind = \"brand\"\nios = \"AppAvatar\"\n\
+                            android = \"AppAvatar\"\nweb = \"AppAvatar\"\n";
 
     fn tokens() -> TokenSet {
         let mut set = TokenSet::new();
