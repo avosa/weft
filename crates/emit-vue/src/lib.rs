@@ -14,7 +14,57 @@ use ir::{Prop, Target, Type};
 use plugin::{Context, Emitter, Generated, PackageContext, SupportContext, Toolchain};
 
 /// Writes Vue for a component.
-pub struct Vue;
+///
+/// A project whose screens are written in its own primitive components rather than the
+/// framework's elements gives Weft that vocabulary, and the same writer puts the arrangement in
+/// those words under its own target. Weft arranges; what the arrangement is drawn with is the
+/// app's.
+#[derive(Default)]
+pub struct Vue {
+    /// The target this instance writes, and the words it writes the primitives in. The ordinary
+    /// web target leaves it empty and gets the framework's own elements.
+    words: Option<Words>,
+}
+
+/// A project's own name for each primitive, and where those components come from.
+pub struct Words {
+    /// The target this vocabulary is written under.
+    pub target: Target,
+    /// Where the components are imported from, as the app's own code imports them.
+    pub from: String,
+    /// The component each primitive is drawn with, keyed the way a project writes it.
+    pub words: std::collections::BTreeMap<String, String>,
+}
+
+impl Vue {
+    /// The ordinary web target: the framework's own elements.
+    #[must_use]
+    pub fn html() -> Self {
+        Self { words: None }
+    }
+
+    /// A target written in a project's own primitives.
+    #[must_use]
+    pub fn speaking(words: Words) -> Self {
+        Self { words: Some(words) }
+    }
+}
+
+/// How a project names a primitive in its own vocabulary: the plainest word for the thing, so a
+/// team writes `text = "Label"` rather than naming an emitter's internals.
+fn primitive_key(primitive: ir::Primitive) -> &'static str {
+    match primitive {
+        ir::Primitive::Text => "text",
+        ir::Primitive::Image => "image",
+        ir::Primitive::Button => "button",
+        ir::Primitive::Divider => "divider",
+        ir::Primitive::Slot => "slot",
+        ir::Primitive::VStack | ir::Primitive::HStack | ir::Primitive::ZStack => "box",
+        ir::Primitive::List | ir::Primitive::Grid => "list",
+        ir::Primitive::Scroll => "scroll",
+        ir::Primitive::Spacer => "spacer",
+    }
+}
 
 impl Emitter for Vue {
     /// An npm package, which is what a web consumer installs and imports by name.
@@ -88,7 +138,9 @@ impl Emitter for Vue {
     }
 
     fn target(&self) -> Target {
-        Target::known(Target::WEB)
+        self.words
+            .as_ref()
+            .map_or_else(|| Target::known(Target::WEB), |words| words.target.clone())
     }
 
     fn extension(&self) -> &'static str {
@@ -115,7 +167,7 @@ impl Emitter for Vue {
         // A component that declares nothing needs no script block at all, and Vue refuses an
         // empty one: a file with `<script setup>` and nothing in it does not compile.
         let mut said = Writer::spaces();
-        Self::script(&mut said, context);
+        self.script(&mut said, context);
         let script = said.finish();
         if script.lines().any(|line| {
             let line = line.trim();
@@ -126,7 +178,7 @@ impl Emitter for Vue {
             }
             out.blank();
         }
-        Self::template_block(&mut out, context);
+        self.template_block(&mut out, context);
 
         Ok(vec![Generated::new(
             format!("{}.vue", component.name),
@@ -144,16 +196,36 @@ impl Emitter for Vue {
 
 impl Vue {
     /// Everything the script imports: the app's helper, its models, siblings and the runtime.
-    fn imports(w: &mut Writer, context: &Context<'_>, responsive: bool, runtime: &[&str]) {
+    fn imports(&self, w: &mut Writer, context: &Context<'_>, responsive: bool, runtime: &[&str]) {
         let component = context.component;
         // The app's own translation helper, from the module the project names.
         if component.translates()
-            && let Some(module) = context
-                .config
-                .translations
-                .module(&Target::known(Target::WEB))
+            && let Some(module) = context.config.translations.module(&self.target())
         {
             w.line(format!("import {{ t }} from '{module}'"));
+        }
+        // Where a project draws with its own primitives, those come from the module it named.
+        // Only the ones this component actually draws with, so a file importing a word it never
+        // writes is never generated.
+        if let Some(words) = self.words.as_ref()
+            && !words.from.is_empty()
+        {
+            let mut drawn: Vec<&str> = component
+                .body
+                .primitives()
+                .into_iter()
+                .filter_map(|primitive| words.words.get(primitive_key(primitive)))
+                .map(String::as_str)
+                .collect();
+            drawn.sort_unstable();
+            drawn.dedup();
+            if !drawn.is_empty() {
+                w.line(format!(
+                    "import {{ {} }} from '{}'",
+                    drawn.join(", "),
+                    words.from
+                ));
+            }
         }
         // A component Weft generates sits beside this file, so it is imported by file.
         for name in used_siblings(component, context.siblings) {
@@ -161,8 +233,8 @@ impl Vue {
         }
         // An adapter is the app's own, and the web imports a component from a path. Where the
         // project says nothing, the app registers or auto-imports it the way it prefers.
-        let directory = context.config.adapters.module(&Target::known(Target::WEB));
-        for name in used_adapters(component, context) {
+        let directory = context.config.adapters.module(&self.target());
+        for name in used_adapters(component, context, &self.target()) {
             // An adapter that names its own path says where it lives; a bare name lives where the
             // project says the app keeps its components.
             if name.contains('/') {
@@ -174,7 +246,7 @@ impl Vue {
             }
         }
         // A project that names the module for this target has said it once for every component.
-        let named = context.config.models.module(&Target::known(Target::WEB));
+        let named = context.config.models.module(&self.target());
         for import in &component.imports {
             let module = named.unwrap_or(import.module.as_str());
             if module.is_empty() {
@@ -284,7 +356,7 @@ impl Vue {
     }
 
     /// The script block: imports, props, events, state and derived values.
-    fn script(w: &mut Writer, context: &Context<'_>) {
+    fn script(&self, w: &mut Writer, context: &Context<'_>) {
         let component = context.component;
         let responsive = component.reads_parent_width()
             || !emit::varying_tokens(context.tokens, component).is_empty();
@@ -300,7 +372,7 @@ impl Vue {
         if !runtime.is_empty() {
             w.line(format!("import {{ {} }} from 'vue'", runtime.join(", ")));
         }
-        Self::imports(w, context, responsive, &runtime);
+        self.imports(w, context, responsive, &runtime);
         // A component with no props declares none: Vue's own compiler cannot resolve a utility
         // type here, and a component that takes nothing has nothing to declare.
         if !component.props.is_empty() {
@@ -390,12 +462,16 @@ impl Vue {
     }
 
     /// The template block.
-    fn template_block(w: &mut Writer, context: &Context<'_>) {
+    fn template_block(&self, w: &mut Writer, context: &Context<'_>) {
+        let target = self.target();
+        let none = std::collections::BTreeMap::new();
         let writer = template::Template {
             adapters: context.adapters,
             optionals: &context.component.optional_names(),
             lengths: &context.component.length_names(),
             name: &context.component.name,
+            target: &target,
+            words: self.words.as_ref().map_or(&none, |words| &words.words),
         };
         w.line("<template>");
         w.indented(|w| writer.root(w, &context.component.body));
@@ -409,8 +485,8 @@ pub fn callback_name(event: &str) -> String {
 }
 
 /// Every adapter this component uses, by the symbol this target calls it, in a stable order.
-fn used_adapters(component: &ir::Component, context: &Context<'_>) -> Vec<String> {
-    let target = Target::known(Target::WEB);
+fn used_adapters(component: &ir::Component, context: &Context<'_>, target: &Target) -> Vec<String> {
+    let target = target.clone();
     let mut found: Vec<String> = Vec::new();
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node

@@ -6,8 +6,7 @@
 
 use emit::{Writer, quoted};
 use ir::{
-    Accessibility, Action, Attribute, Element, Expr, Node, Primitive, Target, TextPart, Value,
-    Width,
+    Accessibility, Action, Attribute, Element, Expr, Node, Primitive, TextPart, Value, Width,
 };
 use pass::Adapters;
 
@@ -25,6 +24,11 @@ pub struct Template<'a> {
     /// What this component is called, which its own root element carries as a class so a
     /// stylesheet or a test can address one shared component rather than a stack in general.
     pub name: &'a str,
+    /// The target being written, which is the web unless a project has named its own.
+    pub target: &'a ir::Target,
+    /// What the project calls each primitive, where it draws with its own components rather than
+    /// the framework's elements. Empty for the framework's own.
+    pub words: &'a std::collections::BTreeMap<String, String>,
 }
 
 /// One attribute as it is written on an element.
@@ -375,13 +379,13 @@ impl Template<'_> {
                     attributes.push(Written::plain("@click", action_body(&handler.action)));
                 }
             }
-            tag_of(primitive).to_owned()
+            self.tag_of(primitive)
         } else {
             let name = element.kind.name();
             let symbol = self
                 .adapters
                 .get(name)
-                .and_then(|adapter| adapter.symbol(&Target::known(Target::WEB)))
+                .and_then(|adapter| adapter.symbol(self.target))
                 .unwrap_or(name);
             // A path names the file; the tag is the component at the end of it.
             symbol
@@ -1071,7 +1075,18 @@ fn properties(inner: &str) -> Vec<String> {
     out
 }
 
-fn tag_of(primitive: Primitive) -> &'static str {
+impl Template<'_> {
+    /// What one primitive is drawn with: the project's own component where it named one, and the
+    /// framework's element where it did not.
+    fn tag_of(&self, primitive: Primitive) -> String {
+        if let Some(word) = self.words.get(crate::primitive_key(primitive)) {
+            return word.clone();
+        }
+        element_of(primitive).to_owned()
+    }
+}
+
+fn element_of(primitive: Primitive) -> &'static str {
     match primitive {
         Primitive::Text => "span",
         Primitive::Image => "img",

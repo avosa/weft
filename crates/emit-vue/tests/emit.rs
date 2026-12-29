@@ -75,7 +75,9 @@ fn emit_with(source: &str, config: &config::Config) -> String {
         siblings: &[],
         weft_version: "0.0.0",
     };
-    let files = Vue.emit(&context).expect("the emitter reported a problem");
+    let files = Vue::html()
+        .emit(&context)
+        .expect("the emitter reported a problem");
     assert_eq!(files.len(), 1);
     assert_eq!(files[0].path, Path::new("Card.vue"));
     files[0].text.clone()
@@ -93,7 +95,8 @@ fn support() -> Vec<plugin::Generated> {
         components: &[],
         weft_version: "0.0.0",
     };
-    Vue.emit_support(&context)
+    Vue::html()
+        .emit_support(&context)
         .expect("the emitter reported a problem")
 }
 
@@ -386,7 +389,9 @@ const emit = defineEmits<{ picked: [] }>()
         siblings,
         weft_version: "0.0.0",
     };
-    let files = Vue.emit(&context).expect("the emitter reported a problem");
+    let files = Vue::html()
+        .emit(&context)
+        .expect("the emitter reported a problem");
     let written = &files[0].text;
     assert!(
         written.contains("import Greeting from './Greeting.vue'"),
@@ -413,3 +418,73 @@ const emit = defineEmits<{ greet: [] }>()
     read_vue::read(path, source, &mut report)
         .unwrap_or_else(|| panic!("{}", report.render(Color::Never, false)))
 }
+
+/// A project whose screens are drawn with its own primitive components, not the framework's
+/// elements: the same component, written in the project's own words, under its own target.
+///
+/// This is what lets one definition serve a framework and a runtime that has no elements at all.
+#[test]
+fn a_project_vocabulary_is_written_in_the_projects_own_components() {
+    let mut report = Report::new();
+    let path = Path::new("weft/components/Card.ui.vue");
+    let mut component = read_vue::read(path, SAID, &mut report)
+        .unwrap_or_else(|| panic!("{}", report.render(Color::Never, false)));
+    let tokens = tokens();
+    let adapters = adapters();
+    let config = config::Config::default();
+    assert!(
+        pass::run(&mut component, &adapters, &tokens, &[], &mut report),
+        "{}",
+        report.render(Color::Never, false)
+    );
+    let context = Context {
+        component: &component,
+        config: &config,
+        tokens: &tokens,
+        adapters: &adapters,
+        siblings: &[],
+        weft_version: "0.0.0",
+    };
+    let mut words = std::collections::BTreeMap::new();
+    words.insert("box".to_owned(), "Box".to_owned());
+    words.insert("text".to_owned(), "Label".to_owned());
+    let emitter = Vue::speaking(emit_vue::Words {
+        target: "room".parse().expect("a target identifier"),
+        from: "../ui/platform/index.js".to_owned(),
+        words,
+    });
+    let files = emitter
+        .emit(&context)
+        .expect("the emitter reported a problem");
+    let out = &files[0].text;
+
+    assert!(
+        out.contains("import { Box, Label } from '../ui/platform/index.js'"),
+        "the file imports the words it draws with, and only those:\n{out}"
+    );
+    assert!(
+        out.contains("<Box class=\"weft-card weft-hstack\""),
+        "{out}"
+    );
+    assert!(out.contains("</Box>"), "{out}");
+    assert!(out.contains("<Label class=\"weft-text\""), "{out}");
+    assert!(
+        !out.contains("<div") && !out.contains("<span"),
+        "nothing is drawn with an element the project does not use:\n{out}"
+    );
+    assert!(
+        out.contains("for room"),
+        "the header names the target it was written for:\n{out}"
+    );
+}
+
+const SAID: &str = r#"<script setup lang="ts">
+const props = defineProps<{ who: string; said: string }>()
+</script>
+
+<template>
+  <HStack :spacing="space.sm">
+    <Text :foreground="color.ink">{{ who }}</Text>
+  </HStack>
+</template>
+"#;

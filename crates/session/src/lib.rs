@@ -59,7 +59,7 @@ impl Session {
     /// Open a project: read every source, run every rule, and remember what each file was.
     pub fn open(root: &Path, report: &mut Report) -> Option<Self> {
         let project = config::load(root, &registry::defaults(), report)?;
-        let mut registry = registry::build();
+        let mut registry = registry::build_for(&project.config);
         // A target this project carries itself is a command, registered beside the ones compiled
         // in. From here nothing in the build knows the difference.
         for (name, declared) in &project.config.extensions {

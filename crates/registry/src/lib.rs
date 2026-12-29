@@ -27,7 +27,30 @@ pub fn build() -> Registry {
     }
     registry.add_emitter(Box::new(emit_swiftui::SwiftUi));
     registry.add_emitter(Box::new(emit_compose::Compose));
-    registry.add_emitter(Box::new(emit_vue::Vue));
+    registry.add_emitter(Box::new(emit_vue::Vue::html()));
+    registry
+}
+
+/// Every reader, writer and emitter, with the targets a project declares in its own vocabulary.
+///
+/// A project that draws with its own primitive components rather than a framework's elements says
+/// so in its config; the same emitter then writes a second target in those words. Weft arranges,
+/// and what the arrangement is drawn with is the app's.
+#[must_use]
+pub fn build_for(config: &config::Config) -> Registry {
+    let mut registry = build();
+    for (target, vocabulary) in &config.vocabulary {
+        let Ok(named) = target.parse::<ir::Target>() else {
+            continue;
+        };
+        if vocabulary.emitter == ir::Target::WEB {
+            registry.add_emitter(Box::new(emit_vue::Vue::speaking(emit_vue::Words {
+                target: named,
+                from: vocabulary.from.clone(),
+                words: vocabulary.words.clone(),
+            })));
+        }
+    }
     registry
 }
 

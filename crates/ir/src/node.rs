@@ -703,6 +703,29 @@ impl Node {
         }
     }
 
+    /// Every primitive drawn anywhere under this node, each once, in the order first met.
+    ///
+    /// A target that draws a primitive with something the file has to import asks this, so it
+    /// imports what the component actually draws and nothing else.
+    #[must_use]
+    pub fn primitives(&self) -> Vec<Primitive> {
+        let mut out = Vec::new();
+        self.gather_primitives(&mut out);
+        out
+    }
+
+    fn gather_primitives(&self, out: &mut Vec<Primitive>) {
+        if let Self::Element { element } = self
+            && let Some(primitive) = element.kind.primitive()
+            && !out.contains(&primitive)
+        {
+            out.push(primitive);
+        }
+        for child in self.children() {
+            child.gather_primitives(out);
+        }
+    }
+
     /// The nodes directly inside this one.
     pub fn children(&self) -> Vec<&Node> {
         match self {
