@@ -53,7 +53,7 @@ fun Fanned(
         }
         Text(
             count,
-            style = WeftType.headline,
+            style = WeftType.headline.copy(fontFeatureSettings = "tnum"),
             color = WeftColor.onAccent,
             modifier = Modifier
                 

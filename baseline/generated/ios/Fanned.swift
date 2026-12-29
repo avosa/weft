@@ -23,6 +23,7 @@ struct Fanned: View {
             Text(count)
                 .weftType(WeftType.headline)
                 .foregroundStyle(WeftColor.onAccent)
+                .monospacedDigit()
                 .frame(width: 88)
                 .frame(height: 88)
                 .background(WeftColor.accent)

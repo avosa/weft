@@ -21,6 +21,7 @@ struct Fanned: WeftComponent {
       Text(count)
         .weftType(WeftType.headline)
         .foregroundStyle(WeftColor.onAccent)
+        .monospacedDigit()
         .frame(width: 88, height: 88)
         .background(WeftColor.accent)
         .clipShape(.rect(cornerRadius: WeftRadius.lg))

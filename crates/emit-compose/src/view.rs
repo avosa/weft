@@ -358,11 +358,24 @@ impl View<'_> {
             })
             .unwrap_or_else(|| quoted(""));
         let mut arguments = vec![content];
+        // Digits held to one width are a feature of the face rather than a thing said beside the
+        // text, so they are written into the style this target is given rather than as an
+        // argument of their own — which is not one a text takes.
+        let lined = element.attribute("digits").is_some();
         if let Some(style) = element
             .attribute("type")
             .or(element.attribute("text-style"))
         {
-            arguments.push(format!("style = {}", self.value(style)));
+            let named = self.value(style);
+            arguments.push(if lined {
+                format!("style = {named}.copy(fontFeatureSettings = \"tnum\")")
+            } else {
+                format!("style = {named}")
+            });
+        } else if lined {
+            arguments.push(
+                "style = LocalTextStyle.current.copy(fontFeatureSettings = \"tnum\")".to_owned(),
+            );
         }
         if let Some(color) = element
             .attribute("foreground")
@@ -389,11 +402,6 @@ impl View<'_> {
         if let Some(limit) = element.attribute("line-limit") {
             arguments.push(format!("maxLines = {}", self.value(limit)));
             arguments.push("overflow = TextOverflow.Ellipsis".to_owned());
-        }
-        // Digits held to one width, so a count or a clock does not shift as it changes. This
-        // target says it as a feature of the face rather than as a thing drawn over the text.
-        if element.attribute("digits").is_some() {
-            arguments.push("fontFeatureSettings = \"tnum\"".to_owned());
         }
         // How the lines of a paragraph sit against each other, which Compose names on the text
         // rather than on the box around it.

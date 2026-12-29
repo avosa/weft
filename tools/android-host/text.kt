@@ -10,4 +10,7 @@ data class TextStyle(
     val fontWeight: FontWeight? = null,
     val lineHeight: TextUnit? = null,
     val letterSpacing: TextUnit? = null,
+    // Digits held to one width are a feature of the face here, asked for by name the way the
+    // real one asks for it.
+    val fontFeatureSettings: String? = null,
 )

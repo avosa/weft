@@ -390,6 +390,9 @@ fn named_arguments(element: &Element) -> Vec<String> {
             || attribute.name == "axis"
             || attribute.name.starts_with("motion")
             || attribute.value.is_empty()
+            // Digits held to one width ride the style rather than standing beside it, so the
+            // word itself writes nothing of its own here.
+            || attribute.name == "digits"
         {
             continue;
         }
@@ -429,6 +432,11 @@ fn named_arguments(element: &Element) -> Vec<String> {
             ),
             // How many columns is the platform's own cell count, never a bare number.
             "columns" => format!("columns = GridCells.Fixed({written})"),
+            // Digits held to one width are a feature of the face here, so they are written into
+            // the style rather than beside it: a text takes no argument of its own for them.
+            "type" if element.attribute("digits").is_some() => {
+                format!("style = {written}.copy(fontFeatureSettings = \"tnum\")")
+            }
             "type" => format!("style = {written}"),
             // A weight is a name from a fixed set, which Kotlin spells against its own enum —
             // one name where it is stated, and both names where it is chosen.

@@ -21,6 +21,7 @@ const props = defineProps<{ count: string }>()
     <Text
       :type="type.headline"
       :foreground="color.onAccent"
+      digits="lined"
       :width="88"
       :height="88"
       :background="color.accent"
