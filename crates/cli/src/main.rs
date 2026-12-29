@@ -5,6 +5,7 @@ mod build;
 mod check;
 mod describe;
 mod dev;
+mod dialect;
 mod doctor;
 mod import;
 mod init;

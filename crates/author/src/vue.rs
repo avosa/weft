@@ -7,6 +7,9 @@ use ir::{
 
 use crate::expr::{Dialect, quoted, write as expression};
 
+/// What `<script setup>` reads: a property is reached through the object that declared it.
+const IN_SCRIPT: Dialect = Dialect::TypeScriptInScript;
+
 const TS: Dialect = Dialect::TypeScript;
 
 /// The whole file: the script block, then the template.
@@ -27,6 +30,7 @@ fn script(out: &mut Writer, component: &Component) {
     if let Some(doc) = &component.doc {
         out.comment("// ", doc);
     }
+    framework_imports(out, component);
     for import in &component.imports {
         out.line(format!(
             "import type {{ {} }} from {}",
@@ -123,17 +127,39 @@ fn script(out: &mut Writer, component: &Component) {
         out.line(format!(
             "const {} = ref{held}({})",
             state.name,
-            expression(&state.initial, TS)
+            expression(&state.initial, IN_SCRIPT)
         ));
     }
+    derived(out, component);
+    out.line("</script>");
+}
+
+/// A value worked out from the others, which reads its properties through the object that
+/// declared them.
+fn derived(out: &mut Writer, component: &Component) {
     for computed in &component.computed {
         out.line(format!(
             "const {} = computed(() => {})",
             computed.name,
-            expression(&computed.expr, TS)
+            expression(&computed.expr, IN_SCRIPT)
         ));
     }
-    out.line("</script>");
+}
+
+/// What the language itself has to be given: a derived value and a piece of state are a
+/// framework's own words, and a file that uses one without saying where it came from is a file an
+/// editor marks red from the first line.
+fn framework_imports(out: &mut Writer, component: &Component) {
+    let mut wanted: Vec<&str> = Vec::new();
+    if !component.computed.is_empty() {
+        wanted.push("computed");
+    }
+    if !component.state.is_empty() {
+        wanted.push("ref");
+    }
+    if !wanted.is_empty() {
+        out.line(format!("import {{ {} }} from 'vue'", wanted.join(", ")));
+    }
 }
 
 /// One node of the view tree.
