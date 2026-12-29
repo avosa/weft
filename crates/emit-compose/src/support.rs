@@ -329,6 +329,14 @@ fn typography(w: &mut Writer, set: &TokenSet) {
         },
     );
     w.blank();
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "The same style at another size. The family, the weight, the line height and the letter          spacing all stay the style's: only the size is the caller's, for letters that have to be          a share of something the caller sized. Taken as written rather than scaled by the          reader's own text size, because letters that have to fit a disc have to fit it.",
+    );
+    w.line("fun TextStyle.at(size: Dp): TextStyle = copy(fontSize = size.value.sp)");
+    w.blank();
 }
 
 /// The width class, and the reader that measures the space a parent gave.

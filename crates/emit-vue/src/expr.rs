@@ -157,6 +157,9 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
         }
         Builtin::Text => format!("String({on})"),
         Builtin::Contains => format!("{on}.includes({})", arg(0)),
+        // A style at a size is written where the style is, because a CSS variable cannot be
+        // taken apart in the page: the template sets the token and the size as two properties.
+        Builtin::At => on.clone(),
     }
 }
 

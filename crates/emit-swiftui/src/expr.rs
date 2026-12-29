@@ -208,6 +208,8 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
         }
         Builtin::Text => format!("String({on})"),
         Builtin::Contains => format!("{on}.contains({})", arg(0)),
+        // A text style at a size the component works out: the scale keeps everything else.
+        Builtin::At => format!("{on}.at({})", arg(0)),
     }
 }
 

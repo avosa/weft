@@ -190,6 +190,23 @@ fn binary(op: BinaryOp) -> &'static str {
 }
 
 /// One of the ten calls, in the spelling Kotlin uses for it.
+/// An expression that works out a length, where a bare fraction has to say it is a `Float`.
+///
+/// Compose multiplies a `Dp` by a `Float` or a whole number and by nothing else, so a size worked
+/// out as a share of another — two fifths of a disc, say — cannot be written with the `Double` a
+/// decimal literal means on its own. Everything but the fractions is written as it always is.
+pub fn length(expr: &Expr) -> String {
+    match expr {
+        Expr::Number { value, .. } => format!("{}f", number(*value)),
+        Expr::Binary {
+            op, left, right, ..
+        } if matches!(op, ir::BinaryOp::Multiply | ir::BinaryOp::Divide) => {
+            format!("{} {} {}", length(left), binary(*op), length(right))
+        }
+        other => write(other),
+    }
+}
+
 fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
     let on = nested(receiver, 9);
     let arg = |i: usize| args.get(i).map(write).unwrap_or_default();
@@ -207,6 +224,8 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr]) -> String {
         Builtin::Clamp => format!("{on}.coerceIn({}, {})", arg(0), arg(1)),
         Builtin::Text => format!("{on}.toString()"),
         Builtin::Contains => format!("{on}.contains({})", arg(0)),
+        // A text style at a size the component works out: the scale keeps everything else.
+        Builtin::At => format!("{on}.at({})", args.first().map(length).unwrap_or_default()),
     }
 }
 
