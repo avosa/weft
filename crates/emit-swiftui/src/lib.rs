@@ -370,6 +370,7 @@ impl SwiftUi {
             siblings: context.siblings,
             optionals: &component.optional_names(),
             texts: &component.text_names(),
+            in_control: false,
         };
         let window = component.reads_window_width();
         w.block("var body: some View {", "}", |w| {

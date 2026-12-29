@@ -561,6 +561,31 @@ fn window_width_reader(w: &mut Writer) {
     );
 }
 
+/// What the views a target needs import, in the order Kotlin reads them back.
+const VIEW_IMPORTS: &[&str] = &[
+    "androidx.compose.foundation.Image",
+    "androidx.compose.foundation.isSystemInDarkTheme",
+    "androidx.compose.runtime.Composable",
+    "androidx.compose.runtime.CompositionLocalProvider",
+    "androidx.compose.runtime.compositionLocalOf",
+    "androidx.compose.ui.Modifier",
+    "androidx.compose.ui.draw.drawBehind",
+    "androidx.compose.ui.geometry.CornerRadius",
+    "androidx.compose.ui.graphics.Color",
+    "androidx.compose.ui.graphics.PathEffect",
+    "androidx.compose.ui.graphics.drawscope.Stroke",
+    "androidx.compose.ui.input.pointer.PointerEvent",
+    "androidx.compose.ui.input.pointer.PointerEventPass",
+    "androidx.compose.ui.input.pointer.PointerInputModifierNode",
+    "androidx.compose.ui.layout.ContentScale",
+    "androidx.compose.ui.node.ModifierNodeElement",
+    "androidx.compose.ui.node.TouchBoundsExpansion",
+    "androidx.compose.ui.res.painterResource",
+    "androidx.compose.ui.unit.Dp",
+    "androidx.compose.ui.unit.IntSize",
+    "androidx.compose.ui.unit.dp",
+];
+
 /// The theme, the image and the appearance helper.
 fn views(context: &SupportContext<'_>, target: &Target) -> String {
     let mut w = Writer::spaces();
@@ -568,27 +593,15 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     w.line(format!("package {}", package(context.config)));
     w.blank();
-    for import in [
-        "androidx.compose.foundation.Image",
-        "androidx.compose.foundation.isSystemInDarkTheme",
-        "androidx.compose.runtime.Composable",
-        "androidx.compose.runtime.CompositionLocalProvider",
-        "androidx.compose.runtime.compositionLocalOf",
-        "androidx.compose.ui.Modifier",
-        "androidx.compose.ui.draw.drawBehind",
-        "androidx.compose.ui.geometry.CornerRadius",
-        "androidx.compose.ui.graphics.Color",
-        "androidx.compose.ui.graphics.PathEffect",
-        "androidx.compose.ui.graphics.drawscope.Stroke",
-        "androidx.compose.ui.layout.ContentScale",
-        "androidx.compose.ui.res.painterResource",
-        "androidx.compose.ui.unit.Dp",
-    ] {
+    for import in VIEW_IMPORTS {
         w.line(format!("import {import}"));
     }
     w.blank();
 
     dashed_border(&mut w);
+    w.blank();
+
+    finger(&mut w);
     w.blank();
 
     w.block_comment(
@@ -852,6 +865,72 @@ fn model_name(ty: &ir::Type) -> Option<String> {
 /// An edge drawn in dashes, which says the shape of something that is not there yet.
 ///
 /// Compose's own border is solid, so a dashed one is drawn: it is the one place a target needs
+/// A finger's worth of target without a finger's worth of room, written once.
+fn finger(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "A finger's worth of target without a finger's worth of room. A control is drawn at the \
+         size the design gives it and answers over a wider box than it draws: written as a \
+         minimum size instead, a name plate carrying a fifteen-point follow came out fifty tall \
+         and covered the face behind it.",
+    );
+    w.line("fun Modifier.weftFinger(): Modifier = this.then(WeftFingerElement)");
+    w.blank();
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "How far past its own edge a control answers, so a small one is still a finger's width \
+         across.",
+    );
+    w.line("private val weftReach = 11.dp");
+    w.blank();
+    w.block(
+        "private object WeftFingerElement : ModifierNodeElement<WeftFingerNode>() {",
+        "}",
+        |w| {
+            w.line("override fun create() = WeftFingerNode()");
+            w.line("override fun update(node: WeftFingerNode) = Unit");
+            w.line("override fun hashCode() = weftReach.hashCode()");
+            w.line("override fun equals(other: Any?) = other === this");
+        },
+    );
+    w.blank();
+    finger_node(w);
+}
+
+/// The node behind `weftFinger`, which answers past its own bounds and takes no event itself.
+fn finger_node(w: &mut Writer) {
+    w.block(
+        "private class WeftFingerNode : Modifier.Node(), PointerInputModifierNode {",
+        "}",
+        |w| {
+            w.line("override fun onPointerEvent(");
+            w.indented(|w| {
+                w.line("pointerEvent: PointerEvent,");
+                w.line("pass: PointerEventPass,");
+                w.line("bounds: IntSize,");
+            });
+            w.line(") = Unit");
+            w.blank();
+            w.line("override fun onCancelPointerInput() = Unit");
+            w.blank();
+            w.line("override fun interceptOutOfBoundsChildEvents() = true");
+            w.blank();
+            w.line("override fun sharePointerInputWithSiblings() = true");
+            w.blank();
+            w.line("override val touchBoundsExpansion: TouchBoundsExpansion");
+            w.indented(|w| {
+                w.line(
+                    "get() = TouchBoundsExpansion.Absolute(weftReach, weftReach, weftReach, weftReach)",
+                );
+            });
+        },
+    );
+}
+
 /// more than a modifier, and it is written here rather than into every component that asks.
 fn dashed_border(w: &mut Writer) {
     w.block_comment(

@@ -206,6 +206,46 @@ impl View<'_> {
 
     /// The element itself, without the motion around it.
     fn drawn(&self, w: &mut Writer, element: &Element) {
+        // What is drawn over it, at the size it ended up. This platform has no modifier for that,
+        // so it is a box holding both: the thing itself decides the size, and the layer over it is
+        // placed inside that without being allowed to grow it, which `matchParentSize` is for.
+        if let Some(over) = &element.overlay {
+            let where_in = over
+                .alignment
+                .as_deref()
+                .map(|named| format!("contentAlignment = {}", Self::alignment_of(named)))
+                .unwrap_or_default();
+            w.line(format!("Box({where_in}) {{"));
+            w.indented(|w| {
+                self.bare(w, element);
+                self.node(w, &over.body, false);
+            });
+            w.line("}");
+            return;
+        }
+        self.bare(w, element);
+    }
+
+    /// The element with nothing drawn over it, and above it the name this platform gives a place
+    /// inside a box. The words differ by platform — `leading` is `CenterStart` here — so the
+    /// translation lives with the emitter rather than in what an author writes.
+    fn alignment_of(named: &str) -> String {
+        let held = match named {
+            "leading" => "CenterStart",
+            "trailing" => "CenterEnd",
+            "top" => "TopCenter",
+            "bottom" => "BottomCenter",
+            "topLeading" | "top-leading" => "TopStart",
+            "topTrailing" | "top-trailing" => "TopEnd",
+            "bottomLeading" | "bottom-leading" => "BottomStart",
+            "bottomTrailing" | "bottom-trailing" => "BottomEnd",
+            _ => "Center",
+        };
+        format!("Alignment.{held}")
+    }
+
+    /// The element with nothing drawn over it.
+    fn bare(&self, w: &mut Writer, element: &Element) {
         match element.kind.primitive() {
             Some(primitive) => self.primitive(w, element, primitive),
             None => self.component(w, element),
@@ -488,7 +528,20 @@ impl View<'_> {
         // Positioning a component is the caller's to do, so at a component's root the scroll is
         // hung off the modifier it was handed rather than off a fresh one.
         let base = if self.root { "modifier" } else { "Modifier" };
-        let mut arguments = vec![format!("modifier = {base}.{way}Scroll({state})")];
+        // A scroll is still an element with a width, and this built its own chain without asking:
+        // a component that said it fills filled on the other targets and not here, so the same
+        // component was two widths.
+        let own: String = element
+            .attribute("width")
+            .map(|width| self.width_parts(width, element).join(""))
+            .unwrap_or_default();
+        let height: String = element
+            .attribute("height")
+            .map(|held| self.height_parts(held).join(""))
+            .unwrap_or_default();
+        let mut arguments = vec![format!(
+            "modifier = {base}.{way}Scroll({state}){own}{height}"
+        )];
         let held = if across { "End" } else { "Bottom" };
         match (element.attribute("spacing"), far) {
             (Some(spacing), true) => arguments.push(format!(
@@ -501,6 +554,27 @@ impl View<'_> {
             )),
             (None, true) => arguments.push(format!("{way}Arrangement = Arrangement.{held}")),
             (None, false) => {}
+        }
+        // A scroll is a column, and a column says where its children sit across its own axis
+        // rather than leaving it to the platform: this one built its arguments by hand and never
+        // said it, so a scrolling page started its children here and centred them elsewhere.
+        if across {
+            // A scroll that runs sideways starts its content at the near edge, which is where a
+            // scroll view puts it everywhere; centring a strip narrower than its window would
+            // float it in the middle of a rail.
+            arguments.push("horizontalAlignment = Alignment.Start".to_owned());
+        } else {
+            arguments.push(match element.attribute("align") {
+                Some(align) => format!(
+                    "horizontalAlignment = Alignment.{}",
+                    match keyword_of(align).to_lowercase().as_str() {
+                        "leading" => "Start".to_owned(),
+                        "trailing" => "End".to_owned(),
+                        other => pascal_word(other),
+                    }
+                ),
+                None => "horizontalAlignment = Alignment.CenterHorizontally".to_owned(),
+            });
         }
         Self::call_open(w, "Column", &arguments);
         w.indented(|w| {
@@ -595,6 +669,23 @@ impl View<'_> {
                 self.length(spacing)
             ));
         }
+        // A stack that says nothing about where its children sit across its axis is centred:
+        // that is what the dialect's own stack means, and it is the one thing the two platforms
+        // disagree about by default — a column starts its children here and centres them there,
+        // so an empty page's button sat left of its own words on one client and under them on
+        // the other. Saying it on every stack is what makes the two the same.
+        if element.attribute("align").is_none() {
+            match primitive {
+                Primitive::VStack => {
+                    let held = "horizontalAlignment = Alignment.CenterHorizontally".to_owned();
+                    arguments.push(held);
+                }
+                Primitive::HStack => {
+                    arguments.push("verticalAlignment = Alignment.CenterVertically".to_owned());
+                }
+                _ => {}
+            }
+        }
         if let Some(align) = element.attribute("align") {
             // Compose names a one-axis alignment by that axis, and a box's by both, so the same
             // word is a different name in each place.
@@ -665,12 +756,24 @@ impl View<'_> {
             .map(|attribute| {
                 // Weft counts in one number type, and Kotlin reads `20` as an `Int`. Everything a
                 // component is given is that number type, except the few things that are counts.
-                let counted = matches!(attribute.name.as_str(), "line-limit" | "lineLimit");
+                let wants = self
+                    .adapters
+                    .get(name)
+                    .map_or(pass::Wants::Value, |adapter| adapter.wants(&attribute.name));
+                let counted = wants == pass::Wants::Count
+                    || matches!(attribute.name.as_str(), "line-limit" | "lineLimit");
                 let value = match (counted, attribute.value.base()) {
                     (false, Some(Value::Expr { expr })) => {
                         as_number(expr).unwrap_or_else(|| self.value(attribute))
                     }
                     _ => self.value(attribute),
+                };
+                // A length is a number of density-independent pixels here, so the declaration
+                // saying so is what writes the unit rather than each component remembering to.
+                let value = if wants == pass::Wants::Length {
+                    format!("{}.dp", value.trim_end_matches(".0"))
+                } else {
+                    value
                 };
                 format!("{} = {}", camel_from_kebab(&attribute.name), value)
             })
@@ -685,7 +788,7 @@ impl View<'_> {
         }));
         let mut parts = Vec::new();
         if let Some(width) = element.attribute("width") {
-            parts.extend(self.width_parts(width));
+            parts.extend(self.width_parts(width, element));
         }
         if let Some(height) = element.attribute("height") {
             parts.extend(self.height_parts(height));
@@ -729,14 +832,16 @@ impl View<'_> {
         let mut parts: Vec<String> = Vec::new();
 
         if let Some(width) = element.attribute("width") {
-            parts.extend(self.width_parts(width));
+            parts.extend(self.width_parts(width, element));
         }
         if let Some(height) = element.attribute("height") {
             parts.extend(self.height_parts(height));
         }
         if primitive.is_interactive() && element.attribute("width").is_none() {
-            // The platform minimum, so a control is never smaller than a finger.
-            parts.push(".sizeIn(minWidth = 48.dp, minHeight = 48.dp)".to_owned());
+            // A finger's worth of target without a finger's worth of room, which is the same
+            // promise the other two targets make: the control is drawn at the size the design
+            // gave it and answers over a finger's width around that.
+            parts.push(".weftFinger()".to_owned());
         }
         // The shape a picture is made for, applied before the padding so the box it sizes is the
         // picture's own.
@@ -836,11 +941,25 @@ impl View<'_> {
     }
 
     /// The size part of a modifier chain.
-    fn width_parts(&self, attribute: &Attribute) -> Vec<String> {
+    fn width_parts(&self, attribute: &Attribute, element: &Element) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
-                Width::Fill => vec![".fillMaxWidth()".to_owned()],
+                // Where an author says where the filled content sits, this platform says it after
+                // the fill: the width is taken, and then what is in it is placed within it.
+                Width::Fill => {
+                    let mut out = vec![".fillMaxWidth()".to_owned()];
+                    if let Some(named) = element.attribute("frame-align") {
+                        let held = match self.value(named).trim_matches('"').trim_start_matches('.')
+                        {
+                            "leading" | "topLeading" | "bottomLeading" => "Alignment.Start",
+                            "trailing" | "topTrailing" | "bottomTrailing" => "Alignment.End",
+                            _ => "Alignment.CenterHorizontally",
+                        };
+                        out.push(format!(".wrapContentWidth({held})"));
+                    }
+                    out
+                }
                 // Compose chooses the modifier rather than the value: there is no "no maximum" to
                 // hand `widthIn`, and a width that is only sometimes filled is two modifiers.
                 Width::FillWhen { when } => vec![format!(
@@ -921,7 +1040,7 @@ impl View<'_> {
                 Value::Expr { expr } => Some(expr),
                 _ => None,
             })
-            .is_some_and(expr::names_a_gradient);
+            .is_some_and(expr::mixes_a_fill);
         if !mixed {
             return self.value(attribute);
         }

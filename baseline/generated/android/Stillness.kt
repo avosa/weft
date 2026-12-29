@@ -27,7 +27,7 @@ fun Stillness(
     modifier: Modifier = Modifier,
 ) {
     AnimatedContent(modifier = modifier, targetState = chosen, transitionSpec = { fadeIn(tween((if (weftStillPreferred) WeftDuration.quick else WeftDuration.settle).toInt())) togetherWith fadeOut(tween((if (weftStillPreferred) WeftDuration.quick else WeftDuration.settle).toInt())) }, label = "motion") { _ ->
-        Column() {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 said,
                 style = WeftType.body,

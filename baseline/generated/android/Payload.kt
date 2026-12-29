@@ -32,12 +32,13 @@ fun Payload(
         Column(
             modifier = modifier.padding(WeftSpace.lg(weftWidth)),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(title, style = WeftType.headline, color = WeftColor.ink)
             Box(
                 modifier = Modifier
                     
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .weftFinger()
                         
                     .semantics { contentDescription = "Leave and clear" }
                     .clickable(
@@ -52,7 +53,7 @@ fun Payload(
             Box(
                 modifier = Modifier
                     
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .weftFinger()
                         
                     .semantics { contentDescription = "Leave" }
                     .clickable(

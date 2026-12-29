@@ -23,7 +23,10 @@ fun Grouped(
     shown: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         if (shown) {
             Text(title, style = WeftType.headline, color = WeftColor.ink)
             Text(note, style = WeftType.footnote, color = WeftColor.ink)

@@ -39,9 +39,7 @@ fun Catalogue(
         items(names, key = { it }) { name ->
             Box(
                 modifier = Modifier
-                    
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        
+                    .weftFinger()
                     .semantics { contentDescription = name }
                     .clickable(
                             interactionSource = remember { MutableInteractionSource() },

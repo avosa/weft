@@ -4,9 +4,12 @@
   Weft IR 1. Run `weft build` to regenerate.
 -->
 <script setup lang="ts">
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     title: string
-}>()
+    flat?: boolean
+}>(), {
+    flat: false,
+})
 </script>
 
 <template>
@@ -15,7 +18,7 @@ const props = defineProps<{
     :style="{
       'gap': 'var(--weft-space-sm)',
       'padding': 'var(--weft-space-md)',
-      'background': 'var(--weft-gradient-money)',
+      'background': props.flat ? 'var(--weft-color-surface)' : 'var(--weft-gradient-money)',
       'border-radius': 'var(--weft-radius-lg)'
     }"
   >

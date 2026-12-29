@@ -18,7 +18,10 @@ fun Edged(
     said: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.padding(top = weftSafeTop, bottom = weftSafeBottom)) {
+    Column(
+        modifier = modifier.padding(top = weftSafeTop, bottom = weftSafeBottom),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(said, style = WeftType.body, color = WeftColor.ink)
     }
 }

@@ -37,6 +37,7 @@ fun Told(
             .background(WeftColor.accent)
                 
             .clip(RoundedCornerShape(WeftRadius.pill)),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
     }

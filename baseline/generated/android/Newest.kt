@@ -27,8 +27,12 @@ fun Newest(
     Column(
         modifier = modifier.verticalScroll(weftScroll),
         verticalArrangement = Arrangement.Bottom,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.xs)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             lines.forEach { line ->
                 Text("$line", style = WeftType.body, color = WeftColor.ink)
             }

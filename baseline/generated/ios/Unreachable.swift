@@ -20,8 +20,8 @@ struct Unreachable: View {
             .buttonStyle(.plain)
             .disabled(taken)
             .opacity(taken ? 0.5 : 1)
-            .frame(minWidth: 44, minHeight: 44)
             .accessibilityLabel(name)
+            .weftTarget()
     }
 }
 

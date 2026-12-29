@@ -181,10 +181,7 @@ fn a_button_names_its_label_so_the_call_is_unambiguous() {
     );
     assert!(swift.contains("})"), "{swift}");
     assert!(swift.contains(".accessibilityLabel(\"Open\")"), "{swift}");
-    assert!(
-        swift.contains(".frame(minWidth: 44, minHeight: 44)"),
-        "{swift}"
-    );
+    assert!(swift.contains(".weftTarget()"), "{swift}");
 }
 
 #[test]

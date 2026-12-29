@@ -584,6 +584,7 @@ impl View<'_> {
                 });
             }
             "clipShape" => self.radius(element, modifier)?,
+            "overlay" => self.overlay(element, modifier)?,
             "weftBorder" => self.border(element, modifier)?,
             "weftTurn" => self.turn(element, modifier)?,
             "scaleEffect" => self.scaled(element, modifier)?,
@@ -623,6 +624,34 @@ impl View<'_> {
 
     /// A share of the container: the axis names which side it is a share of, and whatever the
     /// closure multiplies the length by is the share.
+    /// `.overlay(alignment: .leading) { … }` — what is drawn over a view, at the size that view
+    /// ended up. A stack would decide the size between them; an overlay follows what it covers.
+    fn overlay(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        let alignment = modifier
+            .arguments
+            .iter()
+            .map(|node| node.text().trim().to_owned())
+            .find_map(|written| {
+                written
+                    .strip_prefix("alignment:")
+                    .map(|named| named.trim().trim_start_matches('.').to_owned())
+            });
+        // The closure on this modifier's own call, not one further in.
+        let Some(lambda) = modifier
+            .node
+            .child_of("call_suffix")
+            .and_then(|suffix| suffix.child_of("lambda_literal"))
+        else {
+            return Err(self.needs(modifier.node, "something to draw over it"));
+        };
+        // `block` is given what holds the statements, not the statements themselves.
+        element.overlay = Some(Box::new(ir::Overlay {
+            alignment,
+            body: self.block(lambda)?,
+        }));
+        Ok(())
+    }
+
     fn share(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
         let axis = modifier
             .arguments
@@ -831,6 +860,26 @@ impl View<'_> {
                     },
                     modifier.span,
                 ));
+                continue;
+            }
+            // Where what is inside sits once the frame is bigger than it. Dropped on the way
+            // through, a row told to fill and hold its leading edge filled and centred instead,
+            // and a column of them came out ragged, each line starting somewhere new.
+            if label == "alignment" {
+                let named = text
+                    .split(':')
+                    .next_back()
+                    .unwrap_or_default()
+                    .trim()
+                    .trim_start_matches('.')
+                    .to_owned();
+                if !named.is_empty() {
+                    element.attributes.push(Attribute::uniform(
+                        "frame-align",
+                        Value::Keyword { keyword: named },
+                        modifier.span,
+                    ));
+                }
                 continue;
             }
             let (axis, size) = match label.as_str() {

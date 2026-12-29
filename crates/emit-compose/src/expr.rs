@@ -20,6 +20,29 @@ pub fn names_a_gradient(expr: &Expr) -> bool {
     }
 }
 
+/// Whether an expression names a colour token anywhere inside it.
+pub fn names_a_colour(expr: &Expr) -> bool {
+    match expr {
+        Expr::Token { token, .. } => token.kind == ir::TokenKind::Color,
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => names_a_colour(condition) || names_a_colour(then) || names_a_colour(otherwise),
+        Expr::Binary { left, right, .. } => names_a_colour(left) || names_a_colour(right),
+        Expr::Unary { operand, .. } => names_a_colour(operand),
+        _ => false,
+    }
+}
+
+/// Whether a fill asks for a gradient on one branch and a colour on another, which is the only
+/// case either type has to give way. A fill choosing between gradients, or between colours, has one
+/// type already and needs nothing done to it.
+pub fn mixes_a_fill(expr: &Expr) -> bool {
+    names_a_gradient(expr) && names_a_colour(expr)
+}
+
 /// The same expression with every colour token read as a brush, for the one place Kotlin needs it:
 /// a fill that is a gradient on one branch and a colour on another. Compose has a `background` for
 /// a colour and a `background` for a brush and will not unify the two, so the colour becomes the
@@ -324,9 +347,33 @@ mod tests {
             span: Span::ZERO,
         };
         assert!(names_a_gradient(&fill));
+        assert!(mixes_a_fill(&fill));
         assert_eq!(
             as_brush(&fill),
             "if (overMedia) SolidColor(WeftColor.onMedia) else WeftGradient.pool"
+        );
+    }
+
+    /// Two gradients need nothing either, and asking only whether a gradient is named got this
+    /// wrong: it wrapped a choice between three gradients and imported a name nothing used.
+    #[test]
+    fn a_fill_of_two_gradients_stays_a_gradient() {
+        let fill = Expr::Conditional {
+            condition: Box::new(prop("asked", &[])),
+            then: Box::new(Expr::Token {
+                token: TokenRef::new(TokenKind::Gradient, "request"),
+                span: Span::ZERO,
+            }),
+            otherwise: Box::new(Expr::Token {
+                token: TokenRef::new(TokenKind::Gradient, "sent"),
+                span: Span::ZERO,
+            }),
+            span: Span::ZERO,
+        };
+        assert!(names_a_gradient(&fill));
+        assert!(
+            !mixes_a_fill(&fill),
+            "one type on both branches needs no brush"
         );
     }
 

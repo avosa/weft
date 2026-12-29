@@ -45,16 +45,16 @@ struct Signature: View {
                     .foregroundStyle(WeftColor.accent)
             })
                 .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("Toggle")
+                .weftTarget()
             Button(action: { onClose() }, label: {
                 Text("Close")
                     .weftType(WeftType.body)
                     .foregroundStyle(WeftColor.accent)
             })
                 .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("Close")
+                .weftTarget()
         }
     }
 }

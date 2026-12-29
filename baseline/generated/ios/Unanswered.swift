@@ -20,16 +20,16 @@ struct Unanswered: View {
                     .foregroundStyle(said == true ? WeftColor.accent : WeftColor.inkMuted)
             })
                 .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("Yes")
+                .weftTarget()
             Button(action: { said = false }, label: {
                 Text("No")
                     .weftType(WeftType.body)
                     .foregroundStyle(said == false ? WeftColor.accent : WeftColor.inkMuted)
             })
                 .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("No")
+                .weftTarget()
         }
     }
 }

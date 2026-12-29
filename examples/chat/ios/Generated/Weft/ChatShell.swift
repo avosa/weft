@@ -27,8 +27,8 @@ struct ChatShell: View {
                                 .foregroundStyle(WeftColor.accent)
                         })
                             .buttonStyle(.plain)
-                            .frame(minWidth: 44, minHeight: 44)
                             .accessibilityLabel("Compose")
+                            .weftTarget()
                     }
                         .padding(WeftSpace.lg(weftWidth))
                         .background(WeftColor.surface)
@@ -45,8 +45,8 @@ struct ChatShell: View {
                                     .foregroundStyle(WeftColor.accent)
                             })
                                 .buttonStyle(.plain)
-                                .frame(minWidth: 44, minHeight: 44)
                                 .accessibilityLabel("Compose")
+                                .weftTarget()
                         }
                             .frame(maxWidth: 320)
                         Text(detail)
@@ -55,7 +55,7 @@ struct ChatShell: View {
                     }
                         .padding(WeftSpace.xl(weftWidth))
                         .background(WeftColor.surface)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }

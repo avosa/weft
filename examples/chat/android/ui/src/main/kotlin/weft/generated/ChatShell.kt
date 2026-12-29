@@ -45,13 +45,14 @@ fun ChatShell(
                                 
                             .background(WeftColor.surface),
                         verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(title, style = WeftType.headline, color = WeftColor.ink)
                         Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
                         Box(
                             modifier = Modifier
                                 
-                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .weftFinger()
                                     
                                 .semantics { contentDescription = "Compose" }
                                 .clickable(
@@ -75,10 +76,12 @@ fun ChatShell(
                                 
                             .background(WeftColor.surface),
                         horizontalArrangement = Arrangement.spacedBy(WeftSpace.lg(weftWidth)),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(
                             modifier = Modifier.widthIn(max = 320.dp),
                             verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 title,
@@ -88,7 +91,7 @@ fun ChatShell(
                             Box(
                                 modifier = Modifier
                                     
-                                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    .weftFinger()
                                         
                                     .semantics { contentDescription = "Compose" }
                                     .clickable(

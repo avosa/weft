@@ -34,6 +34,22 @@ impl Kind {
     }
 }
 
+/// What one adapter argument carries, which decides how each target writes it.
+///
+/// A length is the one that divides the three: a number of points on one, of density-independent
+/// pixels on the next, of CSS pixels on the third. Declaring it once in the adapter is what keeps
+/// a glyph the same size on all three rather than each platform's own default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Wants {
+    /// Anything the platform's own compiler can check: a word, a colour, a name.
+    #[default]
+    Value,
+    /// A length on the screen, written in each platform's own unit.
+    Length,
+    /// A whole number of things, never a measurement.
+    Count,
+}
+
 /// One adapter, as the file declares it.
 ///
 /// Every key that is not `kind` or `doc` names a target, so adapting a component for a target
@@ -67,6 +83,57 @@ impl Adapter {
             takes: Vec::new(),
             doc: None,
             symbols: BTreeMap::new(),
+        }
+    }
+
+    /// The names this adapter takes, without what each one carries.
+    pub fn argument_names(&self) -> Vec<String> {
+        self.takes
+            .iter()
+            .map(|takes| Self::split(takes).0.to_owned())
+            .collect()
+    }
+
+    /// What one argument carries, where the declaration says and `Value` where it does not.
+    pub fn wants(&self, name: &str) -> Wants {
+        self.takes
+            .iter()
+            .map(|takes| Self::split(takes))
+            .find(|(declared, ..)| *declared == name)
+            .map_or(Wants::Value, |(_, wants, _)| wants)
+    }
+
+    /// Every argument the declaration gives a default, as the number to write where a component
+    /// says nothing.
+    ///
+    /// A default written here is written into the call on all three, so the glyph is the same
+    /// size everywhere rather than whatever each platform's own adapter happened to start at.
+    pub fn defaults(&self) -> impl Iterator<Item = (&str, f64)> {
+        self.takes
+            .iter()
+            .map(|takes| Self::split(takes))
+            .filter_map(|(name, _, default)| default.map(|value| (name, value)))
+    }
+
+    /// One `takes` entry read as its name, what it carries and what it falls back to.
+    /// `size: length = 10` says all three; a bare `size` says only the name, which is every
+    /// adapter written before this.
+    fn split(takes: &str) -> (&str, Wants, Option<f64>) {
+        let (head, default) = match takes.split_once('=') {
+            Some((head, default)) => (head, default.trim().parse::<f64>().ok()),
+            None => (takes, None),
+        };
+        match head.split_once(':') {
+            Some((name, wants)) => (
+                name.trim(),
+                match wants.trim() {
+                    "length" => Wants::Length,
+                    "count" => Wants::Count,
+                    _ => Wants::Value,
+                },
+                default,
+            ),
+            None => (head.trim(), Wants::Value, default),
         }
     }
 

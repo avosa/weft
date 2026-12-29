@@ -186,6 +186,44 @@ impl Template<'_> {
 
     /// Write one element, its attributes and its children.
     fn element(&self, w: &mut Writer, element: &Element, extra: &[Written]) {
+        // What is drawn over it, at the size it ended up. A browser says that with a box that
+        // positions, and a layer inside it taken out of the flow so it cannot change that size.
+        if let Some(over) = &element.overlay {
+            let placed = Self::overlay_place(over.alignment.as_deref());
+            w.line("<div class=\"weft-over\" style=\"position: relative\">");
+            w.indented(|w| {
+                self.bare(w, element, extra);
+                w.line(format!("<div style=\"position: absolute; {placed}\">"));
+                w.indented(|w| self.node(w, &over.body));
+                w.line("</div>");
+            });
+            w.line("</div>");
+            return;
+        }
+        self.bare(w, element, extra);
+    }
+
+    /// Where a layer sits inside what it covers, in the words a browser lays out with. The names
+    /// differ by platform, so the translation lives here rather than in what an author writes.
+    fn overlay_place(alignment: Option<&str>) -> String {
+        match alignment.unwrap_or("center") {
+            "leading" => {
+                "inset-block: 0; inset-inline-start: 0; display: flex; align-items: center"
+            }
+            "trailing" => "inset-block: 0; inset-inline-end: 0; display: flex; align-items: center",
+            "top" => "inset-inline: 0; top: 0; display: flex; justify-content: center",
+            "bottom" => "inset-inline: 0; bottom: 0; display: flex; justify-content: center",
+            "topLeading" | "top-leading" => "top: 0; inset-inline-start: 0",
+            "topTrailing" | "top-trailing" => "top: 0; inset-inline-end: 0",
+            "bottomLeading" | "bottom-leading" => "bottom: 0; inset-inline-start: 0",
+            "bottomTrailing" | "bottom-trailing" => "bottom: 0; inset-inline-end: 0",
+            _ => "inset: 0; display: flex; align-items: center; justify-content: center",
+        }
+        .to_owned()
+    }
+
+    /// The element with nothing drawn over it.
+    fn bare(&self, w: &mut Writer, element: &Element, extra: &[Written]) {
         // A `<slot>` is a place, not a box: it takes no style of its own, so anything said about
         // how the children sit is said by a box around it.
         if element.kind.primitive() == Some(Primitive::Slot) {
@@ -557,6 +595,29 @@ impl Template<'_> {
         style.push(format!("'pointer-events': {said} ? 'none' : 'auto'"));
     }
 
+    /// Where a filled element's content sits, said on the axis the element runs along: a row says
+    /// it along its main axis, a column across it.
+    fn placement(&self, element: &Element, attribute: &Attribute) -> String {
+        let named = self.value(attribute);
+        let held = Self::placed(named.trim_matches('\'').trim_start_matches('.'));
+        let along = matches!(element.kind.primitive(), Some(ir::Primitive::HStack));
+        let property = if along {
+            "justify-content"
+        } else {
+            "align-items"
+        };
+        format!("'{property}': '{held}'")
+    }
+
+    /// Where a filled element's content sits, in the words a browser lays out with.
+    fn placed(named: &str) -> &'static str {
+        match named {
+            "leading" | "topLeading" | "bottomLeading" | "top" => "flex-start",
+            "trailing" | "topTrailing" | "bottomTrailing" | "bottom" => "flex-end",
+            _ => "center",
+        }
+    }
+
     fn styled(&self, element: &Element) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
@@ -620,6 +681,9 @@ impl Template<'_> {
                     style.push(format!("'aspect-ratio': {}", self.value(attribute)));
                 }
                 // A share of the parent is a percentage, which is what a browser lays out with.
+                // Where an author says where the filled content sits, a browser places it on the
+                // axis the element runs along: a row along its main axis, a column across it.
+                (_, "frame-align") => style.push(self.placement(element, attribute)),
                 (_, "width-share") => {
                     style.push(format!("'width': `${{{} * 100}}%`", self.value(attribute)));
                 }

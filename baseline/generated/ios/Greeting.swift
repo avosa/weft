@@ -25,8 +25,8 @@ struct Greeting: View {
                         .foregroundStyle(WeftColor.accent)
                 })
                     .buttonStyle(.plain)
-                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("Open")
+                    .weftTarget()
             }
                 .padding(WeftSpace.lg(weftWidth))
                 .background(WeftColor.surface)

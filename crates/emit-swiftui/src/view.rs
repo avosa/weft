@@ -21,6 +21,21 @@ pub struct View<'a> {
     pub optionals: &'a [String],
     /// The names that already hold text, so drawing one needs no interpolation around it.
     pub texts: &'a [String],
+    /// Whether what is being written is inside a control. A control's content sits in its middle
+    /// on every platform, and that is true of the whole of its label and not only of the element
+    /// the tap is written on: a fill one layer inside a button is still the button's.
+    #[doc(hidden)]
+    pub in_control: bool,
+}
+
+impl<'a> View<'a> {
+    /// The same writer, for what is inside a control.
+    fn within_control(&self) -> View<'a> {
+        View {
+            in_control: true,
+            ..*self
+        }
+    }
 }
 
 impl View<'_> {
@@ -171,7 +186,7 @@ impl View<'_> {
                         _ => None,
                     })
                     .unwrap_or_else(|| quoted(""));
-                Self::leaf(w, &format!("Text({content})"), modifiers);
+                self.leaf(w, element, &format!("Text({content})"), modifiers);
             }
             Primitive::Image => {
                 let source = element
@@ -187,26 +202,9 @@ impl View<'_> {
                     .attribute("fit")
                     .map(|a| format!(", fit: .{}", keyword_of(a)))
                     .unwrap_or_default();
-                Self::leaf(w, &format!("WeftImage({source}{fit})"), modifiers);
+                self.leaf(w, element, &format!("WeftImage({source}{fit})"), modifiers);
             }
-            Primitive::Button => {
-                let action = element
-                    .handler("tap")
-                    .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
-                // The label is named rather than trailing: with an action closure beside it,
-                // a trailing closure is ambiguous against `Button(role:action:)`.
-                // Weft draws a button's look itself, so the system style, which tints whatever
-                // is inside with the accent colour, is never what was asked for.
-                let mut styled = vec![".buttonStyle(.plain)".to_owned()];
-                styled.extend_from_slice(modifiers);
-                self.container(
-                    w,
-                    element,
-                    &format!("Button(action: {action}, label: {{"),
-                    "})",
-                    &styled,
-                );
-            }
+            Primitive::Button => self.button(w, element, modifiers),
             Primitive::List => self.container(w, element, "List {", "}", modifiers),
             // A grid of equal columns. `SwiftUI` spells the columns as a list of items, so the
             // one number a catalogue cares about is repeated into that list.
@@ -236,10 +234,10 @@ impl View<'_> {
                         |index| format!("content({})", self.value(index)),
                     )
                 };
-                Self::leaf(w, &call, modifiers);
+                self.leaf(w, element, &call, modifiers);
             }
-            Primitive::Spacer => Self::leaf(w, "Spacer()", modifiers),
-            Primitive::Divider => Self::leaf(w, "Divider()", modifiers),
+            Primitive::Spacer => self.leaf(w, element, "Spacer()", modifiers),
+            Primitive::Divider => self.leaf(w, element, "Divider()", modifiers),
         }
     }
 
@@ -335,7 +333,7 @@ impl View<'_> {
         }));
         let head = format!("{symbol}({})", arguments.join(", "));
         if element.children.is_empty() {
-            Self::leaf(w, &head, modifiers);
+            self.leaf(w, element, &head, modifiers);
         } else {
             self.container(w, element, &format!("{head} {{"), "}", modifiers);
         }
@@ -370,20 +368,35 @@ impl View<'_> {
                 }
             });
         }
+        self.overlay(w, element);
+    }
+
+    /// What is drawn over an element, at the size that element ended up. This platform has the
+    /// word for it, so the shape is written as it was read.
+    fn overlay(&self, w: &mut Writer, element: &Element) {
+        let Some(over) = &element.overlay else {
+            return;
+        };
+        let head = over.alignment.as_deref().map_or_else(
+            || ".overlay {".to_owned(),
+            |named| format!(".overlay(alignment: .{}) {{", camel_from_kebab(named)),
+        );
+        w.indented(|w| {
+            w.block(&head, "}", |w| self.node(w, &over.body));
+        });
     }
 
     /// Write an element with no children, then its modifiers.
-    fn leaf(w: &mut Writer, head: &str, modifiers: &[String]) {
-        if modifiers.is_empty() {
-            crate::wrap::call(w, head);
-            return;
-        }
+    fn leaf(&self, w: &mut Writer, element: &Element, head: &str, modifiers: &[String]) {
         crate::wrap::call(w, head);
-        w.indented(|w| {
-            for modifier in modifiers {
-                crate::wrap::call(w, modifier);
-            }
-        });
+        if !modifiers.is_empty() {
+            w.indented(|w| {
+                for modifier in modifiers {
+                    crate::wrap::call(w, modifier);
+                }
+            });
+        }
+        self.overlay(w, element);
     }
 
     /// A length as `SwiftUI` takes one.
@@ -442,16 +455,80 @@ impl View<'_> {
         )
     }
 
+    /// A button, which is either a control or a row.
+    ///
+    /// A tappable whose inside is a stack is a row, and a row holds things of its own that answer
+    /// to a tap. Nested inside an outer button, one press lands on two targets at once; as a shape
+    /// with a gesture, the gesture yields to the buttons, so each tap does exactly one thing.
+    fn button(&self, w: &mut Writer, element: &Element, modifiers: &[String]) {
+        let action = element
+            .handler("tap")
+            .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
+        // The label is named rather than trailing: with an action closure beside it,
+        // a trailing closure is ambiguous against `Button(role:action:)`.
+        // Weft draws a button's look itself, so the system style, which tints whatever
+        // is inside with the accent colour, is never what was asked for.
+        // A tappable whose inside is a stack is a *row*, and a row holds things of its
+        // own that answer to a tap — a face that opens a story, a chip, a camera. Nested
+        // inside an outer button, one press lands on two targets at once; as a shape with
+        // a gesture, the gesture always yields to the buttons, so each tap does exactly
+        // one thing and the rest of the row opens what the row opens.
+        //
+        // This platform also hit-tests what a view *drew*, so without a shape the row
+        // answered on its glyphs and nowhere else: a thread opened from its picture and
+        // from no other part of the row. The other two need neither — a modifier is
+        // clickable over its whole bounds, and a button element is a box.
+        let inside_is_a_stack = element.children.iter().any(|child| {
+            matches!(
+                child,
+                Node::Element { element } if matches!(
+                    element.kind.primitive(),
+                    Some(Primitive::HStack | Primitive::VStack | Primitive::ZStack)
+                )
+            )
+        });
+        if inside_is_a_stack {
+            let mut shaped = modifiers.to_vec();
+            shaped.push(".weftTarget()".to_owned());
+            shaped.push(format!(".onTapGesture(perform: {action})"));
+            shaped.push(".accessibilityAddTraits(.isButton)".to_owned());
+            self.within_control()
+                .container(w, element, "ZStack {", "}", &shaped);
+            return;
+        }
+        let mut styled = vec![".buttonStyle(.plain)".to_owned()];
+        styled.extend_from_slice(modifiers);
+        styled.push(".weftTarget()".to_owned());
+        self.within_control().container(
+            w,
+            element,
+            &format!("Button(action: {action}, label: {{"),
+            "})",
+            &styled,
+        );
+    }
+
     /// Every modifier an element's attributes and accessibility ask for, in a stable order.
     fn modifiers(&self, element: &Element) -> Vec<String> {
         let mut out = Vec::new();
-        // A share of the parent is held back to the end of the chain: a fill written after it would
-        // paint the whole width the share measured against rather than the share of it.
+        // Read beside the width rather than written on its own: this platform says both in one.
+        let aligned = self.frame_alignment(element);
+        // A share of the parent is held back to the end of the chain: a fill written after it
+        // would paint the whole width the share measured against rather than the share of it.
         let mut share: Option<String> = None;
-        let interactive = element
+        // A row written as a shape with a gesture is still a control, and a control's content sits
+        // in its middle on every platform: read from what the element *is*, a tappable row stopped
+        // counting as one the moment it stopped being written as a button.
+        //
+        // Two different questions, which were one flag and should never have been. A *control*
+        // needs a finger's worth of height to be pressed by. Anything that merely answers a tap
+        // centres what is in it. Asking the first question with the second's answer gave a seat's
+        // name plate a minimum height and grew it from a pill into a panel over the camera.
+        let control = element
             .kind
             .primitive()
             .is_some_and(Primitive::is_interactive);
+        let tappable = control || element.handler("tap").is_some();
 
         // A stack takes its alignment in its own call; a paragraph takes it as a modifier, so the
         // same word is written in two places depending on what carries it.
@@ -468,9 +545,10 @@ impl View<'_> {
                 // Already written into the element's own call, or riding with another attribute.
                 // Said in the call rather than as a modifier, or said by something else: the
                 // value a motion follows rides with the motion itself.
-                "spacing" | "align" | "url" | "name" | "fit" | "axis" | "anchor" | "key"
-                | "slot" | "index" | "columns" | "border-width" | "border-dash"
-                | "motion-value" | "shadow-radius" => {}
+                // The frame's alignment is said with the width above, never on its own.
+                "spacing" | "align" | "frame-align" | "url" | "name" | "fit" | "axis"
+                | "anchor" | "key" | "slot" | "index" | "columns" | "border-width"
+                | "border-dash" | "motion-value" | "shadow-radius" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
@@ -480,7 +558,7 @@ impl View<'_> {
                     self.value(attribute)
                 )),
                 "background" => {
-                    out.push(format!(".background({})", self.value(attribute)));
+                    out.push(format!(".background({})", self.fill(attribute)));
                 }
                 "foreground" | "color" => {
                     out.push(format!(".foregroundStyle({})", self.value(attribute)));
@@ -541,7 +619,7 @@ impl View<'_> {
                 // the app because whether a row answers is part of what the row says: a seat
                 // already taken is drawn, and drawn unreachable, in one place.
                 "disabled" => out.push(format!(".disabled({})", self.value(attribute))),
-                "width" => out.extend(self.width(attribute, interactive)),
+                "width" => out.extend(self.width(attribute, element, tappable, aligned.as_deref())),
                 // A share of the parent. This platform has no fraction of its own, and
                 // `containerRelativeFrame` reads the nearest scroll view or window rather than
                 // the stack a view sits in — nested, it sized a bar against the whole screen. The
@@ -561,9 +639,16 @@ impl View<'_> {
             }
         }
 
-        if interactive && !element.attributes.iter().any(|a| a.name == "width") {
-            // The platform minimum, so a control is never smaller than a finger.
-            out.push(".frame(minWidth: 44, minHeight: 44)".to_owned());
+        // A button says what it answers on and how far past its edge in one modifier of its own,
+        // written after these; saying the reach here too would only be overwritten there.
+        let is_a_button = element.kind.primitive() == Some(Primitive::Button);
+        if control && !is_a_button && !element.attributes.iter().any(|a| a.name == "width") {
+            // A finger's worth of target without a finger's worth of room. Writing the minimum
+            // as a frame grew the drawing: a name plate carrying a fifteen-point follow came out
+            // fifty tall and covered half the face behind it. What a finger needs is somewhere to
+            // land, so the control answers over a finger's width and is still drawn at the size
+            // the design gave it.
+            out.push(".weftFinger()".to_owned());
         }
 
         out.extend(share);
@@ -571,37 +656,89 @@ impl View<'_> {
         out
     }
 
+    /// Where what is inside an element sits once its frame is bigger than it, in the one call this
+    /// platform says a width and a placement in.
+    /// Where a column puts its children across its own axis, where it is not the middle.
+    fn column_alignment(&self, element: &Element) -> Option<String> {
+        let attribute = element.attribute("align")?;
+        let named = self
+            .value(attribute)
+            .trim_start_matches('.')
+            .replace('"', "");
+        (named != "center").then(|| camel_from_kebab(&named))
+    }
+
+    fn frame_alignment(&self, element: &Element) -> Option<String> {
+        let attribute = element.attribute("frame-align")?;
+        let named = self
+            .value(attribute)
+            .trim_start_matches('.')
+            .replace('"', "");
+        Some(format!(", alignment: .{}", camel_from_kebab(&named)))
+    }
+
+    /// A fill, which this platform takes as one style and never as two. A fill that is a gradient
+    /// on one branch and a colour on another has no type common to both, so each branch is read as
+    /// the style it already is.
+    fn fill(&self, attribute: &Attribute) -> String {
+        match attribute.value.base() {
+            Some(Value::Expr { expr }) if expr::mixes_a_fill(expr) => expr::as_style(expr),
+            _ => self.value(attribute),
+        }
+    }
+
     /// The frame an element's width asks for.
-    fn width(&self, attribute: &Attribute, interactive: bool) -> Vec<String> {
+    fn width(
+        &self,
+        attribute: &Attribute,
+        element: &Element,
+        tappable: bool,
+        aligned: Option<&str>,
+    ) -> Vec<String> {
+        let column = element.kind.primitive() == Some(Primitive::VStack);
         let mut out = Vec::new();
-        let minimum = if interactive { ", minHeight: 44" } else { "" };
+        // A fill means the same thing on every platform, and what that is depends on what fills.
+        // A container that fills lays its children from the leading edge on Android and in a
+        // browser, and this platform alone centres them — so the same row came out two shapes. A
+        // *control* that fills centres its content on all three: a button's word sits in the
+        // middle of the button everywhere, and a button whose label was pushed to its leading edge
+        // is not a button any more. Where an author says where the content sits, that is written.
+        let held = match aligned {
+            Some(named) => named.to_owned(),
+            None if tappable || self.in_control => String::new(),
+            // A column places its children where its own alignment says, and a column that says
+            // nothing centres them: that is what the dialect's stack means, and it is written on
+            // every target rather than left to each one — a column started its children on two
+            // clients and centred them here, so an empty page's button sat under its own words
+            // on one and left of them on the other.
+            None if column => match self.column_alignment(element) {
+                Some(named) => format!(", alignment: .{named}"),
+                None => String::new(),
+            },
+            None => ", alignment: .leading".to_owned(),
+        };
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => {}
-                Width::Fill => out.push(format!(".frame(maxWidth: .infinity{minimum})")),
+                Width::Fill => out.push(format!(".frame(maxWidth: .infinity{held})")),
+                // The same on the other axis, where the two of them start at the top.
                 // A maximum of nothing is the platform's own word for "as wide as its content".
                 Width::FillWhen { when } => out.push(format!(
-                    ".frame(maxWidth: {} ? .infinity : nil{minimum})",
+                    ".frame(maxWidth: {} ? .infinity : nil)",
                     crate::expr::write(when)
                 )),
                 Width::Max { limit } => {
-                    out.push(format!(".frame(maxWidth: {}{minimum})", number(*limit)));
+                    out.push(format!(".frame(maxWidth: {})", number(*limit)));
                 }
                 Width::GivenMax { value } => {
-                    out.push(format!(
-                        ".frame(maxWidth: {}{minimum})",
-                        crate::expr::write(value)
-                    ));
+                    out.push(format!(".frame(maxWidth: {})", crate::expr::write(value)));
                 }
                 Width::Fixed { value } => {
-                    out.push(format!(".frame(width: {}{minimum})", number(*value)));
+                    out.push(format!(".frame(width: {})", number(*value)));
                 }
                 // Worked out as it draws, so what is written is the value rather than a number.
                 Width::Given { value } => {
-                    out.push(format!(
-                        ".frame(width: {}{minimum})",
-                        crate::expr::write(value)
-                    ));
+                    out.push(format!(".frame(width: {})", crate::expr::write(value)));
                 }
             },
             _ => out.push(format!(".frame(maxWidth: {})", self.value(attribute))),
@@ -824,5 +961,130 @@ fn swift_edge(name: &str) -> &'static str {
         "padding-trailing" => "trailing",
         "padding-y" => "vertical",
         _ => "horizontal",
+    }
+}
+
+#[cfg(test)]
+mod placement {
+    //! Where a fill puts what is inside it, which the three platforms do not agree on by default.
+
+    use diag::Span;
+    use ir::{Attribute, Element, ElementKind, Handler, Primitive, Value, Width};
+
+    use super::*;
+
+    fn filled(kind: ElementKind, tappable: bool) -> Element {
+        let mut element = Element::new(kind, Span::ZERO);
+        element.attributes.push(Attribute::uniform(
+            "width",
+            Value::Width { width: Width::Fill },
+            Span::ZERO,
+        ));
+        if tappable {
+            element.handlers.push(Handler {
+                event: "tap".to_owned(),
+                action: ir::Action::Emit {
+                    event: "tap".to_owned(),
+                    args: Vec::new(),
+                },
+                span: Span::ZERO,
+            });
+        }
+        element
+    }
+
+    fn written(element: &Element) -> String {
+        let adapters = Adapters::default();
+        let tokens = tokens::TokenSet::default();
+        let view = View {
+            adapters: &adapters,
+            tokens: &tokens,
+            siblings: &[],
+            optionals: &[],
+            texts: &[],
+            in_control: false,
+        };
+        view.modifiers(element).join(" ")
+    }
+
+    /// A container that fills starts its content on Android and in a browser, and this platform
+    /// alone centres it — so the same row came out two shapes. It is said here instead.
+    #[test]
+    fn a_container_that_fills_holds_its_leading_edge() {
+        let row = filled(
+            ElementKind::Primitive {
+                primitive: Primitive::HStack,
+            },
+            false,
+        );
+        assert!(
+            written(&row).contains("alignment: .leading"),
+            "a filled container has to say where its content sits: {}",
+            written(&row)
+        );
+    }
+
+    /// A control's content sits in its middle everywhere, so a control must not be given the
+    /// container's placement: a button whose label was pushed to its leading edge is not a button.
+    #[test]
+    fn a_control_that_fills_keeps_its_content_in_the_middle() {
+        let button = filled(
+            ElementKind::Primitive {
+                primitive: Primitive::Button,
+            },
+            true,
+        );
+        assert!(
+            !written(&button).contains("alignment: .leading"),
+            "a control's fill must not hold the leading edge: {}",
+            written(&button)
+        );
+    }
+
+    /// A control answers over a finger's width and is still drawn at the size the design gave it.
+    /// Written as a minimum frame instead, a name plate carrying a fifteen-point follow came out
+    /// fifty tall and covered half the face behind it.
+    #[test]
+    fn a_control_answers_wider_than_it_draws() {
+        let button = filled(
+            ElementKind::Primitive {
+                primitive: Primitive::Button,
+            },
+            true,
+        );
+        assert!(
+            !written(&button).contains("minHeight: 44"),
+            "a control's target must not grow its drawing: {}",
+            written(&button)
+        );
+
+        let row = filled(
+            ElementKind::Primitive {
+                primitive: Primitive::HStack,
+            },
+            true,
+        );
+        assert!(
+            !written(&row).contains("minHeight: 44"),
+            "a row that answers a tap keeps its own height: {}",
+            written(&row)
+        );
+    }
+
+    /// A row written as a shape with a gesture is still a control. Read from the shape alone it
+    /// stopped counting as one, and a tappable row's label went to its edge.
+    #[test]
+    fn a_tappable_row_is_still_a_control() {
+        let row = filled(
+            ElementKind::Primitive {
+                primitive: Primitive::HStack,
+            },
+            true,
+        );
+        assert!(
+            !written(&row).contains("alignment: .leading"),
+            "a row that answers a tap is a control, whatever it is written as: {}",
+            written(&row)
+        );
     }
 }

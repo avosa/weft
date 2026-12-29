@@ -23,6 +23,7 @@ fun Listing(
     Column(
         modifier = modifier.semantics { contentDescription = label },
         verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         names.forEach { name ->
             Text("$name", style = WeftType.body, color = WeftColor.ink)

@@ -3,6 +3,65 @@
 use emit::{TokenNames, number, quoted};
 use ir::{BinaryOp, Binding, Builtin, Expr};
 
+/// Whether an expression names a gradient token anywhere inside it.
+pub fn names_a_gradient(expr: &Expr) -> bool {
+    match expr {
+        Expr::Token { token, .. } => token.kind == ir::TokenKind::Gradient,
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => names_a_gradient(condition) || names_a_gradient(then) || names_a_gradient(otherwise),
+        Expr::Binary { left, right, .. } => names_a_gradient(left) || names_a_gradient(right),
+        Expr::Unary { operand, .. } => names_a_gradient(operand),
+        _ => false,
+    }
+}
+
+/// Whether an expression names a colour token anywhere inside it.
+pub fn names_a_colour(expr: &Expr) -> bool {
+    match expr {
+        Expr::Token { token, .. } => token.kind == ir::TokenKind::Color,
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => names_a_colour(condition) || names_a_colour(then) || names_a_colour(otherwise),
+        Expr::Binary { left, right, .. } => names_a_colour(left) || names_a_colour(right),
+        Expr::Unary { operand, .. } => names_a_colour(operand),
+        _ => false,
+    }
+}
+
+/// Whether a fill asks for a gradient on one branch and a colour on another, which is the only
+/// case either type has to give way. A fill choosing between gradients, or between colours, has one
+/// type already and needs nothing done to it.
+pub fn mixes_a_fill(expr: &Expr) -> bool {
+    names_a_gradient(expr) && names_a_colour(expr)
+}
+
+/// The same expression with every branch read as one style, for the one place Swift needs it: a
+/// fill that is a gradient on one branch and a colour on another. A colour and a gradient are two
+/// types, and a conditional has to answer with one, so each branch becomes the style it already is.
+pub fn as_style(expr: &Expr) -> String {
+    match expr {
+        Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } => format!(
+            "{} ? {} : {}",
+            write(condition),
+            as_style(then),
+            as_style(otherwise)
+        ),
+        _ => format!("AnyShapeStyle({})", write(expr)),
+    }
+}
+
 /// One expression as Swift, parenthesised only where precedence needs it.
 pub fn write(expr: &Expr) -> String {
     match expr {
@@ -288,6 +347,51 @@ mod tests {
             },
         );
         assert_eq!(write(&coalesce), "name ?? \"Anonymous\"");
+    }
+
+    fn fill(then: (TokenKind, &str), otherwise: (TokenKind, &str)) -> Expr {
+        Expr::Conditional {
+            condition: Box::new(prop("overMedia", &[])),
+            then: Box::new(Expr::Token {
+                token: TokenRef::new(then.0, then.1),
+                span: Span::ZERO,
+            }),
+            otherwise: Box::new(Expr::Token {
+                token: TokenRef::new(otherwise.0, otherwise.1),
+                span: Span::ZERO,
+            }),
+            span: Span::ZERO,
+        }
+    }
+
+    /// A colour and a gradient are two types and a conditional answers with one, so each branch
+    /// becomes the style it already is. Without this the generated `SwiftUI` does not compile.
+    #[test]
+    fn a_fill_that_mixes_a_gradient_and_a_colour_reads_as_one_style() {
+        let mixed = fill((TokenKind::Color, "onMedia"), (TokenKind::Gradient, "pool"));
+        assert!(mixes_a_fill(&mixed));
+        assert_eq!(
+            as_style(&mixed),
+            "overMedia ? AnyShapeStyle(WeftColor.onMedia) : AnyShapeStyle(WeftGradient.pool)"
+        );
+    }
+
+    /// Branches of one type need nothing done to them, and asking only whether a gradient is named
+    /// got this wrong: it boxed a choice between three gradients for no reason at all.
+    #[test]
+    fn a_fill_of_one_type_is_left_alone() {
+        let gradients = fill(
+            (TokenKind::Gradient, "request"),
+            (TokenKind::Gradient, "sent"),
+        );
+        assert!(names_a_gradient(&gradients));
+        assert!(!mixes_a_fill(&gradients), "one type needs no erasing");
+
+        let colours = fill(
+            (TokenKind::Color, "onMediaDim"),
+            (TokenKind::Color, "surface2"),
+        );
+        assert!(!mixes_a_fill(&colours));
     }
 
     #[test]

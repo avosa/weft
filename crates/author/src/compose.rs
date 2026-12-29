@@ -211,7 +211,45 @@ fn key_of(key: &ir::Expr, item: &str) -> String {
 }
 
 /// One element: its call, its arguments and its block.
+/// What is drawn over an element, which this language says as a box holding the thing and then
+/// the layer: the thing decides the size, and the layer is placed inside it.
+fn covered(out: &mut Writer, element: &Element) -> bool {
+    let Some(over) = &element.overlay else {
+        return false;
+    };
+    let where_in = over
+        .alignment
+        .as_deref()
+        .map(|named| format!("contentAlignment = Alignment.{}", held_as(named)))
+        .unwrap_or_default();
+    out.block(format!("Box({where_in}) {{"), "}", |out| {
+        let mut bare = element.clone();
+        bare.overlay = None;
+        view(out, &bare);
+        node(out, &over.body);
+    });
+    true
+}
+
+/// The name this language gives a place inside a box.
+fn held_as(named: &str) -> &'static str {
+    match named {
+        "leading" => "CenterStart",
+        "trailing" => "CenterEnd",
+        "top" => "TopCenter",
+        "bottom" => "BottomCenter",
+        "topLeading" => "TopStart",
+        "topTrailing" => "TopEnd",
+        "bottomLeading" => "BottomStart",
+        "bottomTrailing" => "BottomEnd",
+        _ => "Center",
+    }
+}
+
 fn view(out: &mut Writer, element: &Element) {
+    if covered(out, element) {
+        return;
+    }
     // What moves when something changes is written around the thing that moves.
     if moved(out, element) {
         return;

@@ -29,8 +29,8 @@ struct Roster: View {
                             .foregroundStyle(WeftColor.ink)
                     })
                         .buttonStyle(.plain)
-                        .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel(name)
+                        .weftTarget()
                 }
             }
             Button(action: { expanded.toggle() }, label: {
@@ -39,8 +39,8 @@ struct Roster: View {
                     .foregroundStyle(WeftColor.accent)
             })
                 .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("Toggle")
+                .weftTarget()
         }
             .background(WeftColor.surface)
     }

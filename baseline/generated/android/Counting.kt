@@ -23,7 +23,10 @@ fun Counting(
     names: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.xs)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         if (word.count() > 3) {
             Text(word, style = WeftType.body, color = WeftColor.ink)
         }

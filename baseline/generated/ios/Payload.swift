@@ -21,16 +21,16 @@ struct Payload: View {
                         .foregroundStyle(WeftColor.accent)
                 })
                     .buttonStyle(.plain)
-                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("Leave and clear")
+                    .weftTarget()
                 Button(action: { onLeave(false) }, label: {
                     Text("Leave")
                         .weftType(WeftType.body)
                         .foregroundStyle(WeftColor.inkMuted)
                 })
                     .buttonStyle(.plain)
-                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("Leave")
+                    .weftTarget()
             }
                 .padding(WeftSpace.lg(weftWidth))
         }
