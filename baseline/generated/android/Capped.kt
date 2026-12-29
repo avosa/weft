@@ -28,11 +28,8 @@ fun Capped(
 ) {
     Column(
         modifier = modifier
-            
             .fillMaxWidth()
-                
             .heightIn(max = (screen * cap).dp)
-                
             .background(WeftColor.ink),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

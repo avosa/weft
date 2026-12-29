@@ -38,11 +38,8 @@ fun ChatShell(
                 WeftWidthClass.Compact, WeftWidthClass.Medium -> {
                     Column(
                         modifier = Modifier
-                            
                             .fillMaxWidth()
-                                
                             .padding(WeftSpace.lg(weftWidth))
-                                
                             .background(WeftColor.surface),
                         verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -66,11 +63,8 @@ fun ChatShell(
                 WeftWidthClass.Expanded, WeftWidthClass.Large, WeftWidthClass.Xlarge -> {
                     Row(
                         modifier = Modifier
-                            
                             .fillMaxWidth()
-                                
                             .padding(WeftSpace.xl(weftWidth))
-                                
                             .background(WeftColor.surface),
                         horizontalArrangement = Arrangement.spacedBy(WeftSpace.lg(weftWidth)),
                         verticalAlignment = Alignment.CenterVertically,

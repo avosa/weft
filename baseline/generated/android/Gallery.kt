@@ -61,11 +61,8 @@ fun Gallery(
                     contentDescription = null,
                     fit = WeftFit.Fill,
                     modifier = Modifier
-                        
                         .aspectRatio(1.78f)
-                            
                         .clip(RoundedCornerShape(WeftRadius.md))
-                            
                         .clearAndSetSemantics {},
                 )
                 Column(
@@ -96,7 +93,6 @@ fun Gallery(
                 Spacer(Modifier.weight(1f))
                 Box(
                     modifier = Modifier
-                        
                         .semantics { contentDescription = "Pick"; onClick(label = "Shows the detail", action = null) }
                         .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

@@ -1230,16 +1230,7 @@ impl View<'_> {
 /// padding, then background, then shape, then semantics.
 fn modifier_argument(parts: &[String], root: bool) -> String {
     let base = if root { "modifier" } else { "Modifier" };
-    let one_line = format!("modifier = {base}{}", parts.join(""));
-    if one_line.chars().count() <= 72 {
-        return one_line;
-    }
-    let mut out = format!("modifier = {base}");
-    for part in parts {
-        out.push_str("\n    ");
-        out.push_str(&broken(part));
-    }
-    out
+    format!("modifier = {base}{}", parts.join(""))
 }
 
 /// How wide one link of a chain may run before its own arguments are each given a line. A link

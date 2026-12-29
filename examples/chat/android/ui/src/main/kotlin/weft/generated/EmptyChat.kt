@@ -37,11 +37,8 @@ fun EmptyChat(
     WeftWidthReader { weftWidth ->
         Column(
             modifier = modifier
-                
                 .fillMaxWidth()
-                    
                 .padding(WeftSpace.xl(weftWidth))
-                    
                 .background(WeftColor.surface),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
             horizontalAlignment = Alignment.CenterHorizontally,
