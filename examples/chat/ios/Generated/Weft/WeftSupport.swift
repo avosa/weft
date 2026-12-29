@@ -97,6 +97,42 @@ extension View {
     }
 }
 
+/// A value that goes round and round, read from the clock rather than animated from one end to
+/// the other. This platform interpolates what a modifier works out, not the turn behind it, so
+/// a beat written as thirds — up, then down, then wait — was sampled at nought and at one and
+/// nowhere in between; both ends being the same, three dots meant to run sat perfectly still.
+struct WeftTurning: ViewModifier {
+    /// How long one turn takes.
+    let period: WeftSeconds
+    /// How long it waits before its first turn.
+    let after: WeftSeconds
+    /// Whether it comes back the way it went rather than starting over.
+    let back: Bool
+    @Binding var turn: Double
+    @State private var began = Date()
+
+    func body(content: Content) -> some View {
+        if weftStillPreferred {
+            content
+        } else {
+            TimelineView(.animation) { now in
+                content.onChange(of: now.date) { _, at in
+                    turn = turned(at: at)
+                }
+            }
+        }
+    }
+
+    /// Where the turn stands at a moment: nothing until the wait is out, then round once every
+    /// period, and back the way it came where it goes back.
+    private func turned(at: Date) -> Double {
+        let run = at.timeIntervalSince(began) - after
+        guard run > 0, period > 0 else { return 0 }
+        let round = (run / period).truncatingRemainder(dividingBy: 1)
+        return back ? (round < 0.5 ? round * 2 : 2 - round * 2) : round
+    }
+}
+
 /// A fraction of the parent, measured where measuring costs nothing. The outer frame takes
 /// everything the parent allows, so the geometry reader behind it reports the parent's own
 /// length rather than the sized content's — which would have fed back into itself. The inner

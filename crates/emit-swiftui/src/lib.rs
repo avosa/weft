@@ -407,6 +407,27 @@ impl SwiftUi {
                 else {
                     continue;
                 };
+                // A turn that goes round and round is read every frame rather than animated
+                // from end to end: this platform interpolates the value a modifier works out,
+                // not the turn behind it, so a beat written as thirds — up, down, wait — was
+                // sampled at nought and at one and nowhere in between. Both ends being the
+                // same, three dots meant to run sat perfectly still.
+                if *turning != ir::Turning::Once {
+                    let delay = match (after, share) {
+                        (Some(after), _) => expr::write(after),
+                        (None, Some(share)) => {
+                            format!("{} * {}", expr::write(duration), expr::write(share))
+                        }
+                        (None, None) => "0".to_owned(),
+                    };
+                    w.line(format!(
+                        ".modifier(WeftTurning(period: {}, after: {delay}, back: {}, turn: ${}))",
+                        expr::write(duration),
+                        *turning == ir::Turning::Back,
+                        state.name
+                    ));
+                    continue;
+                }
                 w.block(".onAppear {", "}", |w| {
                     w.line("guard !weftStillPreferred else { return }");
                     wrap::block(

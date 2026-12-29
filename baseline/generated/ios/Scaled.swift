@@ -17,12 +17,7 @@ struct Scaled: View {
             .foregroundStyle(WeftColor.accent)
             .scaleEffect(1 - breath * 0.2)
             .opacity(1 - breath * 0.45)
-        .onAppear {
-            guard !weftStillPreferred else { return }
-            withAnimation(.easeInOut(duration: WeftDuration.settle).repeatForever(autoreverses: true)) {
-                breath = 1
-            }
-        }
+        .modifier(WeftTurning(period: WeftDuration.settle, after: 0, back: true, turn: $breath))
     }
 }
 
