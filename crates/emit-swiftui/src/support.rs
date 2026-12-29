@@ -637,6 +637,24 @@ fn text_style(w: &mut Writer) {
         w.blank();
         w.comment(
             "/// ",
+            "The same style at another size. The family, the weight, the line height and the \
+             letter spacing all stay this style's: only the size is the caller's, for letters \
+             that have to be a share of something the caller sized.",
+        );
+        crate::wrap::block(
+            w,
+            "public func at(_ size: CGFloat) -> WeftTextStyle {",
+            "}",
+            |w| {
+                w.line(
+                    "WeftTextStyle(family: family, size: size, weight: weight, \
+                     lineHeight: lineHeight, tracking: tracking)",
+                );
+            },
+        );
+        w.blank();
+        w.comment(
+            "/// ",
             "The font this style asks for. A style with no family of its own keeps the system \
              font, so text scales with Dynamic Type and reads as the platform's own.",
         );

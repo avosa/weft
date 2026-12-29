@@ -12,6 +12,18 @@ data class Dp(val value: Float) : Comparable<Dp> {
 
     operator fun minus(other: Dp): Dp = Dp(value - other.value)
 
+    // A share of a length is a length, which is how a size worked out from another is written.
+    // Compose takes a float and a whole number and nothing else, so neither does this.
+    operator fun times(other: Float): Dp = Dp(value * other)
+
+    operator fun times(other: Int): Dp = Dp(value * other)
+
+    operator fun div(other: Float): Dp = Dp(value / other)
+
+    operator fun div(other: Int): Dp = Dp(value / other)
+
+    operator fun div(other: Dp): Float = value / other.value
+
     companion object {
         val Unspecified = Dp(Float.NaN)
     }

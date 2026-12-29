@@ -502,7 +502,27 @@ impl Template<'_> {
             "weight" => format!("'font-weight': {}", css_weight(attribute)),
             "columns" => format!("'--weft-columns': {}", self.value(attribute)),
             "line-spacing" | "tracking" => self.spaced(attribute),
-            _ => format!("'font': {}", self.value(attribute)),
+            // A style at a size the component works out. A CSS variable cannot be taken apart in
+            // the page, so the token is set whole and the size written after it: the shorthand
+            // resets the size, and the property after it sets the one that was asked for.
+            _ => match attribute.value.base() {
+                Some(Value::Expr {
+                    expr:
+                        Expr::Call {
+                            builtin,
+                            receiver,
+                            args,
+                            ..
+                        },
+                }) if *builtin == ir::Builtin::At => {
+                    let size = args
+                        .first()
+                        .map(|size| self.given(size))
+                        .unwrap_or_default();
+                    format!("'font': {}, 'font-size': {size}", expr::write(receiver))
+                }
+                _ => format!("'font': {}", self.value(attribute)),
+            },
         }
     }
 

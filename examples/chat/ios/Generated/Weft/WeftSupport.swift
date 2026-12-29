@@ -39,6 +39,13 @@ public struct WeftTextStyle: Sendable {
         self.tracking = tracking
     }
 
+    /// The same style at another size. The family, the weight, the line height and the letter
+    /// spacing all stay this style's: only the size is the caller's, for letters that have to
+    /// be a share of something the caller sized.
+    public func at(_ size: CGFloat) -> WeftTextStyle {
+        WeftTextStyle(family: family, size: size, weight: weight, lineHeight: lineHeight, tracking: tracking)
+    }
+
     /// The font this style asks for. A style with no family of its own keeps the system font,
     /// so text scales with Dynamic Type and reads as the platform's own.
     public var font: Font {

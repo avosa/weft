@@ -76,6 +76,17 @@ impl TokenSet {
         self.values.iter()
     }
 
+    /// Whether a token is the same at every width, so reading it needs no measurement.
+    ///
+    /// A token that varies is a function of the width on the platforms that take it as one, which
+    /// is why anything standing a token in — a preview, a stand-in — asks this first.
+    #[must_use]
+    pub fn is_uniform(&self, token: &TokenRef) -> bool {
+        self.values
+            .get(token)
+            .is_some_and(ir::Responsive::is_uniform)
+    }
+
     /// Every token in one group, in name order.
     pub fn in_group(&self, kind: TokenKind) -> impl Iterator<Item = &TokenRef> {
         self.values.keys().filter(move |r| r.kind == kind)

@@ -257,6 +257,7 @@ fn call(builtin: Builtin, receiver: &Expr, args: &[Expr], dialect: Dialect) -> S
             Builtin::Clamp => format!("{target}.coerceIn({joined})"),
             Builtin::Text => format!("{target}.toString()"),
             Builtin::Contains => format!("{target}.contains({joined})"),
+            Builtin::At => format!("{target}.at({joined})"),
         },
     }
 }

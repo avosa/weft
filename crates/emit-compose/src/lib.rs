@@ -1167,9 +1167,15 @@ fn placeholder(ty: &Type, tokens: &tokens::TokenSet) -> String {
         Type::Optional { .. } => "null".to_owned(),
         // A token has a type of its own on this platform, so a length stands in for none of the
         // others: a preview needs a colour where a colour is asked for.
-        // The stand-in is a token the project actually has: a name Weft invented compiled only
-        // where a project happened to use that name.
-        Type::Token { kind } => match tokens.in_group(*kind).min() {
+        // The stand-in is a token the project actually has, and one that is the same at every
+        // width: a token that varies is a function of the measurement on this platform, and a
+        // preview has no parent to measure.
+        Type::Token { kind } => match tokens
+            .in_group(*kind)
+            .filter(|token| tokens.is_uniform(token))
+            .min()
+            .or_else(|| tokens.in_group(*kind).min())
+        {
             Some(token) => emit::TokenNames::qualified(token),
             None => "0.dp".to_owned(),
         },

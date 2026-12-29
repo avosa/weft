@@ -1179,6 +1179,8 @@ fn type_of(expr: &Expr, known: &[(String, ir::Type)]) -> Option<ir::Type> {
             ir::Builtin::Round | ir::Builtin::Min | ir::Builtin::Max | ir::Builtin::Clamp => {
                 Type::Number
             }
+            // A style at a size is still a style, which no component reads as a value.
+            ir::Builtin::At => return None,
         },
         Expr::Unary { op, operand, .. } => match op {
             ir::UnaryOp::Not => Type::Bool,

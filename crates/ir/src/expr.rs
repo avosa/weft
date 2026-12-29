@@ -189,11 +189,18 @@ pub enum Builtin {
     Text,
     /// Whether a list holds a value.
     Contains,
+    /// A text style at a size the component works out rather than the one its token carries.
+    ///
+    /// The scale is still the authority: the family, the weight, the line height and the letter
+    /// spacing all stay the token's, and only the size is the component's. It is for the one case
+    /// a scale cannot answer — letters that have to be a share of something the caller sized, like
+    /// the initials on a disc as wide as the face it stands in for.
+    At,
 }
 
 impl Builtin {
     /// Every call, in the order documentation lists them.
-    pub const ALL: [Builtin; 11] = [
+    pub const ALL: [Builtin; 12] = [
         Builtin::Count,
         Builtin::IsEmpty,
         Builtin::Trim,
@@ -205,6 +212,7 @@ impl Builtin {
         Builtin::Clamp,
         Builtin::Text,
         Builtin::Contains,
+        Builtin::At,
     ];
 
     /// The name as it is written in a template.
@@ -221,6 +229,7 @@ impl Builtin {
             Self::Clamp => "clamp",
             Self::Text => "text",
             Self::Contains => "contains",
+            Self::At => "at",
         }
     }
 
@@ -228,7 +237,7 @@ impl Builtin {
     pub const fn arity(self) -> usize {
         match self {
             Self::Clamp => 2,
-            Self::Min | Self::Max | Self::Contains => 1,
+            Self::Min | Self::Max | Self::Contains | Self::At => 1,
             _ => 0,
         }
     }
