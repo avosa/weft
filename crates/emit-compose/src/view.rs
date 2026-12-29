@@ -390,6 +390,11 @@ impl View<'_> {
             arguments.push(format!("maxLines = {}", self.value(limit)));
             arguments.push("overflow = TextOverflow.Ellipsis".to_owned());
         }
+        // Digits held to one width, so a count or a clock does not shift as it changes. This
+        // target says it as a feature of the face rather than as a thing drawn over the text.
+        if element.attribute("digits").is_some() {
+            arguments.push("fontFeatureSettings = \"tnum\"".to_owned());
+        }
         // How the lines of a paragraph sit against each other, which Compose names on the text
         // rather than on the box around it.
         if let Some(align) = element.attribute("align") {

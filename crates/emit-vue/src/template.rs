@@ -595,6 +595,14 @@ impl Template<'_> {
         style.push(format!("'pointer-events': {said} ? 'none' : 'auto'"));
     }
 
+    /// How many lines a paragraph may run to, which the stylesheet reads off this.
+    fn line_limit(&self, attribute: &Attribute) -> String {
+        format!("'--weft-line-limit': {}", self.value(attribute))
+    }
+
+    /// Digits held to one width, so a count or a clock does not shift as it changes.
+    const LINED_DIGITS: &'static str = "'font-variant-numeric': 'tabular-nums'";
+
     /// One property written once, keeping the first of any said twice.
     ///
     /// A column says where its children sit, and a fill across it says the same thing again:
@@ -690,9 +698,8 @@ impl Template<'_> {
                 // its own accord once it is told how long to take. The value the motion follows
                 // is the natives' to key on; here the change itself is what the browser sees.
                 (_, "motion") => style.push(self.moving(attribute)),
-                (true, "line-limit") => {
-                    style.push(format!("'--weft-line-limit': {}", self.value(attribute)));
-                }
+                (true, "line-limit") => style.push(self.line_limit(attribute)),
+                (_, "digits") => style.push(Self::LINED_DIGITS.to_owned()),
                 // How big anything draws is the layout around it, and for a component Vue hands
                 // the style straight to its own root element.
                 (_, "width") => style.extend(self.width_style(attribute)),

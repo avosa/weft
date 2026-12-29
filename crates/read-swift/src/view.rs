@@ -574,6 +574,8 @@ impl View<'_> {
                     span: modifier.span,
                 });
             }
+            // Digits that line up, said as one word with nothing to it.
+            "monospacedDigit" => Self::lined_digits(element, modifier),
             // The shape a picture is made for, so nothing invents a crop of its own. The fill or
             // fit beside it is how the platform spells the same choice Weft makes with `fit`.
             "aspectRatio" => {
@@ -591,16 +593,10 @@ impl View<'_> {
             "weftNudge" => self.nudge(element, modifier)?,
             "weftShadow" => self.shadow(element, modifier)?,
             "frame" => self.frame(element, modifier)?,
-            "accessibilityLabel" => {
-                element.a11y.label = Some(single(self)?);
-            }
-            "accessibilityHint" => {
-                element.a11y.hint = Some(single(self)?);
-            }
+            "accessibilityLabel" => element.a11y.label = Some(single(self)?),
+            "accessibilityHint" => element.a11y.hint = Some(single(self)?),
             // What the element reads as right now, which a reader announces every time it moves.
-            "accessibilityValue" => {
-                element.a11y.value = Some(single(self)?);
-            }
+            "accessibilityValue" => element.a11y.value = Some(single(self)?),
             // A share of the container, which is how `SwiftUI` spells a fraction of a parent. The
             // fraction is whatever the closure multiplies the length by, which is usually a prop.
             "containerRelativeFrame" => self.share(element, modifier)?,
@@ -1339,6 +1335,22 @@ fn padding_edge(edge: &str) -> &str {
         "trailing" => "trailing",
         "bottom" => "bottom",
         other => other,
+    }
+}
+
+impl View<'_> {
+    /// Digits held to one width. A count or a clock drawn in a proportional face shifts every time
+    /// a digit changes, so a timer counting down wobbles and a tally jumps as it passes ten. Every
+    /// platform can hold a digit to one width and each spells it its own way, which is exactly
+    /// what one word here is for.
+    fn lined_digits(element: &mut Element, modifier: &Modifier<'_>) {
+        element.attributes.push(Attribute::uniform(
+            "digits",
+            Value::Keyword {
+                keyword: "lined".to_owned(),
+            },
+            modifier.span,
+        ));
     }
 }
 
