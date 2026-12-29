@@ -595,6 +595,26 @@ impl Template<'_> {
         style.push(format!("'pointer-events': {said} ? 'none' : 'auto'"));
     }
 
+    /// One property written once, keeping the first of any said twice.
+    ///
+    /// A column says where its children sit, and a fill across it says the same thing again:
+    /// written twice, the object literal held the same key twice and the browser took whichever
+    /// it read last. What the element itself says comes first, so that is the one kept.
+    fn said_once(style: Vec<String>) -> Vec<String> {
+        let mut said: Vec<String> = Vec::new();
+        style
+            .into_iter()
+            .filter(|entry| {
+                let property = entry.split(':').next().unwrap_or(entry).trim().to_owned();
+                let first = !said.contains(&property);
+                if first {
+                    said.push(property);
+                }
+                first
+            })
+            .collect()
+    }
+
     /// Where a filled element's content sits, said on the axis the element runs along: a row says
     /// it along its main axis, a column across it.
     fn placement(&self, element: &Element, attribute: &Attribute) -> String {
@@ -759,7 +779,7 @@ impl Template<'_> {
                 },
             }
         }
-        (style, attributes)
+        (Self::said_once(style), attributes)
     }
 
     /// Where a stack puts its children. The cross axis is the one it does not run along, so the same
