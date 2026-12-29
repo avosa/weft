@@ -744,42 +744,20 @@ fn turning_modifier(w: &mut Writer) {
     });
 }
 
-/// A finger's worth of target without a finger's worth of room, written once.
+/// What a control answers on, written once.
 fn finger(w: &mut Writer) {
-    w.comment(
-        "/// ",
-        "How far past its own edge a control answers, so a small one is still a finger's width \
-         across. Half of the forty-four points a finger asks for, less the smallest a control is \
-         drawn at.",
-    );
-    w.block("enum WeftFinger {", "}", |w| {
-        w.line("static let reach: CGFloat = 11");
-    });
-    w.blank();
     w.block("extension View {", "}", |w| {
         w.comment(
             "/// ",
-            "A finger's worth of target without a finger's worth of room. A control is drawn at \
-             the size the design gives it and answers over a wider box than it draws, which is \
-             what the interaction shape is for: written as a minimum frame instead, a name plate \
-             carrying a fifteen-point follow came out fifty tall and covered the face behind it.",
-        );
-        w.block("func weftFinger() -> some View {", "}", |w| {
-            w.line("contentShape(.interaction, Rectangle().inset(by: -WeftFinger.reach))");
-        });
-        w.blank();
-        w.comment(
-            "/// ",
-            "What a control answers on and how far past its edge, in one. The two written \
-             separately came out in the order the modifiers are read, and a plain content shape \
-             after the interaction one replaced it, so the reach was lost wherever both were \
-             written.",
+            "What a control answers on: the whole of its own box. This platform hit-tests what a \
+             view drew, so a row of a face and some words answered on the glyphs and nowhere \
+             between them — the other two answer over their bounds already, and this is what \
+             makes the three the same. The box is the design's to size; a minimum written here \
+             grew the drawing, and a name plate carrying a fifteen-point follow came out fifty \
+             tall and covered the face behind it.",
         );
         w.block("func weftTarget() -> some View {", "}", |w| {
             w.line("contentShape(Rectangle())");
-            w.indented(|w| {
-                w.line(".contentShape(.interaction, Rectangle().inset(by: -WeftFinger.reach))");
-            });
         });
     });
 }

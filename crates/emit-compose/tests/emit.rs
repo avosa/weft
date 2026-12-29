@@ -176,10 +176,12 @@ fn primitives_become_the_real_compose_components() {
 /// A control answers over a finger's width and is still drawn at the size the design gave it.
 /// Written as a minimum size instead, a name plate carrying a fifteen-point follow came out fifty
 /// tall and covered half the face behind it.
+/// A control answers over the whole of its own box here without being asked, so nothing is added
+/// and above all no minimum: one grew the drawing, and a name plate carrying a fifteen-point
+/// follow came out fifty tall and covered the face behind it.
 #[test]
-fn a_control_answers_wider_than_it_draws() {
+fn a_control_is_drawn_at_the_size_the_design_gave_it() {
     let kotlin = emit(CARD, false);
-    assert!(kotlin.contains(".weftFinger()"), "no touch target");
     assert!(
         !kotlin.contains("minHeight = 48.dp"),
         "a control's target must not grow its drawing"

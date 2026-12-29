@@ -7,10 +7,6 @@ interface Modifier {
     // joins the chain: `.then(if (even) Modifier.fillMaxWidth() else Modifier)`.
     fun then(other: Modifier): Modifier = other
 
-    // What a modifier written as a node extends. A node answers for the element it is on without
-    // drawing anything of its own, which is how a control answers past its own edge.
-    abstract class Node
-
     companion object : Modifier
 }
 

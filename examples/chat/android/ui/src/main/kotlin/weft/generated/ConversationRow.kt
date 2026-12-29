@@ -41,8 +41,6 @@ fun ConversationRow(
         Box(
             modifier = modifier
                 
-                .weftFinger()
-                    
                 .semantics(mergeDescendants = true) { contentDescription = conversation.name }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },

@@ -2,6 +2,11 @@
 # Compiles the Compose Weft generated for the example project with kotlinc, against stand-ins for
 # the slice of Compose it touches. It proves the generated Kotlin is well formed and well typed
 # without an Android SDK or the Compose compiler plugin. Where kotlinc is absent it says so.
+#
+# A stand-in is written by the same hand as the emitter, so the two can agree with each other
+# rather than with the platform: a signature guessed wrong passes here and fails the real build.
+# Green here means well-formed Kotlin, never "compiles against Compose" — an emitter change is
+# not done until a real Android build has read it.
 set -eu
 cd "$(dirname "$0")/.."
 

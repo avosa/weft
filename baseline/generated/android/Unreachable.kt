@@ -33,8 +33,6 @@ fun Unreachable(
     Box(
         modifier = modifier
             
-            .weftFinger()
-                
             .alpha((if (taken) 0.5 else 1.0).toFloat())
                 
             .semantics { contentDescription = name }

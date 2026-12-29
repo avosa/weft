@@ -53,9 +53,6 @@ fun EmptyChat(
             Text(t("chat.nothing.here.yet"), style = WeftType.footnote, color = WeftColor.inkMuted)
             Box(
                 modifier = Modifier
-                    
-                    .weftFinger()
-                        
                     .semantics { contentDescription = action }
                     .clickable(
                             interactionSource = remember { MutableInteractionSource() },

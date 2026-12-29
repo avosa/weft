@@ -97,8 +97,6 @@ fun Gallery(
                 Box(
                     modifier = Modifier
                         
-                        .weftFinger()
-                            
                         .semantics { contentDescription = "Pick"; onClick(label = "Shows the detail", action = null) }
                         .clickable(
                                 interactionSource = remember { MutableInteractionSource() },

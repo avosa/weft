@@ -47,9 +47,6 @@ fun Greeting(
             Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
             Box(
                 modifier = Modifier
-                    
-                    .weftFinger()
-                        
                     .semantics { contentDescription = "Open" }
                     .clickable(
                             interactionSource = remember { MutableInteractionSource() },
