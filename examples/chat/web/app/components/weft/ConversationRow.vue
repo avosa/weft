@@ -38,7 +38,7 @@ const weftWidth = useWeftWidth()
       }"
     >
       <ChatAvatar :url="props.conversation.avatarUrl" size="medium" />
-      <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)', 'width': '100%' }">
+      <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-xs)', 'flex': '1 1 0%', 'min-width': '0' }">
         <div class="weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)', 'width': '100%' }">
           <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
             {{ props.conversation.name }}
