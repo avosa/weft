@@ -886,11 +886,16 @@ fn scroll_imports(component: &Component) -> Vec<&'static str> {
     let mut out = Vec::new();
     if holds(component, ir::Primitive::Scroll) {
         out.push("androidx.compose.foundation.rememberScrollState");
-        out.push(if scrolls_across(component) {
-            "androidx.compose.foundation.horizontalScroll"
-        } else {
-            "androidx.compose.foundation.verticalScroll"
-        });
+        // Whichever ways it actually scrolls, and both where it does both: a strip of tabs over
+        // a grid is one component with one of each, and asking only whether *any* of them goes
+        // across named one import and left the other unresolved.
+        let (across, down) = scroll_ways(component);
+        if across {
+            out.push("androidx.compose.foundation.horizontalScroll");
+        }
+        if down {
+            out.push("androidx.compose.foundation.verticalScroll");
+        }
     }
     if mentions(component, "spacing") || mentions(component, "anchor") {
         out.push("androidx.compose.foundation.layout.Arrangement");
@@ -993,19 +998,21 @@ fn holds(component: &Component, primitive: ir::Primitive) -> bool {
     found
 }
 
-/// Whether a scroll in this component goes across rather than down, which is the import it needs.
-fn scrolls_across(component: &Component) -> bool {
-    let mut found = false;
+/// Which ways this component scrolls: across, down, or both. Each way is an import of its own.
+fn scroll_ways(component: &Component) -> (bool, bool) {
+    let (mut across, mut down) = (false, false);
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
             && element.kind.primitive() == Some(ir::Primitive::Scroll)
-            && let Some(axis) = element.attribute("axis")
-            && format!("{axis:?}").contains("horizontal")
         {
-            found = true;
+            let sideways = element
+                .attribute("axis")
+                .is_some_and(|axis| format!("{axis:?}").contains("horizontal"));
+            across |= sideways;
+            down |= !sideways;
         }
     });
-    found
+    (across, down)
 }
 
 /// Whether any element names this attribute.
