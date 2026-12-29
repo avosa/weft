@@ -144,14 +144,26 @@ fn controls(w: &mut Writer) {
         w.line("align-items: center;");
         w.line("justify-content: center;");
         w.line("box-sizing: border-box;");
-        // The larger of the two native minimums, so a control is never smaller than a finger.
-        w.line("min-width: 48px;");
-        w.line("min-height: 48px;");
+        // A control answers over a finger's width and is still drawn at the size the design gave
+        // it. Written as a minimum size instead, as this did, a control grew: the other two
+        // targets made a name plate carrying a fifteen-point follow fifty tall that way, and it
+        // covered the face behind it.
+        w.line("position: relative;");
         w.line("border: 0;");
         w.line("background: none;");
         w.line("font: inherit;");
         w.line("color: inherit;");
         w.line("cursor: pointer;");
+    });
+    w.line("}");
+    w.blank();
+    // The reach, drawn nowhere and laid out nowhere: a box around the control that takes the
+    // pointer, so a small control is still a finger's width across.
+    w.line(".weft-button::after {");
+    w.indented(|w| {
+        w.line("content: \"\";");
+        w.line("position: absolute;");
+        w.line("inset: -11px;");
     });
     w.line("}");
     w.blank();

@@ -241,7 +241,9 @@ fn the_support_files_carry_the_tokens_the_styles_and_the_width() {
 
     let sheet = &files[1].text;
     assert!(sheet.contains("container-type: inline-size;"), "{sheet}");
-    assert!(sheet.contains("min-height: 48px;"), "{sheet}");
+    // A control answers over a finger's width and is still drawn at the size the design gave it.
+    assert!(sheet.contains("inset: -11px;"), "{sheet}");
+    assert!(!sheet.contains("min-height: 48px;"), "{sheet}");
     assert!(sheet.contains("prefers-reduced-motion"), "{sheet}");
 
     let width = &files[2].text;
