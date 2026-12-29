@@ -269,9 +269,10 @@ impl View<'_> {
                 .map_or_else(|| fallback.to_owned(), |found| self.value(found))
         };
         format!(
-            ".shadow(color: {}, radius: {})",
+            ".shadow(color: {}, radius: {}, y: {})",
             self.value(colour),
-            at("shadow-radius", "0")
+            at("shadow-radius", "0"),
+            at("shadow-cast", "0")
         )
     }
 
@@ -548,7 +549,7 @@ impl View<'_> {
                 // The frame's alignment is said with the width above, never on its own.
                 "spacing" | "align" | "frame-align" | "url" | "name" | "fit" | "axis"
                 | "anchor" | "key" | "slot" | "index" | "columns" | "border-width"
-                | "border-dash" | "motion-value" | "shadow-radius" => {}
+                | "border-dash" | "motion-value" | "shadow-radius" | "shadow-cast" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"

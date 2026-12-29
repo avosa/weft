@@ -27,7 +27,7 @@ struct Fanned: View {
                 .frame(height: 88)
                 .background(WeftColor.accent)
                 .clipShape(.rect(cornerRadius: WeftRadius.lg))
-                .shadow(color: WeftColor.accent, radius: 11)
+                .shadow(color: WeftColor.accent, radius: 11, y: 0)
         }
             .frame(width: 88)
             .frame(height: 88)

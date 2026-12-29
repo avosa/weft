@@ -32,7 +32,7 @@ const props = defineProps<{
         'height': '88px',
         'background': 'var(--weft-color-accent)',
         'border-radius': 'var(--weft-radius-lg)',
-        'box-shadow': '0 0 11px var(--weft-color-accent)'
+        'box-shadow': '0 0px 11px var(--weft-color-accent)'
       }"
     >
       {{ props.count }}
