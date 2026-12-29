@@ -31,6 +31,30 @@ pub struct Template<'a> {
     pub words: &'a std::collections::BTreeMap<String, String>,
 }
 
+/// Which way this element lays its own children out.
+fn within_of(element: &Element) -> Within {
+    match element.kind.primitive() {
+        Some(Primitive::VStack | Primitive::List | Primitive::Scroll) => Within::Column,
+        Some(Primitive::HStack) => Within::Row,
+        _ => Within::Nothing,
+    }
+}
+
+/// Which way the stack around a child runs, which decides what filling means.
+///
+/// A child told to fill along its parent's own axis takes the room the others leave, which the
+/// browser spells `flex`. Across that axis it fills the parent's whole measure, which is a plain
+/// hundred per cent. Told to fill with nothing around it, it fills its box.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Within {
+    /// Inside a column: filling downwards takes the leftover room.
+    Column,
+    /// Inside a row: filling across takes the leftover room.
+    Row,
+    /// Not inside a stack that lays its children out in a line.
+    Nothing,
+}
+
 /// One attribute as it is written on an element.
 struct Written {
     name: String,
@@ -74,7 +98,7 @@ impl Template<'_> {
     pub fn root(&self, w: &mut Writer, node: &Node) {
         let own = Written::plain("class", format!("weft-{}", kebab(self.name)));
         match node {
-            Node::Element { element } => self.element(w, element, &[own]),
+            Node::Element { element } => self.element(w, element, &[own], Within::Nothing),
             Node::Conditional {
                 branches, fallback, ..
             } => {
@@ -88,6 +112,7 @@ impl Template<'_> {
                             attribute,
                             Written::plain("class", format!("weft-{}", kebab(self.name))),
                         ],
+                        Within::Nothing,
                     );
                 }
                 if let Some(fallback) = fallback {
@@ -98,16 +123,17 @@ impl Template<'_> {
                             Written::bare("v-else"),
                             Written::plain("class", format!("weft-{}", kebab(self.name))),
                         ],
+                        Within::Nothing,
                     );
                 }
             }
-            other => self.node(w, other),
+            other => self.node(w, other, Within::Nothing),
         }
     }
 
-    pub fn node(&self, w: &mut Writer, node: &Node) {
+    pub fn node(&self, w: &mut Writer, node: &Node, within: Within) {
         match node {
-            Node::Element { element } => self.element(w, element, &[]),
+            Node::Element { element } => self.element(w, element, &[], within),
             Node::Text { parts, .. } => w.line(text_run(parts, self.optionals)),
             Node::Conditional {
                 branches, fallback, ..
@@ -115,10 +141,10 @@ impl Template<'_> {
                 for (i, branch) in branches.iter().enumerate() {
                     let directive = if i == 0 { "v-if" } else { "v-else-if" };
                     let attribute = Written::plain(directive, expr::write(&branch.condition));
-                    self.branch(w, &branch.body, &[attribute]);
+                    self.branch(w, &branch.body, &[attribute], within);
                 }
                 if let Some(fallback) = fallback {
-                    self.branch(w, fallback, &[Written::bare("v-else")]);
+                    self.branch(w, fallback, &[Written::bare("v-else")], within);
                 }
             }
             Node::Each {
@@ -142,7 +168,7 @@ impl Template<'_> {
                     Written::plain("v-for", format!("{binding} in {}", expr::write(list))),
                     Written::bound("key", expr::write(key)),
                 ];
-                self.branch(w, body, &attributes);
+                self.branch(w, body, &attributes, within);
             }
             Node::Adaptive {
                 arms, by_window, ..
@@ -164,12 +190,12 @@ impl Template<'_> {
                         .map(|class| format!("{read} === {}", expr::single_quoted(class.as_str())))
                         .collect();
                     let attribute = Written::plain("v-if", test.join(" || "));
-                    self.branch(w, body, &[attribute]);
+                    self.branch(w, body, &[attribute], within);
                 }
             }
             Node::Fragment { children, .. } => {
                 for child in children {
-                    self.node(w, child);
+                    self.node(w, child, within);
                 }
             }
         }
@@ -177,34 +203,34 @@ impl Template<'_> {
 
     /// Write a node that carries a directive, wrapping it in a template tag when it is not an
     /// element of its own.
-    fn branch(&self, w: &mut Writer, node: &Node, attributes: &[Written]) {
+    fn branch(&self, w: &mut Writer, node: &Node, attributes: &[Written], within: Within) {
         if let Node::Element { element } = node {
-            self.element(w, element, attributes);
+            self.element(w, element, attributes, within);
             return;
         }
         let written: Vec<String> = attributes.iter().map(Written::text).collect();
         w.line(format!("<template {}>", written.join(" ")));
-        w.indented(|w| self.node(w, node));
+        w.indented(|w| self.node(w, node, within));
         w.line("</template>");
     }
 
     /// Write one element, its attributes and its children.
-    fn element(&self, w: &mut Writer, element: &Element, extra: &[Written]) {
+    fn element(&self, w: &mut Writer, element: &Element, extra: &[Written], within: Within) {
         // What is drawn over it, at the size it ended up. A browser says that with a box that
         // positions, and a layer inside it taken out of the flow so it cannot change that size.
         if let Some(over) = &element.overlay {
             let placed = Self::overlay_place(over.alignment.as_deref());
             w.line("<div class=\"weft-over\" style=\"position: relative\">");
             w.indented(|w| {
-                self.bare(w, element, extra);
+                self.bare(w, element, extra, within);
                 w.line(format!("<div style=\"position: absolute; {placed}\">"));
-                w.indented(|w| self.node(w, &over.body));
+                w.indented(|w| self.node(w, &over.body, Within::Nothing));
                 w.line("</div>");
             });
             w.line("</div>");
             return;
         }
-        self.bare(w, element, extra);
+        self.bare(w, element, extra, within);
     }
 
     /// Where a layer sits inside what it covers, in the words a browser lays out with. The names
@@ -227,11 +253,11 @@ impl Template<'_> {
     }
 
     /// The element with nothing drawn over it.
-    fn bare(&self, w: &mut Writer, element: &Element, extra: &[Written]) {
+    fn bare(&self, w: &mut Writer, element: &Element, extra: &[Written], within: Within) {
         // A `<slot>` is a place, not a box: it takes no style of its own, so anything said about
         // how the children sit is said by a box around it.
         if element.kind.primitive() == Some(Primitive::Slot) {
-            let (styles, _) = self.styled(element);
+            let (styles, _) = self.styled(element, within);
             if !styles.is_empty() {
                 let mut inner = element.clone();
                 inner
@@ -250,11 +276,11 @@ impl Template<'_> {
                 box_element.children = vec![Node::Element {
                     element: Box::new(inner),
                 }];
-                self.element(w, &box_element, extra);
+                self.element(w, &box_element, extra, Within::Nothing);
                 return;
             }
         }
-        let (tag, own) = self.open(element);
+        let (tag, own) = self.open(element, within);
         // A directive reads first, as Vue's own style guide has it. An element can be handed a
         // class from outside and carry one of its own; HTML has one class attribute, so the two
         // are written as one list of words.
@@ -330,15 +356,18 @@ impl Template<'_> {
             if !content.is_empty() {
                 w.line(content);
             }
+            // What the children are laid out along, so one of them told to fill knows whether
+            // that means the room the others leave or the whole measure across.
+            let inside = within_of(element);
             for child in children {
-                self.node(w, child);
+                self.node(w, child, inside);
             }
         });
         w.line(format!("</{tag}>"));
     }
 
     /// The tag an element becomes, and every attribute written on it.
-    fn open(&self, element: &Element) -> (String, Vec<String>) {
+    fn open(&self, element: &Element, within: Within) -> (String, Vec<String>) {
         let mut attributes: Vec<Written> = Vec::new();
         let tag = if let Some(primitive) = element.kind.primitive() {
             // A slot is where children land, not an element of its own, so it carries nothing: a
@@ -396,7 +425,7 @@ impl Template<'_> {
                 .to_owned()
         };
 
-        let (style, more) = self.styled(element);
+        let (style, more) = self.styled(element, within);
         attributes.extend(more);
         if !style.is_empty() {
             attributes.push(Written::bound(
@@ -652,7 +681,7 @@ impl Template<'_> {
         }
     }
 
-    fn styled(&self, element: &Element) -> (Vec<String>, Vec<Written>) {
+    fn styled(&self, element: &Element, within: Within) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
         // A stack aligns its children across the cross axis; a paragraph aligns its own lines.
@@ -708,8 +737,8 @@ impl Template<'_> {
                 (_, "digits") => style.push(Self::LINED_DIGITS.to_owned()),
                 // How big anything draws is the layout around it, and for a component Vue hands
                 // the style straight to its own root element.
-                (_, "width") => style.extend(self.width_style(attribute)),
-                (_, "height") => style.extend(self.height_style(attribute)),
+                (_, "width") => style.extend(self.width_style(attribute, within)),
+                (_, "height") => style.extend(self.height_style(attribute, within)),
                 (_, "aspect") => {
                     style.push(format!("'aspect-ratio': {}", self.value(attribute)));
                 }
@@ -819,16 +848,31 @@ impl Template<'_> {
     }
 
     /// The style entries a height asks for.
-    fn height_style(&self, attribute: &Attribute) -> Vec<String> {
+    fn height_style(&self, attribute: &Attribute, within: Within) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
-                Width::Fill => vec!["'height': '100%'".to_owned()],
+                // Down a column, filling is the room the others leave, which is what `flex` says
+                // and what `height` cannot: a hundred per cent of a column is its whole measure,
+                // and two of those overflow it. Across a row it is the whole measure, as written.
+                Width::Fill => match within {
+                    Within::Column => vec![
+                        "'flex': '1 1 0%'".to_owned(),
+                        "'min-height': '0'".to_owned(),
+                    ],
+                    Within::Row | Within::Nothing => vec!["'height': '100%'".to_owned()],
+                },
                 // The browser takes the condition in the value itself: a height of nothing is the
                 // height of what is inside it, which is what every other platform calls fitting.
-                Width::FillWhen { when } => {
-                    vec![format!("'height': {} ? '100%' : 'auto'", expr::write(when))]
-                }
+                Width::FillWhen { when } => match within {
+                    Within::Column => vec![
+                        format!("'flex': {} ? '1 1 0%' : '0 1 auto'", expr::write(when)),
+                        "'min-height': '0'".to_owned(),
+                    ],
+                    Within::Row | Within::Nothing => {
+                        vec![format!("'height': {} ? '100%' : 'auto'", expr::write(when))]
+                    }
+                },
                 Width::Max { limit } => {
                     vec![format!("'max-height': '{}px'", emit::number(*limit))]
                 }
@@ -848,14 +892,27 @@ impl Template<'_> {
     }
 
     /// The width, in the CSS a browser lays out with.
-    fn width_style(&self, attribute: &Attribute) -> Vec<String> {
+    fn width_style(&self, attribute: &Attribute, within: Within) -> Vec<String> {
         match attribute.value.base() {
             Some(Value::Width { width }) => match width {
                 Width::Fit => Vec::new(),
-                Width::Fill => vec!["'width': '100%'".to_owned()],
-                Width::FillWhen { when } => {
-                    vec![format!("'width': {} ? '100%' : 'auto'", expr::write(when))]
-                }
+                // Along a row, filling is the room the others leave; down a column it is the
+                // whole measure across.
+                Width::Fill => match within {
+                    Within::Row => {
+                        vec!["'flex': '1 1 0%'".to_owned(), "'min-width': '0'".to_owned()]
+                    }
+                    Within::Column | Within::Nothing => vec!["'width': '100%'".to_owned()],
+                },
+                Width::FillWhen { when } => match within {
+                    Within::Row => vec![
+                        format!("'flex': {} ? '1 1 0%' : '0 1 auto'", expr::write(when)),
+                        "'min-width': '0'".to_owned(),
+                    ],
+                    Within::Column | Within::Nothing => {
+                        vec![format!("'width': {} ? '100%' : 'auto'", expr::write(when))]
+                    }
+                },
                 Width::Max { limit } => {
                     vec![
                         "'width': '100%'".to_owned(),
