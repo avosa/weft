@@ -41,7 +41,7 @@ fun ConversationRow(
         Box(
             modifier = modifier
                 
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .weftFinger()
                     
                 .semantics(mergeDescendants = true) { contentDescription = conversation.name }
                 .clickable(
@@ -65,15 +65,18 @@ fun ConversationRow(
                     .border(1.dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md)),
                 horizontalArrangement = Arrangement
                     .spacedBy(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth))),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 ChatAvatar(url = conversation.avatarUrl, size = "medium")
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             "${conversation.name}",

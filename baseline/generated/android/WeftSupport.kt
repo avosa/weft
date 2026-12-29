@@ -15,9 +15,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputModifierNode
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TouchBoundsExpansion
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 
 /**
  * An edge drawn in dashes of the given length, in the same shape the corners have. A solid edge
@@ -39,6 +46,43 @@ fun Modifier.weftDashedBorder(
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(step, step)),
         ),
     )
+}
+
+/**
+ * A finger's worth of target without a finger's worth of room. A control is drawn at the size
+ * the design gives it and answers over a wider box than it draws: written as a minimum size
+ * instead, a name plate carrying a fifteen-point follow came out fifty tall and covered the
+ * face behind it.
+ */
+fun Modifier.weftFinger(): Modifier = this.then(WeftFingerElement)
+
+/**
+ * How far past its own edge a control answers, so a small one is still a finger's width across.
+ */
+private val weftReach = 11.dp
+
+private object WeftFingerElement : ModifierNodeElement<WeftFingerNode>() {
+    override fun create() = WeftFingerNode()
+    override fun update(node: WeftFingerNode) = Unit
+    override fun hashCode() = weftReach.hashCode()
+    override fun equals(other: Any?) = other === this
+}
+
+private class WeftFingerNode : Modifier.Node(), PointerInputModifierNode {
+    override fun onPointerEvent(
+        pointerEvent: PointerEvent,
+        pass: PointerEventPass,
+        bounds: IntSize,
+    ) = Unit
+
+    override fun onCancelPointerInput() = Unit
+
+    override fun interceptOutOfBoundsChildEvents() = true
+
+    override fun sharePointerInputWithSiblings() = true
+
+    override val touchBoundsExpansion: TouchBoundsExpansion
+        get() = TouchBoundsExpansion.Absolute(weftReach, weftReach, weftReach, weftReach)
 }
 
 /**

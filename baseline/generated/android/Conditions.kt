@@ -20,7 +20,10 @@ fun Conditions(
     note: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         if (count == 1 && live || count > 3) {
             Text("busy", style = WeftType.headline, color = WeftColor.ink)
         }

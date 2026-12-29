@@ -31,12 +31,15 @@ fun Unanswered(
 ) {
     var said by remember { mutableStateOf<Boolean?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(question, style = WeftType.body, color = WeftColor.ink)
         Box(
             modifier = Modifier
                 
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .weftFinger()
                     
                 .semantics { contentDescription = "Yes" }
                 .clickable(
@@ -54,9 +57,7 @@ fun Unanswered(
         }
         Box(
             modifier = Modifier
-                
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    
+                .weftFinger()
                 .semantics { contentDescription = "No" }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },

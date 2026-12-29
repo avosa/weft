@@ -67,6 +67,12 @@ run "an independent target works" sh tools/verify-extension.sh
 # implementation: the protocol Weft writes is satisfied by hand and the compiler checks it.
 run "a capability is typed on every target" sh tools/verify-capability.sh
 
+# Compiling is not agreeing. Every fault that has reached a real screen compiled on all three and
+# then meant different things: a fill centred here and started there, a tappable answering on its
+# glyphs here and over its box there. These hold the rule that a platform default never decides
+# the layout — wherever the three disagree when nobody says, Weft says it.
+run "the three targets agree" cargo test --quiet -p conformance --test agreed
+
 # What the compiler costs is measured rather than asserted. The measurement itself is the check: a
 # tool that stops producing a number is a claim nobody can check any more, which is the one thing
 # `docs/laboratory.md` forbids.

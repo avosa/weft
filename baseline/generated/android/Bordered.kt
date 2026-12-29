@@ -35,6 +35,7 @@ fun Bordered(
                 
             .border(1.dp, WeftColor.border, RoundedCornerShape(WeftRadius.lg)),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(title, style = WeftType.headline, color = WeftColor.ink)
     }

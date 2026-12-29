@@ -16,8 +16,8 @@ mod width;
 pub use component::{Component, Computed, Event, Import, Param, Prop, State};
 pub use expr::{BinaryOp, Binding, Builtin, Expr, Turning, UnaryOp};
 pub use node::{
-    Accessibility, Action, Attribute, Branch, Element, ElementKind, Handler, Node, Primitive,
-    TextPart, Value, Width, draws_optional, draws_plain_text, placement,
+    Accessibility, Action, Attribute, Branch, Element, ElementKind, Handler, Node, Overlay,
+    Primitive, TextPart, Value, Width, draws_optional, draws_plain_text, placement,
 };
 pub use schema::{Document, IR_VERSION, MIGRATIONS, Migration, migrate_with, read};
 pub use target::{BadIdentifier, Language, Target};

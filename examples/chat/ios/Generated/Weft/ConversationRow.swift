@@ -12,7 +12,7 @@ struct ConversationRow: View {
 
     var body: some View {
         WeftWidthReader { weftWidth in
-            Button(action: { onOpen(conversation.id) }, label: {
+            ZStack {
                 HStack(spacing: weftWidth.pick(compact: WeftSpace.md, expanded: WeftSpace.lg(weftWidth))) {
                     ChatAvatar(url: conversation.avatarUrl, size: .medium)
                     VStack(spacing: WeftSpace.xs) {
@@ -42,11 +42,12 @@ struct ConversationRow: View {
                     .clipShape(.rect(cornerRadius: WeftRadius.md))
                     .overlay(RoundedRectangle(cornerRadius: WeftRadius.md).stroke(WeftColor.separator, lineWidth: 1))
                     .frame(maxWidth: .infinity)
-            })
-                .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
+            }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(conversation.name)
+                .weftTarget()
+                .onTapGesture(perform: { onOpen(conversation.id) })
+                .accessibilityAddTraits(.isButton)
         }
     }
 }

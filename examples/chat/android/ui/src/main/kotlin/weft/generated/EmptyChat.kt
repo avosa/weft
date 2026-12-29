@@ -44,6 +44,7 @@ fun EmptyChat(
                     
                 .background(WeftColor.surface),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
             WeftImage(contentDescription = null, modifier = Modifier.clearAndSetSemantics {})
@@ -53,7 +54,7 @@ fun EmptyChat(
             Box(
                 modifier = Modifier
                     
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .weftFinger()
                         
                     .semantics { contentDescription = action }
                     .clickable(

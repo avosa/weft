@@ -19,7 +19,10 @@ fun Phrase(
     name: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(t("feed.quote"), style = WeftType.headline, color = WeftColor.ink)
         Text(
             t("feed.greeting", mapOf("name" to name)),

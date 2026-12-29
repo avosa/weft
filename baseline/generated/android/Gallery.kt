@@ -48,8 +48,9 @@ fun Gallery(
 ) {
     WeftWidthReader { weftWidth ->
         Column(
-            modifier = modifier.verticalScroll(rememberScrollState()),
+            modifier = modifier.verticalScroll(rememberScrollState()).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
@@ -70,6 +71,7 @@ fun Gallery(
                 Column(
                     modifier = Modifier.widthIn(max = 320.dp),
                     verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         title,
@@ -95,7 +97,7 @@ fun Gallery(
                 Box(
                     modifier = Modifier
                         
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .weftFinger()
                             
                         .semantics { contentDescription = "Pick"; onClick(label = "Shows the detail", action = null) }
                         .clickable(

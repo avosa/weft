@@ -20,8 +20,14 @@ fun Strip(
     words: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.horizontalScroll(rememberScrollState())) {
-        Row(horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Column(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             words.forEach { word ->
                 Text("$word", style = WeftType.body, color = WeftColor.ink)
             }

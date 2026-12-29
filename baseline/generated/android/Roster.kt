@@ -39,6 +39,7 @@ fun Roster(
     Column(
         modifier = modifier.background(WeftColor.surface),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (total == 0.0) {
             Text("None yet", style = WeftType.body, color = WeftColor.inkMuted)
@@ -49,9 +50,7 @@ fun Roster(
             items(names, key = { it }) { name ->
                 Box(
                     modifier = Modifier
-                        
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            
+                        .weftFinger()
                         .semantics { contentDescription = name }
                         .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -67,7 +66,7 @@ fun Roster(
         Box(
             modifier = Modifier
                 
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .weftFinger()
                     
                 .semantics { contentDescription = "Toggle" }
                 .clickable(

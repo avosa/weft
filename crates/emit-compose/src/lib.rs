@@ -413,7 +413,7 @@ fn mixes_a_fill(component: &Component) -> bool {
         if let ir::Node::Element { element } = node
             && let Some(attribute) = element.attribute("background")
             && let Some(ir::Value::Expr { expr }) = attribute.value.base()
-            && crate::expr::names_a_gradient(expr)
+            && crate::expr::mixes_a_fill(expr)
         {
             found = true;
         }
@@ -670,8 +670,11 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if holds(component, Primitive::HStack) {
         add("androidx.compose.foundation.layout.Row");
     }
-    if holds(component, Primitive::ZStack) {
+    if holds(component, Primitive::ZStack) || covers(component) {
+        // What an element draws over itself is a box holding both, so an overlay calls one even
+        // where nothing in the component is written as a stack.
         add("androidx.compose.foundation.layout.Box");
+        add("androidx.compose.ui.Alignment");
     }
     if holds(component, Primitive::Text) {
         add("androidx.compose.material3.Text");
@@ -991,6 +994,19 @@ fn scrolls_across(component: &Component) -> bool {
 }
 
 /// Whether any element names this attribute.
+/// Whether anything in the tree draws something over itself.
+fn covers(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.overlay.is_some()
+        {
+            found = true;
+        }
+    });
+    found
+}
+
 fn mentions(component: &Component, name: &str) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {

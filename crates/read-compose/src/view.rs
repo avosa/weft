@@ -102,6 +102,14 @@ impl View<'_> {
                 }
                 _ => {}
             }
+            // A box holding exactly two views and nothing of its own is what this platform writes
+            // for an overlay: the thing, then what is drawn over it. Read back as a stack it would
+            // say the size is decided between them, which is the one thing an overlay is not.
+            if let Some(covered) = self.overlay(statement)? {
+                Self::flush(&mut pending, &mut nodes);
+                nodes.push(covered);
+                continue;
+            }
             if is_each(statement) {
                 Self::flush(&mut pending, &mut nodes);
                 nodes.push(self.each(statement)?);
@@ -275,6 +283,51 @@ impl View<'_> {
             body: Box::new(inner.block(body)?),
             span: node.span(),
         })
+    }
+
+    /// A box whose only business is holding one view and the layer over it.
+    fn overlay(&self, node: Node<'_>) -> Result<Option<IrNode>, Diagnostic> {
+        let text = node.text();
+        let head = text.split('{').next().unwrap_or_default().trim_end();
+        if !head.starts_with("Box(") && head != "Box" {
+            return Ok(None);
+        }
+        // A box that places itself is a stack somebody wrote on purpose, not a cover.
+        if head.contains("modifier") {
+            return Ok(None);
+        }
+        let IrNode::Element { element } = self.view(node)? else {
+            return Ok(None);
+        };
+        let mut element = element;
+        if element.children.len() != 2 {
+            return Ok(Some(IrNode::Element { element }));
+        }
+        let alignment = head
+            .split("Alignment.")
+            .nth(1)
+            .map(|named| named.trim_end_matches(')').trim().to_owned())
+            .map(|held| match held.as_str() {
+                "CenterStart" => "leading".to_owned(),
+                "CenterEnd" => "trailing".to_owned(),
+                "TopCenter" => "top".to_owned(),
+                "BottomCenter" => "bottom".to_owned(),
+                "TopStart" => "topLeading".to_owned(),
+                "TopEnd" => "topTrailing".to_owned(),
+                "BottomStart" => "bottomLeading".to_owned(),
+                "BottomEnd" => "bottomTrailing".to_owned(),
+                _ => "center".to_owned(),
+            });
+        let over = element.children.pop().expect("two children");
+        let IrNode::Element { element: mut under } = element.children.pop().expect("two children")
+        else {
+            return Ok(None);
+        };
+        under.overlay = Some(Box::new(ir::Overlay {
+            alignment,
+            body: over,
+        }));
+        Ok(Some(IrNode::Element { element: under }))
     }
 
     /// `for (item in list) { … }`, the walk written as a statement rather than as a call.

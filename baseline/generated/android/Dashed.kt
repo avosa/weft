@@ -36,6 +36,7 @@ fun Dashed(
             .clip(RoundedCornerShape(WeftRadius.lg))
                 
             .weftDashedBorder(1.dp, WeftColor.border, WeftRadius.lg, 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(said, style = WeftType.footnote, color = WeftColor.inkMuted)
     }

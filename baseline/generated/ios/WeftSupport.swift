@@ -72,6 +72,31 @@ public extension View {
     }
 }
 
+/// How far past its own edge a control answers, so a small one is still a finger's width
+/// across. Half of the forty-four points a finger asks for, less the smallest a control is
+/// drawn at.
+enum WeftFinger {
+    static let reach: CGFloat = 11
+}
+
+extension View {
+    /// A finger's worth of target without a finger's worth of room. A control is drawn at the
+    /// size the design gives it and answers over a wider box than it draws, which is what the
+    /// interaction shape is for: written as a minimum frame instead, a name plate carrying a
+    /// fifteen-point follow came out fifty tall and covered the face behind it.
+    func weftFinger() -> some View {
+        contentShape(.interaction, Rectangle().inset(by: -WeftFinger.reach))
+    }
+
+    /// What a control answers on and how far past its edge, in one. The two written separately
+    /// came out in the order the modifiers are read, and a plain content shape after the
+    /// interaction one replaced it, so the reach was lost wherever both were written.
+    func weftTarget() -> some View {
+        contentShape(Rectangle())
+            .contentShape(.interaction, Rectangle().inset(by: -WeftFinger.reach))
+    }
+}
+
 /// A fraction of the parent, measured where measuring costs nothing. The outer frame takes
 /// everything the parent allows, so the geometry reader behind it reports the parent's own
 /// length rather than the sized content's — which would have fed back into itself. The inner

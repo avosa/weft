@@ -20,7 +20,10 @@ fun Shell(
     onPicked: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.md)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Welcome(name = title, onGreet = { onPicked() })
         Text("below", style = WeftType.body, color = WeftColor.inkMuted)
     }

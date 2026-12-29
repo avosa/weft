@@ -39,9 +39,9 @@ struct Gallery: View {
                             .foregroundStyle(WeftColor.accent)
                     })
                         .buttonStyle(.plain)
-                        .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel("Pick")
                         .accessibilityHint("Shows the detail")
+                        .weftTarget()
                 }
                 Divider()
                 ZStack(alignment: .center) {
@@ -59,7 +59,7 @@ struct Gallery: View {
             }
                 .padding(WeftSpace.lg(weftWidth))
                 .background(WeftColor.surface)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

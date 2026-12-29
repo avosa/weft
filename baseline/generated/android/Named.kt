@@ -20,7 +20,10 @@ fun Named(
     mark: @Composable () -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         mark()
         Text(title, style = WeftType.headline, color = WeftColor.ink)
         Spacer(Modifier.weight(1f))

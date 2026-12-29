@@ -173,11 +173,16 @@ fn primitives_become_the_real_compose_components() {
     assert!(kotlin.contains("onClick = { onOpen(title) }"), "{kotlin}");
 }
 
+/// A control answers over a finger's width and is still drawn at the size the design gave it.
+/// Written as a minimum size instead, a name plate carrying a fifteen-point follow came out fifty
+/// tall and covered half the face behind it.
 #[test]
-fn a_control_is_never_smaller_than_a_finger() {
+fn a_control_answers_wider_than_it_draws() {
+    let kotlin = emit(CARD, false);
+    assert!(kotlin.contains(".weftFinger()"), "no touch target");
     assert!(
-        emit(CARD, false).contains(".sizeIn(minWidth = 48.dp, minHeight = 48.dp)"),
-        "no minimum touch target"
+        !kotlin.contains("minHeight = 48.dp"),
+        "a control's target must not grow its drawing"
     );
 }
 

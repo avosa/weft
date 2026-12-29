@@ -8,7 +8,7 @@ data class Color(val argb: Long)
  * A gradient. Weft writes one for a token whose value is a gradient, so the stand-in carries the
  * two constructors the emitter uses and nothing more.
  */
-class Brush {
+open class Brush {
     companion object {
         fun linearGradient(vararg stops: Pair<Float, Color>): Brush = Brush()
 
@@ -31,3 +31,6 @@ class PathEffect {
         fun dashPathEffect(intervals: FloatArray, phase: Float = 0f): PathEffect = PathEffect()
     }
 }
+
+// One flat colour where a fill is asked for, so a colour and a gradient can stand in one place.
+class SolidColor(val value: Color) : Brush()

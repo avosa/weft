@@ -33,7 +33,7 @@ fun Unreachable(
     Box(
         modifier = modifier
             
-            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .weftFinger()
                 
             .alpha((if (taken) 0.5 else 1.0).toFloat())
                 

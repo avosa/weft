@@ -19,7 +19,7 @@ struct ChatList: View {
                 }
             }
                 .background(WeftColor.surface)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

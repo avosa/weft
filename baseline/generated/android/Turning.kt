@@ -51,6 +51,7 @@ fun Turning(
             .clip(RoundedCornerShape(corner))
                 
             .alpha((0.4 + phase * 0.3).toFloat()),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
     }

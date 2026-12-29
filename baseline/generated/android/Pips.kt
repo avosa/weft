@@ -29,6 +29,7 @@ fun Pips(
     Row(
         modifier = modifier.semantics { contentDescription = label },
         horizontalArrangement = Arrangement.spacedBy(WeftSpace.xxs),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         (0 until places).forEach { at ->
             Box(

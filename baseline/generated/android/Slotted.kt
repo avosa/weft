@@ -19,7 +19,10 @@ fun Slotted(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit = {},
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(title, style = WeftType.headline, color = WeftColor.ink)
         Spacer(Modifier.weight(1f))
         content()

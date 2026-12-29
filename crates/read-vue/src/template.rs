@@ -11,6 +11,9 @@ use crate::expr::{self, Scope};
 
 /// The name a slot inside `<Adaptive>` is written with, such as `#expanded`.
 const ADAPTIVE: &str = "Adaptive";
+/// What is drawn over the element it sits in, at that element's own size. A reserved name rather
+/// than a slot, because a slot is read as a child and an overlay is not one.
+const OVERLAY: &str = "Overlay";
 
 /// A tag as the parser read it, before it becomes a node.
 #[derive(Clone, Debug)]
@@ -400,6 +403,9 @@ impl<'a> Parser<'a> {
         let kind = self.element_kind(tag)?;
         let mut element = Element::new(kind, tag.span);
         element.children = children;
+        // A `<template #overlay>` among the children is what is drawn over this, not a child of
+        // it: it comes out of the list, taking the alignment written beside it.
+        Self::take_overlay(&mut element);
         // A bare `<template>` outside `<Adaptive>` is Vue's own transparent wrapper, which is
         // what a group of children with no arrangement is written as. It stays a fragment rather
         // than becoming an element: an element here arranges what the component only grouped.
@@ -420,6 +426,18 @@ impl<'a> Parser<'a> {
                     self.apply_value(attribute, &mut element, &mut key);
                 }
                 AttrKind::Slot => {
+                    // What is drawn over the element this template sits in, which is a slot here
+                    // because a browser has no modifier that takes a view.
+                    if attribute.name == "overlay" {
+                        element.attributes.push(Attribute::uniform(
+                            "overlay-slot",
+                            Value::Keyword {
+                                keyword: "overlay".to_owned(),
+                            },
+                            attribute.span,
+                        ));
+                        continue;
+                    }
                     if self.adaptive == 0 {
                         self.diagnostics.push(
                             Diagnostic::error(Code::UnknownDirective)
@@ -442,7 +460,13 @@ impl<'a> Parser<'a> {
             }
         }
 
-        let mut node = if grouping {
+        // A `<template #overlay>` is not a transparent group: it names what is drawn over the
+        // element around it, so it stays an element long enough for that element to take it.
+        let names_an_overlay = element
+            .attributes
+            .iter()
+            .any(|attribute| attribute.name == "overlay-slot");
+        let mut node = if grouping && !names_an_overlay {
             match element.children.len() {
                 1 => element.children[0].clone(),
                 _ => Node::Fragment {
@@ -578,7 +602,45 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// What a tag name stands for, reporting a raw HTML tag or an unknown component.
+    /// Lift an `<Overlay>` out of an element's children and onto the element itself: it names what
+    /// is drawn over that element, which is not one of its children.
+    fn take_overlay(element: &mut Element) {
+        if let Some(at) = element.children.iter().position(Self::is_overlay_slot) {
+            let held = element.children.remove(at);
+            let held_alignment = match &held {
+                Node::Element { element: slot } => {
+                    slot.attribute("align")
+                        .and_then(|attribute| match attribute.value.base() {
+                            Some(Value::Expr {
+                                expr: ir::Expr::Text { value, .. },
+                            }) => Some(value.clone()),
+                            Some(Value::Keyword { keyword }) => Some(keyword.clone()),
+                            _ => None,
+                        })
+                }
+                _ => None,
+            };
+            let body = match held {
+                Node::Element { element: slot } if slot.children.len() == 1 => {
+                    slot.children.into_iter().next().expect("one child")
+                }
+                Node::Element { element: slot } => Node::Fragment {
+                    children: slot.children,
+                    span: slot.span,
+                },
+                other => other,
+            };
+            let alignment = held_alignment;
+            element.overlay = Some(Box::new(ir::Overlay { alignment, body }));
+        }
+    }
+
+    /// Whether a child is the `<template #overlay>` that names what is drawn over its parent.
+    fn is_overlay_slot(node: &Node) -> bool {
+        matches!(node, Node::Element { element }
+            if matches!(&element.kind, ElementKind::Component { name } if name == OVERLAY))
+    }
+
     fn element_kind(&mut self, tag: &Tag) -> Option<ElementKind> {
         if let Some(primitive) = Primitive::from_name(&tag.name) {
             return Some(ElementKind::Primitive { primitive });

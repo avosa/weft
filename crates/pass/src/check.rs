@@ -60,6 +60,7 @@ pub fn check(
         checker.check_number_comparisons(&computed.expr);
     }
     give_computed_types(component);
+    say_adapter_defaults(&mut component.body, adapters);
     checker.resolve_tree(&mut component.body, &mut Vec::new());
     checker.check_tree(&component.body, None);
     checker.check_adaptive(component);
@@ -715,7 +716,7 @@ impl Checker<'_> {
         if adapter.takes.is_empty() {
             return;
         }
-        let takes = adapter.takes.clone();
+        let takes = adapter.argument_names();
         for attribute in &element.attributes {
             if ir::placement(&attribute.name) || takes.contains(&attribute.name) {
                 continue;
@@ -1073,6 +1074,36 @@ pub fn check_state_writes(component: &Component) -> Vec<Diagnostic> {
         }
     });
     diagnostics
+}
+
+/// Write every default an adapter declares into the calls that leave it out.
+///
+/// A platform default is the one thing that can make three targets disagree without anybody
+/// writing a difference: a glyph the same in the source came out ten points on one client and
+/// twenty-two pixels on another, because each adapter had started somewhere of its own. Saying
+/// the number once in the declaration and writing it into all three calls is what closes that.
+fn say_adapter_defaults(node: &mut Node, adapters: &Adapters) {
+    if let Node::Element { element } = node {
+        if let Some(adapter) = adapters.get(element.kind.name()) {
+            for (name, value) in adapter.defaults() {
+                if element.attribute(name).is_none() {
+                    element.attributes.push(ir::Attribute::uniform(
+                        name,
+                        ir::Value::Expr {
+                            expr: ir::Expr::Number {
+                                value,
+                                span: element.span,
+                            },
+                        },
+                        element.span,
+                    ));
+                }
+            }
+        }
+        for child in &mut element.children {
+            say_adapter_defaults(child, adapters);
+        }
+    }
 }
 
 /// Work out what each derived value holds, which the emitters write as its type.

@@ -13,7 +13,7 @@ mod resolve;
 use diag::Report;
 use ir::Component;
 
-pub use adapter::{Adapter, Adapters, Kind};
+pub use adapter::{Adapter, Adapters, Kind, Wants};
 pub use capability::{Capabilities, Capability, Parameter, read_type};
 pub use check::{check, cycles};
 pub use resolve::resolve;

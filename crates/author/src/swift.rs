@@ -310,6 +310,21 @@ fn view(out: &mut Writer, element: &Element) {
             out.line(modifier);
         }
     });
+    overlay(out, element);
+}
+
+/// What is drawn over an element, written the way this language says it.
+fn overlay(out: &mut Writer, element: &Element) {
+    let Some(over) = &element.overlay else {
+        return;
+    };
+    let head = over.alignment.as_deref().map_or_else(
+        || ".overlay {".to_owned(),
+        |named| format!(".overlay(alignment: .{named}) {{"),
+    );
+    out.indented(|out| {
+        out.block(head, "}", |out| node(out, &over.body));
+    });
 }
 
 /// The text an element writes as its first argument rather than as a child.

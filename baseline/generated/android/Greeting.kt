@@ -41,13 +41,14 @@ fun Greeting(
                     
                 .background(WeftColor.surface),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Hello $title, welcome", style = WeftType.headline, color = WeftColor.ink)
             Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
             Box(
                 modifier = Modifier
                     
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .weftFinger()
                         
                     .semantics { contentDescription = "Open" }
                     .clickable(

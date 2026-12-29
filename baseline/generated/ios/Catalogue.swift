@@ -20,11 +20,11 @@ struct Catalogue: View {
                         .foregroundStyle(WeftColor.ink)
                 })
                     .buttonStyle(.plain)
-                    .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel(name)
+                    .weftTarget()
             }
         }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

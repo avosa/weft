@@ -78,6 +78,20 @@ reads the nearest scroll view or window instead, which sizes a nested bar agains
 A fill written on the same element lands inside the share, so a colour or a gradient paints the
 fraction rather than the width it was measured against.
 
+## Drawing over something
+
+`.overlay(alignment: .topTrailing) { … }` in Swift, `<Overlay align="topTrailing">` in Vue, and a
+`Box(contentAlignment = …)` holding the thing and then the layer in Compose. All three say the same
+thing: what is drawn over an element, **at the size that element ended up**.
+
+That size is the whole point, and it is what separates an overlay from a stack. A stack takes the
+size of the largest thing in it, so a mark put in one can make the thing under it grow. An overlay
+cannot: a hairline follows the bubble's curve rather than deciding how big the bubble is, and a
+badge sits on a tile's corner rather than widening the tile. Reach for a stack when the layers
+decide the size together, and for an overlay when one of them already has.
+
+A border is already an overlay — `weftBorder` draws one — so an edge needs no overlay of its own.
+
 ## Expressions
 
 Literals, names, properties, indexing, arithmetic, comparison, logic, `??`, the conditional

@@ -14,13 +14,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
-/** A card on the fill that runs between two colours. */
+/**
+ * A card on the fill that runs between two colours, or on a flat one where the caller says so.
+ * The choice is the point: a fill that is a gradient on one branch and a colour on another is
+ * two types, and every platform has its own way of answering with one of them. Compose reads
+ * the colour as the single-stop brush it already is; SwiftUI erases both branches to one style;
+ * the browser has no types to reconcile. Without this trio each platform's own compiler was the
+ * only thing that would have said so, and only for whichever project happened to write one.
+ */
 @Composable
 fun Filled(
     title: String,
+    flat: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -28,10 +37,11 @@ fun Filled(
             
             .padding(WeftSpace.md)
                 
-            .background(WeftGradient.money)
+            .background(if (flat) SolidColor(WeftColor.surface) else WeftGradient.money)
                 
             .clip(RoundedCornerShape(WeftRadius.lg)),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(title, style = WeftType.headline, color = WeftColor.ink)
     }
@@ -43,7 +53,7 @@ fun Filled(
 @Composable
 private fun FilledCompactLightPreview() {
     WeftTheme(dark = false) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 
@@ -51,7 +61,7 @@ private fun FilledCompactLightPreview() {
 @Composable
 private fun FilledCompactDarkPreview() {
     WeftTheme(dark = true) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 
@@ -59,7 +69,7 @@ private fun FilledCompactDarkPreview() {
 @Composable
 private fun FilledMediumLightPreview() {
     WeftTheme(dark = false) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 
@@ -67,7 +77,7 @@ private fun FilledMediumLightPreview() {
 @Composable
 private fun FilledMediumDarkPreview() {
     WeftTheme(dark = true) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 
@@ -75,7 +85,7 @@ private fun FilledMediumDarkPreview() {
 @Composable
 private fun FilledExpandedLightPreview() {
     WeftTheme(dark = false) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 
@@ -83,7 +93,7 @@ private fun FilledExpandedLightPreview() {
 @Composable
 private fun FilledExpandedDarkPreview() {
     WeftTheme(dark = true) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 
@@ -91,7 +101,7 @@ private fun FilledExpandedDarkPreview() {
 @Composable
 private fun FilledLargeLightPreview() {
     WeftTheme(dark = false) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 
@@ -99,7 +109,7 @@ private fun FilledLargeLightPreview() {
 @Composable
 private fun FilledLargeDarkPreview() {
     WeftTheme(dark = true) {
-        Filled(title = "Preview")
+        Filled(title = "Preview", flat = true)
     }
 }
 

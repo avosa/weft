@@ -40,7 +40,10 @@ fun Signature(
     var expanded by remember { mutableStateOf(false) }
     val total = count + names.count()
 
-    Column(verticalArrangement = Arrangement.spacedBy(WeftSpace.sm)) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(title, style = WeftType.headline, color = WeftColor.ink)
         if (live) {
             Text("$total", style = WeftType.body, color = WeftColor.ink)
@@ -52,7 +55,7 @@ fun Signature(
         Box(
             modifier = Modifier
                 
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .weftFinger()
                     
                 .semantics { contentDescription = "Toggle" }
                 .clickable(
@@ -67,7 +70,7 @@ fun Signature(
         Box(
             modifier = Modifier
                 
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .weftFinger()
                     
                 .semantics { contentDescription = "Close" }
                 .clickable(

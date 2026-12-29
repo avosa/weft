@@ -383,9 +383,26 @@ pub struct Element {
     /// Its children.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Node>,
+    /// What is drawn over it, at the size it ended up.
+    ///
+    /// A stack layers views and takes the size of the largest; an overlay takes the size of what
+    /// it is drawn over, which is the difference between a hairline that follows a bubble's edge
+    /// and one that decides how big the bubble is. Each platform has its own word for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlay: Option<Box<Overlay>>,
     /// Where it was written.
     #[serde(default, skip_serializing_if = "crate::node::span_is_zero")]
     pub span: Span,
+}
+
+/// What is drawn over an element, and where in it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Overlay {
+    /// Where the layer sits within what it covers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<String>,
+    /// What is drawn.
+    pub body: Node,
 }
 
 /// Whether an attribute is said around an element rather than handed to it.
@@ -504,6 +521,7 @@ impl Element {
             handlers: Vec::new(),
             a11y: Accessibility::default(),
             children: Vec::new(),
+            overlay: None,
             span,
         }
     }
@@ -688,7 +706,14 @@ impl Node {
     /// The nodes directly inside this one.
     pub fn children(&self) -> Vec<&Node> {
         match self {
-            Self::Element { element } => element.children.iter().collect(),
+            // What an element draws over itself is part of it. Left out, every pass that walks
+            // the tree was blind inside an overlay: a component whose overlay held the only
+            // stack in it was written calling one and importing nothing.
+            Self::Element { element } => element
+                .children
+                .iter()
+                .chain(element.overlay.iter().map(|over| &over.body))
+                .collect(),
             Self::Text { .. } => Vec::new(),
             Self::Conditional {
                 branches, fallback, ..

@@ -244,19 +244,31 @@ fn tag(out: &mut Writer, element: &Element, directives: &[String]) {
         format!("<{name} {}>", parts.join(" "))
     };
 
-    if element.children.is_empty() {
+    // What is drawn over it is an `<Overlay>` among the children rather than a child of its own,
+    // which is how this language names a thing that is not part of the flow.
+    let covered = element.overlay.as_deref();
+    if element.children.is_empty() && covered.is_none() {
         let open = open.trim_end_matches('>').to_owned();
         out.line(format!("{open} />"));
         return;
     }
     // Text sits on the tag's own line, the way a person writes it.
-    if let [Node::Text { parts, .. }] = element.children.as_slice() {
+    if let [Node::Text { parts, .. }] = element.children.as_slice()
+        && covered.is_none()
+    {
         out.line(format!("{open}{}</{name}>", text(parts)));
         return;
     }
     out.block(open, format!("</{name}>"), |out| {
         for child in &element.children {
             node(out, child);
+        }
+        if let Some(over) = covered {
+            let head = over.alignment.as_deref().map_or_else(
+                || "<Overlay>".to_owned(),
+                |named| format!("<Overlay align=\"{named}\">"),
+            );
+            out.block(head, "</Overlay>", |out| node(out, &over.body));
         }
     });
 }

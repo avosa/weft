@@ -64,6 +64,32 @@ harmonyos = "GossAvatar"
 Any key in an adapter that is not `kind` or `doc` is a target identifier, so a new target needs
 no change to Weft to be adapted for.
 
+## What an adapter takes
+
+An adapter is written by hand on each target, so Weft cannot read its signature. `takes` says it
+instead, and a component handing it anything else is a diagnostic rather than code the platform's
+own compiler refuses later:
+
+```toml
+[Icon]
+kind = "brand"
+takes = ["name", "tint", "size: length = 13"]
+```
+
+An entry is a name, optionally what it carries and what it falls back to.
+
+| Carries | What each target is handed |
+| --- | --- |
+| `length` | A measurement, written in the target's own unit: `13` on SwiftUI, `13.dp` on Compose, `13` as CSS pixels on the web. |
+| `count` | A whole number of things, never a measurement. |
+| *(nothing)* | Taken at its word and checked by the target's own compiler, which is where every adapter started. |
+
+A default is the part that keeps the three honest. Without one, an argument a component leaves out
+is whatever each hand-written adapter happened to start at — one glyph came out ten points on one
+client, twenty density-independent pixels on the next and twenty-two CSS pixels on the third, and
+nothing in the source said otherwise. A default is written into the call on every target, so the
+source is what decides and the platform never is.
+
 ## Adding a language
 
 ```rust
