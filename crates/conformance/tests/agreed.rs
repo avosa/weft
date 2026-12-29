@@ -191,3 +191,30 @@ fn a_length_an_adapter_takes_is_said_in_every_targets_unit() {
         apart.join("\n  ")
     );
 }
+
+/// A turn that goes round and round is read from the clock on every target.
+///
+/// Two of them sample it: a transition that runs forever really walks the value, and a frame
+/// loop in a browser sets it every frame. The third interpolates whatever a modifier works out
+/// from it, not the turn itself — so a beat written as thirds was sampled at its two ends and
+/// nowhere between, and three dots meant to run sat perfectly still.
+#[test]
+fn a_turn_is_read_from_the_clock_on_every_target() {
+    let swift = files("ios", "swift");
+    let kotlin = files("android", "kt");
+    let mut apart = Vec::new();
+    for ((name, here), (other, there)) in swift.iter().zip(kotlin.iter()) {
+        assert_eq!(name, other, "the two targets hold different components");
+        if there.contains("rememberInfiniteTransition") && !here.contains("WeftTurning(") {
+            apart.push(format!(
+                "{name}: a turn that runs on Android and is animated here"
+            ));
+        }
+    }
+    assert!(
+        apart.is_empty(),
+        "a turn one target walks and another animates from end to end is two different \
+         movements:\n  {}",
+        apart.join("\n  ")
+    );
+}

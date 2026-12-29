@@ -690,7 +690,58 @@ fn text_style(w: &mut Writer) {
     w.blank();
     finger(w);
     w.blank();
+    turning_modifier(w);
+    w.blank();
     share_modifier(w);
+}
+
+/// The turn behind a looping animation, read every frame rather than animated end to end.
+fn turning_modifier(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "A value that goes round and round, read from the clock rather than animated from one \
+         end to the other. This platform interpolates what a modifier works out, not the turn \
+         behind it, so a beat written as thirds — up, then down, then wait — was sampled at \
+         nought and at one and nowhere in between; both ends being the same, three dots meant to \
+         run sat perfectly still.",
+    );
+    w.block("struct WeftTurning: ViewModifier {", "}", |w| {
+        w.comment("/// ", "How long one turn takes.");
+        w.line("let period: WeftSeconds");
+        w.comment("/// ", "How long it waits before its first turn.");
+        w.line("let after: WeftSeconds");
+        w.comment(
+            "/// ",
+            "Whether it comes back the way it went rather than starting over.",
+        );
+        w.line("let back: Bool");
+        w.line("@Binding var turn: Double");
+        w.line("@State private var began = Date()");
+        w.blank();
+        w.block("func body(content: Content) -> some View {", "}", |w| {
+            w.block("if weftStillPreferred {", "} else {", |w| w.line("content"));
+            w.indented(|w| {
+                w.block("TimelineView(.animation) { now in", "}", |w| {
+                    w.block("content.onChange(of: now.date) { _, at in", "}", |w| {
+                        w.line("turn = turned(at: at)");
+                    });
+                });
+            });
+            w.line("}");
+        });
+        w.blank();
+        w.comment(
+            "/// ",
+            "Where the turn stands at a moment: nothing until the wait is out, then round once \
+             every period, and back the way it came where it goes back.",
+        );
+        w.block("private func turned(at: Date) -> Double {", "}", |w| {
+            w.line("let run = at.timeIntervalSince(began) - after");
+            w.line("guard run > 0, period > 0 else { return 0 }");
+            w.line("let round = (run / period).truncatingRemainder(dividingBy: 1)");
+            w.line("return back ? (round < 0.5 ? round * 2 : 2 - round * 2) : round");
+        });
+    });
 }
 
 /// A finger's worth of target without a finger's worth of room, written once.

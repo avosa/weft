@@ -19,12 +19,7 @@ struct Swaying: View {
             .opacity(1 - breath * 0.6)
             .clipShape(.rect(cornerRadius: WeftRadius.pill))
             .accessibilityHidden(true)
-        .onAppear {
-            guard !weftStillPreferred else { return }
-            withAnimation(.easeInOut(duration: WeftDuration.quick).repeatForever(autoreverses: true)) {
-                breath = 1
-            }
-        }
+        .modifier(WeftTurning(period: WeftDuration.quick, after: 0, back: true, turn: $breath))
     }
 }
 

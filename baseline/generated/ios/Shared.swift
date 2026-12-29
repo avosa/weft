@@ -19,16 +19,7 @@ struct Shared: View {
             .clipShape(.rect(cornerRadius: WeftRadius.pill))
             .opacity(1 - out)
             .scaleEffect(1 + out * 2.4)
-        .onAppear {
-            guard !weftStillPreferred else { return }
-            withAnimation(
-                .linear(duration: WeftDuration.settle)
-                    .repeatForever(autoreverses: false)
-                    .delay(WeftDuration.settle * 0.33)
-            ) {
-                out = 1
-            }
-        }
+        .modifier(WeftTurning(period: WeftDuration.settle, after: WeftDuration.settle * 0.33, back: false, turn: $out))
     }
 }
 

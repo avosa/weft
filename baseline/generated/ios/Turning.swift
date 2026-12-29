@@ -19,12 +19,7 @@ struct Turning: View {
             .background(WeftColor.surface)
             .opacity(0.4 + phase * 0.3)
             .clipShape(.rect(cornerRadius: corner))
-        .onAppear {
-            guard !weftStillPreferred else { return }
-            withAnimation(.linear(duration: WeftDuration.settle).repeatForever(autoreverses: false)) {
-                phase = 1
-            }
-        }
+        .modifier(WeftTurning(period: WeftDuration.settle, after: 0, back: false, turn: $phase))
     }
 }
 
