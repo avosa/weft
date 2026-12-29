@@ -85,13 +85,18 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-width: 48px;
-  min-height: 48px;
+  position: relative;
   border: 0;
   background: none;
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+
+.weft-button::after {
+  content: "";
+  position: absolute;
+  inset: -11px;
 }
 
 @media (hover: hover) {
