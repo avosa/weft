@@ -254,7 +254,7 @@ impl View<'_> {
 
     /// A primitive, in the real Compose component it maps to.
     fn primitive(&self, w: &mut Writer, element: &Element, primitive: Primitive) {
-        let modifier = self.modifier(element, primitive);
+        let modifier = self.modifier(element);
         match primitive {
             Primitive::VStack | Primitive::HStack | Primitive::ZStack => {
                 self.stack(w, element, primitive, &modifier);
@@ -828,7 +828,7 @@ impl View<'_> {
     }
 
     /// The one `modifier = Modifier...` argument an element needs, or nothing.
-    fn modifier(&self, element: &Element, primitive: Primitive) -> Vec<String> {
+    fn modifier(&self, element: &Element) -> Vec<String> {
         let mut parts: Vec<String> = Vec::new();
 
         if let Some(width) = element.attribute("width") {
@@ -837,12 +837,10 @@ impl View<'_> {
         if let Some(height) = element.attribute("height") {
             parts.extend(self.height_parts(height));
         }
-        if primitive.is_interactive() && element.attribute("width").is_none() {
-            // A finger's worth of target without a finger's worth of room, which is the same
-            // promise the other two targets make: the control is drawn at the size the design
-            // gave it and answers over a finger's width around that.
-            parts.push(".weftFinger()".to_owned());
-        }
+        // A control answers over the whole of its own box here without being asked, which is
+        // the promise the other two are written to keep. Nothing is added, and above all no
+        // minimum size: one grew the drawing, and a name plate carrying a fifteen-point follow
+        // came out fifty tall and covered the face behind it.
         // The shape a picture is made for, applied before the padding so the box it sizes is the
         // picture's own.
         if let Some(aspect) = element.attribute("aspect") {

@@ -494,6 +494,15 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     if mentions(component, "weight") {
         add("androidx.compose.ui.text.font.FontWeight");
     }
+    // Where an element says where its own frame holds it, the width is written as a wrap with
+    // that alignment. The call was written and the import was not, so a component saying it did
+    // not compile at all on this target — which the stand-ins the gate compiles against never
+    // showed, because they carried the name themselves.
+    if mentions(component, "frame-align") {
+        add("androidx.compose.foundation.layout.wrapContentWidth");
+        add("androidx.compose.ui.Alignment");
+    }
+
     // A spacing written as a plain number is points, and Kotlin spells a point `.dp`.
     if literal_length(component) {
         add("androidx.compose.ui.unit.dp");
@@ -545,6 +554,12 @@ fn app_imports(component: &Component, context: &Context<'_>) -> Vec<String> {
         } else if let Some(package) = package {
             out.push(format!("{package}.{symbol}"));
         }
+    }
+    // A measurement an adapter takes is written in this target's own unit, which is a point
+    // written as `.dp`; the unit needs the import whether or not anything else in the component
+    // carries a length of its own.
+    if adapter_length(component, context) {
+        out.push("androidx.compose.ui.unit.dp".to_owned());
     }
     out
 }
@@ -994,6 +1009,23 @@ fn scrolls_across(component: &Component) -> bool {
 }
 
 /// Whether any element names this attribute.
+/// Whether anything in the tree hands an adapter a measurement.
+fn adapter_length(component: &Component, context: &Context<'_>) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && let Some(adapter) = context.adapters.get(element.kind.name())
+            && element
+                .attributes
+                .iter()
+                .any(|attribute| adapter.wants(&attribute.name) == pass::Wants::Length)
+        {
+            found = true;
+        }
+    });
+    found
+}
+
 /// Whether anything in the tree draws something over itself.
 fn covers(component: &Component) -> bool {
     let mut found = false;

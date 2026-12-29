@@ -51,9 +51,6 @@ fun ChatShell(
                         Text(detail, style = WeftType.body, color = WeftColor.inkMuted)
                         Box(
                             modifier = Modifier
-                                
-                                .weftFinger()
-                                    
                                 .semantics { contentDescription = "Compose" }
                                 .clickable(
                                         interactionSource = remember { MutableInteractionSource() },
@@ -90,9 +87,6 @@ fun ChatShell(
                             )
                             Box(
                                 modifier = Modifier
-                                    
-                                    .weftFinger()
-                                        
                                     .semantics { contentDescription = "Compose" }
                                     .clickable(
                                             interactionSource = remember { MutableInteractionSource() },

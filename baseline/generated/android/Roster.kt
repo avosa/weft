@@ -50,7 +50,6 @@ fun Roster(
             items(names, key = { it }) { name ->
                 Box(
                     modifier = Modifier
-                        .weftFinger()
                         .semantics { contentDescription = name }
                         .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
@@ -65,9 +64,6 @@ fun Roster(
         }
         Box(
             modifier = Modifier
-                
-                .weftFinger()
-                    
                 .semantics { contentDescription = "Toggle" }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },

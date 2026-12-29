@@ -39,7 +39,6 @@ fun Catalogue(
         items(names, key = { it }) { name ->
             Box(
                 modifier = Modifier
-                    .weftFinger()
                     .semantics { contentDescription = name }
                     .clickable(
                             interactionSource = remember { MutableInteractionSource() },

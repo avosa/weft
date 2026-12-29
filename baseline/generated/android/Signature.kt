@@ -54,9 +54,6 @@ fun Signature(
         }
         Box(
             modifier = Modifier
-                
-                .weftFinger()
-                    
                 .semantics { contentDescription = "Toggle" }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -69,9 +66,6 @@ fun Signature(
         }
         Box(
             modifier = Modifier
-                
-                .weftFinger()
-                    
                 .semantics { contentDescription = "Close" }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },

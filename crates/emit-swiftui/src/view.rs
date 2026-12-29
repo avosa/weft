@@ -643,12 +643,11 @@ impl View<'_> {
         // written after these; saying the reach here too would only be overwritten there.
         let is_a_button = element.kind.primitive() == Some(Primitive::Button);
         if control && !is_a_button && !element.attributes.iter().any(|a| a.name == "width") {
-            // A finger's worth of target without a finger's worth of room. Writing the minimum
-            // as a frame grew the drawing: a name plate carrying a fifteen-point follow came out
-            // fifty tall and covered half the face behind it. What a finger needs is somewhere to
-            // land, so the control answers over a finger's width and is still drawn at the size
-            // the design gave it.
-            out.push(".weftFinger()".to_owned());
+            // A control answers over the whole of its own box, which is what the other two
+            // targets do without being asked. Written as a minimum frame instead, as this was,
+            // the target grew the drawing: a name plate carrying a fifteen-point follow came out
+            // fifty tall and covered half the face behind it.
+            out.push(".weftTarget()".to_owned());
         }
 
         out.extend(share);

@@ -38,9 +38,6 @@ fun Unanswered(
         Text(question, style = WeftType.body, color = WeftColor.ink)
         Box(
             modifier = Modifier
-                
-                .weftFinger()
-                    
                 .semantics { contentDescription = "Yes" }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -57,7 +54,6 @@ fun Unanswered(
         }
         Box(
             modifier = Modifier
-                .weftFinger()
                 .semantics { contentDescription = "No" }
                 .clickable(
                         interactionSource = remember { MutableInteractionSource() },

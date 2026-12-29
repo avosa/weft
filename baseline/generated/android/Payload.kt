@@ -37,9 +37,6 @@ fun Payload(
             Text(title, style = WeftType.headline, color = WeftColor.ink)
             Box(
                 modifier = Modifier
-                    
-                    .weftFinger()
-                        
                     .semantics { contentDescription = "Leave and clear" }
                     .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -52,9 +49,6 @@ fun Payload(
             }
             Box(
                 modifier = Modifier
-                    
-                    .weftFinger()
-                        
                     .semantics { contentDescription = "Leave" }
                     .clickable(
                             interactionSource = remember { MutableInteractionSource() },

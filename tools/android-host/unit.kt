@@ -26,6 +26,3 @@ data class TextUnit(val value: Float)
 val Int.sp: TextUnit get() = TextUnit(toFloat())
 val Double.sp: TextUnit get() = TextUnit(toFloat())
 val Float.sp: TextUnit get() = TextUnit(this)
-
-// How big something is in whole pixels, which is what a pointer's bounds are measured in.
-data class IntSize(val width: Int, val height: Int)
