@@ -505,10 +505,12 @@ impl Template<'_> {
 
     /// The depth under something, as the one property the browser takes it as.
     fn shadowed(&self, element: &Element, colour: &Attribute) -> String {
-        // Where a shadow falls is each platform's own: the browser's own convention is straight
-        // down from the thing, which is what no offset and a spread says.
+        // How far it is cast, said the same here as everywhere: every shadow in a design falls
+        // downward, and left unsaid it sat evenly around the thing.
         let pieces = vec![
-            Piece::Fixed("0 0 ".to_owned()),
+            Piece::Fixed("0 ".to_owned()),
+            self.length_piece(element, "shadow-cast"),
+            Piece::Fixed("px ".to_owned()),
             self.length_piece(element, "shadow-radius"),
             Piece::Fixed("px ".to_owned()),
             Piece::written(self.value(colour)),
@@ -668,7 +670,7 @@ impl Template<'_> {
                 (
                     _,
                     "slot" | "key" | "index" | "border-width" | "border-dash" | "motion-value"
-                    | "shadow-radius",
+                    | "shadow-radius" | "shadow-cast",
                 )
                 | (true, "axis" | "anchor") => {}
 

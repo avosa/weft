@@ -793,7 +793,11 @@ impl View<'_> {
             let name = match label.as_str() {
                 "color" => "shadow",
                 "radius" => "shadow-radius",
-                _ => return Err(self.needs(*argument, "`color:` or `radius:`")),
+                // How far the shadow is cast. Every shadow in a design falls downward: left
+                // unsaid it sat evenly around the thing, so a tile meant to be lifted off the
+                // page read flat against it.
+                "y" => "shadow-cast",
+                _ => return Err(self.needs(*argument, "`color:`, `radius:` or `y:`")),
             };
             element.attributes.push(Attribute {
                 name: name.to_owned(),
