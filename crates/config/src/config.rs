@@ -53,6 +53,38 @@ pub struct Config {
     /// with none needs none of this, so an empty table is left out of the file.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub extensions: BTreeMap<String, Extension>,
+    /// Targets that write the same framework against a project's own primitive components.
+    ///
+    /// An app whose screens are not written in the framework's own elements — because the same
+    /// components also run somewhere that has no elements — says so here, and Weft writes its
+    /// arrangement in that vocabulary instead. A project with none needs none of this.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub vocabulary: BTreeMap<String, Vocabulary>,
+}
+
+/// One target written in a project's own primitive components rather than a framework's elements.
+///
+/// Some apps do not draw with a framework's elements at all: the same components run in a browser
+/// and in a native shell that has no `div`, so the project keeps one small set of primitives and
+/// writes everything in those. Weft arranges in whatever vocabulary it is given, so such a project
+/// names the component for each primitive here and gets its arrangement written in its own words.
+///
+/// What is left out keeps the framework's own element, so a project that has a box and a word and
+/// nothing else says only those two.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Vocabulary {
+    /// Which emitter writes it: the target whose framework these components are written in.
+    pub emitter: String,
+    /// Where the components are imported from, as the app's own code imports them.
+    pub from: String,
+    /// The component each primitive is drawn with, as its own table, so a word Weft does not know
+    /// is reported rather than taken for a setting.
+    ///
+    /// The primitives are `box`, `text`, `image`, `button`, `divider`, `list`, `scroll`, `slot`
+    /// and `spacer`. A primitive with no word keeps the framework's own element.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub words: BTreeMap<String, String>,
 }
 
 /// One target a project carries itself, as the command that writes it.

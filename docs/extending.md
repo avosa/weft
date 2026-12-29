@@ -205,6 +205,56 @@ written by hand there.
 React and Svelte are not Vue, so they are separate targets rather than a setting on this one.
 Each is an emitter of a few hundred lines against the same IR.
 
+## An app's own primitives
+
+Some apps do not draw with a framework's elements at all. The same components run in a browser and
+in a native shell that has no `div`, so the app keeps one small set of primitives — a box, a word,
+a picture — and writes every screen in those.
+
+Weft arranges; what the arrangement is drawn with is the app's. A project names its own words for
+the primitives and gets a target written in them:
+
+```toml
+[project]
+targets = ["web", "shell"]
+
+[output]
+web = "src/weft/generated"
+shell = "src/shell/generated"
+
+[vocabulary.shell]
+emitter = "web"
+from = "../ui/primitives/index.js"
+
+[vocabulary.shell.words]
+box = "Box"
+text = "Label"
+image = "Picture"
+```
+
+The same component then reaches both: `web` in the framework's own elements, `shell` in the app's.
+
+```vue
+<HStack :spacing="space.sm"><Text :foreground="color.ink">{{ who }}</Text></HStack>
+```
+
+```vue
+<!-- src/shell/generated/Said.vue -->
+<script setup lang="ts">
+import { Box, Label } from '../ui/primitives/index.js'
+</script>
+
+<template>
+  <Box class="weft-said weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)' }">
+    <Label class="weft-text" :style="{ 'color': 'var(--weft-color-ink)' }">{{ props.who }}</Label>
+  </Box>
+</template>
+```
+
+Only the words the component actually draws with are imported. A primitive with no word keeps the
+framework's own element, so an app with a box and a word and nothing else names only those two. The
+primitives are `box`, `text`, `image`, `button`, `divider`, `list`, `scroll`, `slot` and `spacer`.
+
 ## The rule that keeps this honest
 
 A target may only be added, never privileged. Everything Weft's own three targets use is public:
