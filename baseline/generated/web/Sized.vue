@@ -20,7 +20,7 @@ const props = withDefaults(defineProps<{
       class="weft-text"
       :style="{
         'font': 'var(--weft-type-body)',
-        'font-size': `${props.size * 0.4}px`,
+        'font-size': `calc(${props.size} * 0.4)`,
         'color': 'var(--weft-color-ink)'
       }"
     >

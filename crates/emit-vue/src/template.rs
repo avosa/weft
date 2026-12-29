@@ -1002,12 +1002,55 @@ impl Template<'_> {
     /// anything else is a count of pixels and has to say so.
     fn given(&self, value: &ir::Expr) -> String {
         let written = expr::write(value);
-        let holds = matches!(value, ir::Expr::Token { .. })
-            || matches!(value, ir::Expr::Ref { name, .. } if self.lengths.contains(name));
-        if holds {
+        if self.holds_a_length(value) {
             return written;
         }
+        // A length on this target is a custom property, and the only thing that can do sums on
+        // one is the browser: a share of a length is written as the sum the browser takes.
+        if self.works_out_a_length(value) {
+            return format!("`calc({})`", self.summed(value));
+        }
         format!("`${{{written}}}px`")
+    }
+
+    /// Whether an expression already carries a length of its own, needing no units joined on.
+    fn holds_a_length(&self, value: &ir::Expr) -> bool {
+        matches!(value, ir::Expr::Token { .. })
+            || matches!(value, ir::Expr::Ref { name, .. } if self.lengths.contains(name))
+    }
+
+    /// Whether an expression works a length out from another: a share of one, or a sum of them.
+    fn works_out_a_length(&self, value: &ir::Expr) -> bool {
+        match value {
+            ir::Expr::Binary {
+                op, left, right, ..
+            } if binary_sign(*op).is_some() => {
+                self.holds_a_length(left)
+                    || self.holds_a_length(right)
+                    || self.works_out_a_length(left)
+                    || self.works_out_a_length(right)
+            }
+            _ => false,
+        }
+    }
+
+    /// The sum a browser takes: every length written as it stands and everything else interpolated,
+    /// with a space either side of each operator, which `calc` requires of a plus and a minus.
+    fn summed(&self, value: &ir::Expr) -> String {
+        match value {
+            ir::Expr::Binary {
+                op, left, right, ..
+            } if binary_sign(*op).is_some() => format!(
+                "{} {} {}",
+                self.summed(left),
+                binary_sign(*op).unwrap_or("+"),
+                self.summed(right)
+            ),
+            other if self.holds_a_length(other) => format!("${{{}}}", expr::write(other)),
+            ir::Expr::Number { value, .. } => emit::number(*value),
+            ir::Expr::Int { value, .. } => value.to_string(),
+            other => format!("${{{}}}", expr::write(other)),
+        }
     }
 
     /// One attribute's value where CSS wants a length. A token already names one; a plain number
@@ -1391,5 +1434,17 @@ impl Piece {
         match self {
             Self::Fixed(text) | Self::Changing(text) => text,
         }
+    }
+}
+
+/// An operator as `calc` writes it, where the operator is arithmetic. Nothing else works a length
+/// out from another, so nothing else reaches a sum.
+fn binary_sign(op: ir::BinaryOp) -> Option<&'static str> {
+    match op {
+        ir::BinaryOp::Add => Some("+"),
+        ir::BinaryOp::Subtract => Some("-"),
+        ir::BinaryOp::Multiply => Some("*"),
+        ir::BinaryOp::Divide => Some("/"),
+        _ => None,
     }
 }
