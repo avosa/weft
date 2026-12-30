@@ -52,10 +52,10 @@ fun EmptyChat(
                 modifier = Modifier
                     .semantics { contentDescription = action }
                     .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onStart() },
-                        ),
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onStart() },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(action, style = WeftType.headline, color = WeftColor.onAccent)

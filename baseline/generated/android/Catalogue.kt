@@ -41,10 +41,10 @@ fun Catalogue(
                 modifier = Modifier
                     .semantics { contentDescription = name }
                     .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onPick(name) },
-                        ),
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onPick(name) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("$name", style = WeftType.body, color = WeftColor.ink)

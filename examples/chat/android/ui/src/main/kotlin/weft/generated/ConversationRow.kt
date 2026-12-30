@@ -42,10 +42,10 @@ fun ConversationRow(
             modifier = modifier
                 .semantics(mergeDescendants = true) { contentDescription = conversation.name }
                 .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { onOpen(conversation.id) },
-                    ),
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onOpen(conversation.id) },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Row(

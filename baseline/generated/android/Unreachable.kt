@@ -35,11 +35,11 @@ fun Unreachable(
             .alpha((if (taken) 0.5 else 1.0).toFloat())
             .semantics { contentDescription = name }
             .clickable(
-                    enabled = !(taken),
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { onTake() },
-                ),
+                enabled = !(taken),
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onTake() },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(name, style = WeftType.body, color = WeftColor.ink)

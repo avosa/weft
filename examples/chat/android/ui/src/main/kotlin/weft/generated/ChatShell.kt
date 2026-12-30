@@ -50,10 +50,10 @@ fun ChatShell(
                             modifier = Modifier
                                 .semantics { contentDescription = "Compose" }
                                 .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { onCompose() },
-                                    ),
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { onCompose() },
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text("New", style = WeftType.headline, color = WeftColor.accent)
@@ -83,10 +83,10 @@ fun ChatShell(
                                 modifier = Modifier
                                     .semantics { contentDescription = "Compose" }
                                     .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = { onCompose() },
-                                        ),
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { onCompose() },
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text("New", style = WeftType.headline, color = WeftColor.accent)

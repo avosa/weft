@@ -40,10 +40,10 @@ fun Unanswered(
             modifier = Modifier
                 .semantics { contentDescription = "Yes" }
                 .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { said = true },
-                    ),
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { said = true },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -56,10 +56,10 @@ fun Unanswered(
             modifier = Modifier
                 .semantics { contentDescription = "No" }
                 .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { said = false },
-                    ),
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { said = false },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
