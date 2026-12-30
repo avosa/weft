@@ -1,0 +1,22 @@
+[package]
+name = "preview"
+description = "Checked IR and fixture data evaluated into a resolved scene."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+diag = { workspace = true }
+ir = { workspace = true }
+pass = { workspace = true }
+serde = { workspace = true }
+tokens = { workspace = true }
+
+[dev-dependencies]
+read-vue = { workspace = true }
+
+[lints]
+workspace = true

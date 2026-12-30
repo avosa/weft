@@ -21,7 +21,9 @@ emit-compose = { path = "crates/emit-compose" }
 emit-swiftui = { path = "crates/emit-swiftui" }
 emit-vue = { path = "crates/emit-vue" }
 ir = { path = "crates/ir" }
+layout = { path = "crates/layout" }
 pass = { path = "crates/pass" }
+preview = { path = "crates/preview" }
 plugin = { path = "crates/plugin" }
 read-compose = { path = "crates/read-compose" }
 registry = { path = "crates/registry" }

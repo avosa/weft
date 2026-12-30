@@ -1,0 +1,20 @@
+[package]
+name = "layout"
+description = "The deterministic solver and intrinsic measurement for a resolved scene."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+preview = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+diag = { workspace = true }
+ir = { workspace = true }
+
+[lints]
+workspace = true

@@ -483,6 +483,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "layout"
+version = "0.0.0"
+dependencies = [
+ "diag",
+ "ir",
+ "preview",
+ "serde",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -829,6 +839,18 @@ dependencies = [
  "serde_core",
  "writeable",
  "zerovec",
+]
+
+[[package]]
+name = "preview"
+version = "0.0.0"
+dependencies = [
+ "diag",
+ "ir",
+ "pass",
+ "read-vue",
+ "serde",
+ "tokens",
 ]
 
 [[package]]
