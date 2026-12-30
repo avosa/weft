@@ -24,6 +24,7 @@ const weftWidth = useWeftWidth()
     class="weft-conversation-row weft-button"
     type="button"
     @click="emit('open', props.conversation.id)"
+    :style="{ 'width': '100%' }"
     :aria-label="props.conversation.name"
   >
     <div
