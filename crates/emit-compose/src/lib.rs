@@ -396,6 +396,7 @@ impl Compose {
             texts: &component.text_names(),
             lengths: &component.length_names(),
             in_box: false,
+            in_row: false,
         };
         // The space the parent gave, not the window, so a component adapts to its container. A
         // component that switches on the window asks for a second reader for that.
