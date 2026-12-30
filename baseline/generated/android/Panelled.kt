@@ -28,10 +28,10 @@ fun Panelled(
 ) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .height(200.dp)
             .clip(RoundedCornerShape(topStart = WeftRadius.lg, topEnd = WeftRadius.lg))
-            .background(WeftColor.ink),
+            .background(WeftColor.ink)
+            .height(200.dp)
+            .fillMaxWidth(),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

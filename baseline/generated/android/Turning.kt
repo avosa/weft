@@ -43,10 +43,10 @@ fun Turning(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
             .clip(RoundedCornerShape(corner))
+            .alpha((0.4 + phase * 0.3).toFloat())
             .background(WeftColor.surface)
-            .alpha((0.4 + phase * 0.3).toFloat()),
+            .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))

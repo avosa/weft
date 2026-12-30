@@ -28,10 +28,10 @@ fun Dashed(
 ) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .weftDashedBorder(1.dp, WeftColor.border, WeftRadius.lg, 6.dp)
             .clip(RoundedCornerShape(WeftRadius.lg))
             .padding(WeftSpace.md)
-            .weftDashedBorder(1.dp, WeftColor.border, WeftRadius.lg, 6.dp),
+            .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(said, style = WeftType.footnote, color = WeftColor.inkMuted)

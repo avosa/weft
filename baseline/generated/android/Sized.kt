@@ -27,7 +27,7 @@ fun Sized(
     size: Dp = WeftSpace.md,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.width(size).height(size), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.height(size).width(size), contentAlignment = Alignment.Center) {
         Text(letters, style = WeftType.body.at(size * 0.4f), color = WeftColor.ink)
     }
 }
