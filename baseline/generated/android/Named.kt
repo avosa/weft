@@ -6,6 +6,7 @@ package weft.generated
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,8 +17,8 @@ import androidx.compose.ui.tooling.preview.Preview
 @Composable
 fun Named(
     title: String,
-    mark: @Composable () -> Unit = {},
-    trailing: @Composable () -> Unit = {},
+    mark: @Composable RowScope.() -> Unit = {},
+    trailing: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Row(

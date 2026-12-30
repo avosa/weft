@@ -6,6 +6,7 @@ package weft.generated
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,7 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 fun Slotted(
     title: String,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit = {},
+    content: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
