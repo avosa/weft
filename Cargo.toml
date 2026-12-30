@@ -33,6 +33,7 @@ read-vue = { path = "crates/read-vue" }
 render = { path = "crates/render" }
 session = { path = "crates/session" }
 tokens = { path = "crates/tokens" }
+verify = { path = "crates/verify" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

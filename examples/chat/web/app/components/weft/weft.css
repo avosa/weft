@@ -68,6 +68,7 @@
 
 .weft-text {
   display: block;
+  box-sizing: border-box;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -104,17 +105,20 @@
 }
 
 .weft-spacer {
+  box-sizing: border-box;
   flex: 1 1 auto;
   min-width: 0;
 }
 
 .weft-image {
+  box-sizing: border-box;
   display: block;
   max-width: 100%;
   object-fit: cover;
 }
 
 .weft-divider {
+  box-sizing: border-box;
   border: 0;
   border-top: 1px solid var(--weft-color-separator, currentColor);
   margin: 0;
