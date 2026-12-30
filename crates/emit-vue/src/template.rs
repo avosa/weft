@@ -867,8 +867,9 @@ impl Template<'_> {
     /// holds something filling is as wide as the room it is given, as it is on every other
     /// platform; without this three even words in a strip sat bunched at its centre, each `100%`
     /// of a row that was only as wide as its words. What a slot brings is not known here, so a
-    /// stack holding one fills across unless it is itself laid along a row; a button holding
-    /// one stays the size of what it is handed, as a button does.
+    /// stack holding one fills across where it is layered, which is where it had nothing to
+    /// take its width from; laid along a row or down a column it stays the size of what it is
+    /// handed, and the column centres it, as a button holding one does too.
     fn fill_upward(&self, element: &Element, within: Within, style: &mut Vec<String>) {
         Self::centre_sized_text(element, style);
         if Self::measured_along(element) {
@@ -899,7 +900,7 @@ impl Template<'_> {
         if let Some(width) = filling {
             style.extend(self.width_style(width, within));
         } else if slotted
-            && within != Within::Row
+            && within == Within::Nothing
             && element.kind.primitive() != Some(Primitive::Button)
         {
             style.push("'width': '100%'".to_owned());
