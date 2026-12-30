@@ -225,10 +225,27 @@ impl View<'_> {
                 .as_deref()
                 .map(|named| format!("contentAlignment = {}", Self::alignment_of(named)))
                 .unwrap_or_default();
-            w.line(format!("Box({where_in}) {{"));
+            // Along a row the box is the row's child, so the weight that fills across is the
+            // box's; the thing inside it fills the box rather than weighing a row it is not in.
+            let weight = if self.in_row && !self.root {
+                Self::row_weight(element)
+            } else {
+                Vec::new()
+            };
+            let modifier = if weight.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "{}modifier = Modifier{}",
+                    if where_in.is_empty() { "" } else { ", " },
+                    weight.join("")
+                )
+            };
+            w.line(format!("Box({where_in}{modifier}) {{"));
             w.indented(|w| {
-                self.bare(w, element);
-                self.node(w, &over.body, false);
+                let inner = self.inside_in(true, false);
+                inner.bare(w, element);
+                inner.node(w, &over.body, false);
             });
             w.line("}");
             return;
@@ -863,8 +880,15 @@ impl View<'_> {
                 };
                 // A length is a number of density-independent pixels here, so the declaration
                 // saying so is what writes the unit rather than each component remembering to.
+                // A conditional length takes the unit once, outside: Kotlin reads `.dp` on the
+                // last arm alone, which left the other arm a bare number.
                 let value = if wants == pass::Wants::Length {
-                    format!("{}.dp", value.trim_end_matches(".0"))
+                    match attribute.value.base() {
+                        Some(Value::Expr { expr }) if matches!(expr, Expr::Conditional { .. }) => {
+                            format!("({}).dp", self.value(attribute))
+                        }
+                        _ => format!("{}.dp", value.trim_end_matches(".0")),
+                    }
                 } else {
                     value
                 };
@@ -1125,13 +1149,13 @@ impl View<'_> {
                 .or(element.attribute("corner-radius"))
                 .map_or_else(|| "0".to_owned(), |radius| self.value(radius));
             vec![format!(
-                ".weftDashedBorder({width}.dp, {}, {corner}, {}.dp)",
+                ".weftDashedBorder(({width}).dp, {}, {corner}, ({}).dp)",
                 self.value(border),
                 self.value(dash)
             )]
         } else {
             vec![format!(
-                ".border({width}.dp, {}, {shape})",
+                ".border(({width}).dp, {}, {shape})",
                 self.value(border)
             )]
         }

@@ -507,6 +507,7 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     if mentions(component, "border") {
         add("androidx.compose.foundation.border");
         add("androidx.compose.ui.unit.dp");
+        add("androidx.compose.ui.graphics.RectangleShape");
     }
     for import in scope_imports(component) {
         add(import);
