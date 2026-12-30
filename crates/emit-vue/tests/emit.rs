@@ -243,7 +243,9 @@ fn the_support_files_carry_the_tokens_the_styles_and_the_width() {
     assert!(tokens.contains("--weft-space-md: 12px;"), "{tokens}");
 
     let sheet = &files[1].text;
-    assert!(sheet.contains("container-type: inline-size;"), "{sheet}");
+    // A stack sizes itself to what it holds. Size containment on every stack made a row that had
+    // to shrink to fit measure as empty, so it collapsed to its own padding.
+    assert!(!sheet.contains("container-type"), "{sheet}");
     // A control answers over the whole of its own box, which a browser does without being asked,
     // and is drawn at the size the design gave it rather than at a minimum written here.
     assert!(!sheet.contains("min-height: 48px;"), "{sheet}");

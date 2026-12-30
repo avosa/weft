@@ -32,8 +32,6 @@ fn containers(w: &mut Writer) {
         w.line("display: flex;");
         w.line("box-sizing: border-box;");
         w.line("min-width: 0;");
-        // Every container is a query container, so a child adapts to the space it has.
-        w.line("container-type: inline-size;");
     });
     w.line("}");
     w.blank();
@@ -61,7 +59,6 @@ fn containers(w: &mut Writer) {
         w.line("display: grid;");
         w.line("box-sizing: border-box;");
         w.line("min-width: 0;");
-        w.line("container-type: inline-size;");
         w.line("grid-template-columns: repeat(var(--weft-columns, 2), minmax(0, 1fr));");
     });
     w.line("}");
@@ -210,17 +207,18 @@ fn leaves(w: &mut Writer) {
     w.blank();
 }
 
-/// The width classes, as container queries.
+/// The width classes, read off the window the way every platform reads them.
+///
+/// A query container was the wrong instrument here twice over: the token is set on the root, which
+/// no container can reach, and making every stack a container took size containment with it, so a
+/// row that had to size itself to what it held measured as empty.
 fn widths(w: &mut Writer) {
-    w.line("/* The width classes, as container queries, in the same units every platform uses. */");
+    w.line("/* The width classes, off the window, in the same units every platform uses. */");
     for class in WidthClass::ALL {
         if class == WidthClass::Compact {
             continue;
         }
-        w.line(format!(
-            "@container (min-width: {}px) {{",
-            class.min_width()
-        ));
+        w.line(format!("@media (min-width: {}px) {{", class.min_width()));
         w.indented(|w| {
             w.line(format!(
                 "/* {} begins here; a token written for it is set by weft-tokens.css. */",
