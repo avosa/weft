@@ -44,10 +44,10 @@ fun Swaying(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
             .clip(RoundedCornerShape(WeftRadius.pill))
-            .background(WeftColor.accent)
             .alpha((1 - breath * 0.6).toFloat())
+            .background(WeftColor.accent)
+            .fillMaxWidth()
             .clearAndSetSemantics {},
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

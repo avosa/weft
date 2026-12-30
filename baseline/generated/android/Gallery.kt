@@ -61,8 +61,8 @@ fun Gallery(
                     contentDescription = null,
                     fit = WeftFit.Fill,
                     modifier = Modifier
-                        .aspectRatio(1.78f)
                         .clip(RoundedCornerShape(WeftRadius.md))
+                        .aspectRatio(1.78f)
                         .clearAndSetSemantics {},
                 )
                 Column(

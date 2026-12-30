@@ -29,10 +29,10 @@ fun Told(
 ) {
     Column(
         modifier = modifier
-            .width(3.dp)
-            .height((tall).dp)
             .clip(RoundedCornerShape(WeftRadius.pill))
-            .background(WeftColor.accent),
+            .background(WeftColor.accent)
+            .height((tall).dp)
+            .width(3.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

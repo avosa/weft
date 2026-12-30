@@ -633,66 +633,75 @@ impl View<'_> {
         w.line("}");
     }
 
-    /// Where something is drawn relative to where the layout put it, and the depth under it: a
-    /// turn, a nudge, and a shadow. All three are arrangement rather than animation — set once and
-    /// left there.
-    fn placed(&self, element: &Element) -> Vec<String> {
-        let mut parts: Vec<String> = Vec::new();
-        // Turned once and left there, and nudged from where the layout put it: both arrangement.
-        if let Some(rotation) = element.attribute("rotation") {
-            parts.push(format!(".rotate({})", self.fraction(rotation)));
+    /// Turned once and left there, which is arrangement rather than animation.
+    fn turned(&self, element: &Element) -> Vec<String> {
+        element
+            .attribute("rotation")
+            .map(|rotation| vec![format!(".rotate({})", self.fraction(rotation))])
+            .unwrap_or_default()
+    }
+
+    /// Drawn bigger or smaller than the room it was given, which is not a layout change.
+    fn scaled(&self, element: &Element) -> Vec<String> {
+        element
+            .attribute("scale")
+            .map(|scale| vec![format!(".scale({})", self.fraction(scale))])
+            .unwrap_or_default()
+    }
+
+    /// Nudged from where the layout put it.
+    fn nudged(&self, element: &Element) -> Vec<String> {
+        if element.attribute("nudge-x").is_none() && element.attribute("nudge-y").is_none() {
+            return Vec::new();
         }
-        // Drawn bigger or smaller than the room it was given, which is not a layout change.
-        if let Some(scale) = element.attribute("scale") {
-            parts.push(format!(".scale({})", self.fraction(scale)));
-        }
-        if element.attribute("nudge-x").is_some() || element.attribute("nudge-y").is_some() {
-            // The units go on the whole of what says how far, not on the end of it. A value that is
-            // one thing or another put `.dp` on only the last branch; a value worked out put it on
-            // the last term, so `run / 2 - through * run` became a number times a length. Anything
-            // but a single term is bracketed, which is the only thing that holds for both.
-            let at = |name: &str| {
-                element.attribute(name).map_or_else(
-                    || "0".to_owned(),
-                    |found| {
-                        let written = self.value(found);
-                        if written
-                            .trim_start_matches('-')
-                            .contains(['+', '-', '*', '/', ' '])
-                        {
-                            format!("({written})")
-                        } else {
-                            written
-                        }
-                    },
-                )
-            };
-            parts.push(format!(
-                ".offset(x = {}.dp, y = {}.dp)",
-                at("nudge-x"),
-                at("nudge-y")
-            ));
-        }
-        // The depth under something. Compose takes an elevation and tints the two lights it casts
-        // with, which is the nearest thing it has to a coloured shadow.
-        if let Some(colour) = element.attribute("shadow") {
-            let shape = element
-                .attribute("radius")
-                .or(element.attribute("corner-radius"))
-                .map_or_else(
-                    || "RectangleShape".to_owned(),
-                    |radius| format!("RoundedCornerShape({})", self.radius(radius)),
-                );
-            let spread = element
-                .attribute("shadow-radius")
-                .map_or_else(|| "0".to_owned(), |found| self.value(found));
-            parts.push(format!(
-                ".shadow(elevation = {spread}.dp, shape = {shape}, ambientColor = {0}, \
-                 spotColor = {0})",
-                self.value(colour)
-            ));
-        }
-        parts
+        // The units go on the whole of what says how far, not on the end of it. A value that is
+        // one thing or another put `.dp` on only the last branch; a value worked out put it on
+        // the last term, so `run / 2 - through * run` became a number times a length. Anything
+        // but a single term is bracketed, which is the only thing that holds for both.
+        let at = |name: &str| {
+            element.attribute(name).map_or_else(
+                || "0".to_owned(),
+                |found| {
+                    let written = self.value(found);
+                    if written
+                        .trim_start_matches('-')
+                        .contains(['+', '-', '*', '/', ' '])
+                    {
+                        format!("({written})")
+                    } else {
+                        written
+                    }
+                },
+            )
+        };
+        vec![format!(
+            ".offset(x = {}.dp, y = {}.dp)",
+            at("nudge-x"),
+            at("nudge-y")
+        )]
+    }
+
+    /// The depth under something. Compose takes an elevation and tints the two lights it casts
+    /// with, which is the nearest thing it has to a coloured shadow.
+    fn shadowed(&self, element: &Element) -> Vec<String> {
+        let Some(colour) = element.attribute("shadow") else {
+            return Vec::new();
+        };
+        let shape = element
+            .attribute("radius")
+            .or(element.attribute("corner-radius"))
+            .map_or_else(
+                || "RectangleShape".to_owned(),
+                |radius| format!("RoundedCornerShape({})", self.radius(radius)),
+            );
+        let spread = element
+            .attribute("shadow-radius")
+            .map_or_else(|| "0".to_owned(), |found| self.value(found));
+        vec![format!(
+            ".shadow(elevation = {spread}.dp, shape = {shape}, ambientColor = {0}, \
+             spotColor = {0})",
+            self.value(colour)
+        )]
     }
 
     /// A column, a row or a box, with the arrangement its spacing asks for.
@@ -942,102 +951,83 @@ impl View<'_> {
         if self.in_row && !self.root {
             parts.extend(Self::row_weight(element));
         }
-        // A turn, a scale or a nudge moves the whole drawn box, ground and clip and all, which
-        // is what the reference's outermost modifier does. Compose applies a modifier to what
-        // comes after it, so the move is written first; written after the ground it turned only
-        // what the box held, and two cards fanned behind a front one lay exactly under it.
-        parts.extend(self.placed(element));
+        // Each modifier wraps what came before it on the reference, and Compose applies one to
+        // what comes after it, so the chain is the reference's read backwards: the last word
+        // written is the outermost box and goes first. Written in a fixed order instead, a
+        // border drawn after a padding sat inside it, a frame set before a padding left the
+        // padding no room, and a turn after a ground turned only what the ground held.
+        let mut groups: Vec<(u32, usize, Vec<String>)> = Vec::new();
+        let mut group = |at: Option<&Attribute>, written: Vec<String>| {
+            if !written.is_empty() {
+                // A chain of calls shares one beginning and each call ends later than the one
+                // before it, so where a modifier ends is where it stands in the chain.
+                let end = at.map_or(0, |attribute| attribute.span.end);
+                groups.push((end, groups.len(), written));
+            }
+        };
+        group(element.attribute("rotation"), self.turned(element));
+        group(element.attribute("scale"), self.scaled(element));
+        group(
+            element
+                .attribute("nudge-x")
+                .or(element.attribute("nudge-y")),
+            self.nudged(element),
+        );
+        group(element.attribute("shadow"), self.shadowed(element));
         if let Some(width) = element.attribute("width") {
-            parts.extend(self.width_parts(width, element));
+            group(Some(width), self.width_parts(width, element));
         }
         if let Some(height) = element.attribute("height") {
-            parts.extend(self.height_parts(height));
+            group(Some(height), self.height_parts(height));
         }
-        // A control answers over the whole of its own box here without being asked, which is
-        // the promise the other two are written to keep. Nothing is added, and above all no
-        // minimum size: one grew the drawing, and a name plate carrying a fifteen-point follow
-        // came out fifty tall and covered the face behind it.
-        // The shape a picture is made for, applied before the padding so the box it sizes is the
-        // picture's own.
         if let Some(aspect) = element.attribute("aspect") {
-            parts.push(format!(".aspectRatio({})", self.fraction(aspect)));
+            group(
+                Some(aspect),
+                vec![format!(".aspectRatio({})", self.fraction(aspect))],
+            );
         }
-        // A share of the parent, which Compose takes as a fraction of the fill.
-        if let Some(share) = element.attribute("width-share") {
-            parts.push(format!(".fillMaxWidth({})", self.fraction(share)));
-        }
-        if let Some(share) = element.attribute("height-share") {
-            parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
-        }
-        // The order the reference reads these in is the order a modifier wraps what came before
-        // it: a clip shapes the ground under it, and a ground sits behind the padding. Compose
-        // applies a modifier to what comes after it, so the same meaning is written the other way
-        // round — the clip first, so it cuts the ground; the ground next, so the padding sits
-        // inside it. Written in the reference's order, a disc came out a square with a round
-        // picture in it.
-        if let Some(radius) = element
-            .attribute("radius")
-            .or(element.attribute("corner-radius"))
-        {
-            parts.push(format!(
-                ".clip(RoundedCornerShape({}))",
-                self.radius(radius)
-            ));
-        }
-        // Rounded at one end only, which is the shape of a panel rising from an edge: the corners
-        // it meets the screen at stay square, because a corner there would show the screen through.
-        for (name, ends) in [
-            ("radius-top", ["topStart", "topEnd"]),
-            ("radius-bottom", ["bottomStart", "bottomEnd"]),
+        for (name, call) in [
+            ("width-share", "fillMaxWidth"),
+            ("height-share", "fillMaxHeight"),
         ] {
-            if let Some(radius) = element.attribute(name) {
-                let held = self.radius(radius);
-                parts.push(format!(
-                    ".clip(RoundedCornerShape({} = {held}, {} = {held}))",
-                    ends[0], ends[1]
-                ));
+            if let Some(share) = element.attribute(name) {
+                group(
+                    Some(share),
+                    vec![format!(".{call}({})", self.fraction(share))],
+                );
             }
+        }
+        for (at, written) in self.clipped(element) {
+            group(Some(at), written);
         }
         if let Some(background) = element.attribute("background") {
-            parts.push(format!(".background({})", self.fill(background)));
+            group(
+                Some(background),
+                vec![format!(".background({})", self.fill(background))],
+            );
         }
-        parts.extend(self.padding_parts(element));
-        // A hairline in the same shape the corners have, so a rounded card gets a rounded edge.
-        if let Some(border) = element.attribute("border") {
-            let width = element
-                .attribute("border-width")
-                .map_or_else(|| "1".to_owned(), |found| self.value(found));
-            let shape = element
-                .attribute("radius")
-                .or(element.attribute("corner-radius"))
-                .map_or_else(
-                    || "RectangleShape".to_owned(),
-                    |radius| format!("RoundedCornerShape({})", self.radius(radius)),
-                );
-            // An edge drawn in dashes is drawn rather than set, which the support file holds.
-            if let Some(dash) = element.attribute("border-dash") {
-                let corner = element
-                    .attribute("radius")
-                    .or(element.attribute("corner-radius"))
-                    .map_or_else(|| "0".to_owned(), |radius| self.value(radius));
-                parts.push(format!(
-                    ".weftDashedBorder({width}.dp, {}, {corner}, {}.dp)",
-                    self.value(border),
-                    self.value(dash)
-                ));
-            } else {
-                parts.push(format!(
-                    ".border({width}.dp, {}, {shape})",
-                    self.value(border)
-                ));
-            }
+        for (names, written) in self.padding_groups(element) {
+            group(names, written);
         }
+        group(element.attribute("border"), self.bordered(element));
+        // Compose takes a fraction as a Float, and a bare number there is a Double.
         if let Some(opacity) = element.attribute("opacity") {
-            // Compose takes a fraction as a Float, and a bare number there is a Double.
-            parts.push(format!(".alpha({})", self.fraction(opacity)));
+            group(
+                Some(opacity),
+                vec![format!(".alpha({})", self.fraction(opacity))],
+            );
         }
         if let Some(visible) = element.attribute("visible") {
-            parts.push(format!(".alpha(if ({}) 1f else 0f)", self.value(visible)));
+            group(
+                Some(visible),
+                vec![format!(".alpha(if ({}) 1f else 0f)", self.value(visible))],
+            );
+        }
+        // Later in the source is outer in the chain. Two written at one place, or none written
+        // by the author at all, keep the order above, which is the one they were read in before.
+        groups.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        for (_, _, written) in groups {
+            parts.extend(written);
         }
         parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
 
@@ -1045,6 +1035,105 @@ impl View<'_> {
             Vec::new()
         } else {
             vec![modifier_argument(&parts, self.root)]
+        }
+    }
+
+    /// The clips, each with the attribute it was read from: every corner at once, or one end
+    /// only, which is the shape of a panel rising from an edge — the corners it meets the
+    /// screen at stay square, because a corner there would show the screen through.
+    fn clipped<'e>(&self, element: &'e Element) -> Vec<(&'e Attribute, Vec<String>)> {
+        let mut out = Vec::new();
+        if let Some(radius) = element
+            .attribute("radius")
+            .or(element.attribute("corner-radius"))
+        {
+            out.push((
+                radius,
+                vec![format!(
+                    ".clip(RoundedCornerShape({}))",
+                    self.radius(radius)
+                )],
+            ));
+        }
+        for (name, ends) in [
+            ("radius-top", ["topStart", "topEnd"]),
+            ("radius-bottom", ["bottomStart", "bottomEnd"]),
+        ] {
+            if let Some(radius) = element.attribute(name) {
+                let held = self.radius(radius);
+                out.push((
+                    radius,
+                    vec![format!(
+                        ".clip(RoundedCornerShape({} = {held}, {} = {held}))",
+                        ends[0], ends[1]
+                    )],
+                ));
+            }
+        }
+        out
+    }
+
+    /// The paddings, each with the attribute it was read from so it can take its place in the
+    /// chain: one for all sides, one for the axes, one for the sides named.
+    fn padding_groups<'e>(
+        &self,
+        element: &'e Element,
+    ) -> Vec<(Option<&'e Attribute>, Vec<String>)> {
+        let mut out = Vec::new();
+        if let Some(padding) = element.attribute("padding") {
+            out.push((
+                Some(padding),
+                vec![format!(".padding({})", self.length(padding))],
+            ));
+        }
+        let axes = [("padding-x", "horizontal"), ("padding-y", "vertical")];
+        let sides = [
+            ("padding-top", "top"),
+            ("padding-bottom", "bottom"),
+            ("padding-leading", "start"),
+            ("padding-trailing", "end"),
+        ];
+        for names in [&axes[..], &sides[..]] {
+            let written = self.padded(element, names);
+            if !written.is_empty() {
+                let first = names.iter().find_map(|(name, _)| element.attribute(name));
+                out.push((first, vec![format!(".padding({})", written.join(", "))]));
+            }
+        }
+        out
+    }
+
+    /// A hairline in the same shape the corners have, so a rounded card gets a rounded edge.
+    fn bordered(&self, element: &Element) -> Vec<String> {
+        let Some(border) = element.attribute("border") else {
+            return Vec::new();
+        };
+        let width = element
+            .attribute("border-width")
+            .map_or_else(|| "1".to_owned(), |found| self.value(found));
+        let shape = element
+            .attribute("radius")
+            .or(element.attribute("corner-radius"))
+            .map_or_else(
+                || "RectangleShape".to_owned(),
+                |radius| format!("RoundedCornerShape({})", self.radius(radius)),
+            );
+        // An edge drawn in dashes is drawn rather than set, which the support file holds.
+        if let Some(dash) = element.attribute("border-dash") {
+            let corner = element
+                .attribute("radius")
+                .or(element.attribute("corner-radius"))
+                .map_or_else(|| "0".to_owned(), |radius| self.value(radius));
+            vec![format!(
+                ".weftDashedBorder({width}.dp, {}, {corner}, {}.dp)",
+                self.value(border),
+                self.value(dash)
+            )]
+        } else {
+            vec![format!(
+                ".border({width}.dp, {}, {shape})",
+                self.value(border)
+            )]
         }
     }
 

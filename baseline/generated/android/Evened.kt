@@ -25,8 +25,8 @@ fun Evened(
 ) {
     Column(
         modifier = modifier
-            .then(if (even) Modifier.fillMaxWidth() else Modifier)
-            .background(WeftColor.surface),
+            .background(WeftColor.surface)
+            .then(if (even) Modifier.fillMaxWidth() else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
