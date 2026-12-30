@@ -16,7 +16,8 @@ const props = defineProps<{
       'width': '3px',
       'height': `${props.tall}px`,
       'background': 'var(--weft-color-accent)',
-      'border-radius': 'var(--weft-radius-pill)'
+      'border-radius': 'var(--weft-radius-pill)',
+      'justify-content': 'center'
     }"
   >
     <div class="weft-spacer" />

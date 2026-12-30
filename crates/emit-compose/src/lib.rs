@@ -875,6 +875,34 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
 }
 
 /// Every width any element asks for.
+/// Whether a row or column was given a measure along its own axis, which is written as a centred
+/// arrangement and needs its import whether or not a spacing asked for it.
+fn centres_along(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node {
+            let axis = match element.kind.primitive() {
+                Some(ir::Primitive::HStack) => "width",
+                Some(ir::Primitive::VStack) => "height",
+                _ => return,
+            };
+            if element.attribute("frame-align").is_none()
+                && element.attribute(axis).is_some_and(|attribute| {
+                    !matches!(
+                        attribute.value.base(),
+                        Some(ir::Value::Width {
+                            width: ir::Width::Fit
+                        })
+                    )
+                })
+            {
+                found = true;
+            }
+        }
+    });
+    found
+}
+
 fn widths(component: &Component) -> Vec<ir::Width> {
     sizes(component, "width")
 }
@@ -990,7 +1018,7 @@ fn scroll_imports(component: &Component) -> Vec<&'static str> {
             out.push("androidx.compose.foundation.verticalScroll");
         }
     }
-    if mentions(component, "spacing") || mentions(component, "anchor") {
+    if mentions(component, "spacing") || mentions(component, "anchor") || centres_along(component) {
         out.push("androidx.compose.foundation.layout.Arrangement");
     }
     // A scroll that follows its newest line rides its own state to the end as content arrives.
