@@ -14,7 +14,6 @@
   display: flex;
   box-sizing: border-box;
   min-width: 0;
-  container-type: inline-size;
 }
 
 .weft-vstack, .weft-list, .weft-scroll {
@@ -33,7 +32,6 @@
   display: grid;
   box-sizing: border-box;
   min-width: 0;
-  container-type: inline-size;
   grid-template-columns: repeat(var(--weft-columns, 2), minmax(0, 1fr));
 }
 
@@ -125,20 +123,20 @@
   align-self: stretch;
 }
 
-/* The width classes, as container queries, in the same units every platform uses. */
-@container (min-width: 600px) {
+/* The width classes, off the window, in the same units every platform uses. */
+@media (min-width: 600px) {
   /* medium begins here; a token written for it is set by weft-tokens.css. */
   :root { --weft-width-class: 'medium'; }
 }
-@container (min-width: 840px) {
+@media (min-width: 840px) {
   /* expanded begins here; a token written for it is set by weft-tokens.css. */
   :root { --weft-width-class: 'expanded'; }
 }
-@container (min-width: 1200px) {
+@media (min-width: 1200px) {
   /* large begins here; a token written for it is set by weft-tokens.css. */
   :root { --weft-width-class: 'large'; }
 }
-@container (min-width: 1600px) {
+@media (min-width: 1600px) {
   /* xlarge begins here; a token written for it is set by weft-tokens.css. */
   :root { --weft-width-class: 'xlarge'; }
 }
