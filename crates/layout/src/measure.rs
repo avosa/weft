@@ -48,10 +48,21 @@ pub fn intrinsic(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
     let padding = piece.style.padding.unwrap_or_default();
     let inner = room.inset(padding);
     let held = inside(piece, inner, text);
-    let width = stated(piece.style.width, held.size.width, room.width);
-    let height = stated(piece.style.height, held.size.height, room.height);
+    // A size the component stated is the whole of it, edge to edge, which is what a stated frame
+    // means on every platform: the space inside it is taken out of that rather than added to it.
+    // Where nothing was stated, the size is what is inside plus the space around it.
+    let width = stated(
+        piece.style.width,
+        held.size.width + padding.across(),
+        room.width,
+    );
+    let height = stated(
+        piece.style.height,
+        held.size.height + padding.down(),
+        room.height,
+    );
     Measured {
-        size: Size::new(width + padding.across(), height + padding.down()),
+        size: Size::new(width, height),
         elsewhere: held.elsewhere,
     }
 }

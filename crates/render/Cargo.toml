@@ -1,0 +1,21 @@
+[package]
+name = "render"
+description = "A laid-out scene painted to pixels, and the interface a platform capture answers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+layout = { workspace = true }
+preview = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+diag = { workspace = true }
+ir = { workspace = true }
+
+[lints]
+workspace = true
