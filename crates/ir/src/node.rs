@@ -439,6 +439,7 @@ pub fn placement(name: &str) -> bool {
             | "nudge-y"
             | "shadow"
             | "shadow-radius"
+            | "shadow-cast"
             | "motion"
             | "motion-value"
     )
