@@ -237,13 +237,19 @@ impl Compose {
             if component.content_takes_index() {
                 out.push("content: @Composable (Int) -> Unit = {}".to_owned());
             } else {
-                out.push("content: @Composable () -> Unit = {}".to_owned());
+                out.push(format!(
+                    "content: @Composable {}() -> Unit = {{}}",
+                    scope_of(slot_scope(component, None))
+                ));
             }
         }
         // One block per named slot. With one slot it is the trailing block; with several, every
         // one is filled by name.
         for name in &slots {
-            out.push(format!("{name}: @Composable () -> Unit = {{}}"));
+            out.push(format!(
+                "{name}: @Composable {}() -> Unit = {{}}",
+                scope_of(slot_scope(component, Some(name)))
+            ));
         }
         if closes_with_modifier {
             out.push("modifier: Modifier = Modifier".to_owned());
@@ -464,6 +470,28 @@ fn mixes_a_fill(component: &Component) -> bool {
 }
 
 /// Every import the attributes a component carries ask for.
+/// The scope types the component's slots are typed with: a slot under an `HStack` takes `RowScope`,
+/// one under a `VStack` `ColumnScope`.
+fn scope_imports(component: &Component) -> Vec<&'static str> {
+    let scoped: Vec<Option<ir::Primitive>> = std::iter::once(slot_scope(component, None))
+        .filter(|_| component.takes_content() && !component.content_takes_index())
+        .chain(
+            component
+                .slot_names()
+                .iter()
+                .map(|name| slot_scope(component, Some(name))),
+        )
+        .collect();
+    let mut out = Vec::new();
+    if scoped.contains(&Some(ir::Primitive::HStack)) {
+        out.push("androidx.compose.foundation.layout.RowScope");
+    }
+    if scoped.contains(&Some(ir::Primitive::VStack)) {
+        out.push("androidx.compose.foundation.layout.ColumnScope");
+    }
+    out
+}
+
 fn attribute_imports(component: &Component) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut add = |import: &str| out.push(import.to_owned());
@@ -478,6 +506,9 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     if mentions(component, "border") {
         add("androidx.compose.foundation.border");
         add("androidx.compose.ui.unit.dp");
+    }
+    for import in scope_imports(component) {
+        add(import);
     }
     if mentions(component, "line-limit") {
         add("androidx.compose.ui.text.style.TextOverflow");
@@ -1128,6 +1159,62 @@ fn sized_text(component: &Component, axis: &str) -> bool {
         }
     });
     found
+}
+
+/// The stack a slot sits in, where it sits in one directly: a block filled inside a row is a row's
+/// block, so what the caller puts there can share the row the way the reference's children do.
+/// Compose spells that as the scope the lambda carries, and a modifier that asks for a share of a
+/// row is only reachable from inside it.
+fn slot_scope(component: &Component, name: Option<&str>) -> Option<ir::Primitive> {
+    fn walk(
+        node: &ir::Node,
+        within: Option<ir::Primitive>,
+        name: Option<&str>,
+    ) -> Option<ir::Primitive> {
+        match node {
+            ir::Node::Element { element } => {
+                if element.kind.primitive() == Some(ir::Primitive::Slot)
+                    && element.slot_name() == name
+                {
+                    return within;
+                }
+                // Only a stack's own children sit in its scope: anything else in between, a
+                // box or another component, is a lambda of its own with no row to share.
+                let here = match element.kind.primitive() {
+                    Some(stack @ (ir::Primitive::HStack | ir::Primitive::VStack)) => Some(stack),
+                    _ => None,
+                };
+                element
+                    .children
+                    .iter()
+                    .find_map(|child| walk(child, here, name))
+            }
+            // A branch or a repeat adds no box of its own: what is inside sits in the stack
+            // around it.
+            ir::Node::Conditional {
+                branches, fallback, ..
+            } => branches
+                .iter()
+                .find_map(|branch| walk(&branch.body, within, name))
+                .or_else(|| {
+                    fallback
+                        .as_deref()
+                        .and_then(|node| walk(node, within, name))
+                }),
+            ir::Node::Each { body, .. } => walk(body, within, name),
+            _ => None,
+        }
+    }
+    walk(&component.body, None, name)
+}
+
+/// The scope a slot's lambda carries, written as Kotlin spells it before the arrow.
+fn scope_of(stack: Option<ir::Primitive>) -> &'static str {
+    match stack {
+        Some(ir::Primitive::HStack) => "RowScope.",
+        Some(ir::Primitive::VStack) => "ColumnScope.",
+        _ => "",
+    }
 }
 
 fn mentions(component: &Component, name: &str) -> bool {
