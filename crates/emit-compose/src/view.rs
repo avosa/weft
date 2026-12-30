@@ -889,7 +889,6 @@ impl View<'_> {
         }
         // Where it is drawn and how solid it is are said around it, never handed to it: a nudge
         // written as an argument named a parameter the component has never had.
-        parts.extend(self.placed(element));
         if let Some(opacity) = element.attribute("opacity") {
             parts.push(format!(".alpha({})", self.fraction(opacity)));
         }
@@ -943,6 +942,11 @@ impl View<'_> {
         if self.in_row && !self.root {
             parts.extend(Self::row_weight(element));
         }
+        // A turn, a scale or a nudge moves the whole drawn box, ground and clip and all, which
+        // is what the reference's outermost modifier does. Compose applies a modifier to what
+        // comes after it, so the move is written first; written after the ground it turned only
+        // what the box held, and two cards fanned behind a front one lay exactly under it.
+        parts.extend(self.placed(element));
         if let Some(width) = element.attribute("width") {
             parts.extend(self.width_parts(width, element));
         }
@@ -1028,7 +1032,6 @@ impl View<'_> {
                 ));
             }
         }
-        parts.extend(self.placed(element));
         if let Some(opacity) = element.attribute("opacity") {
             // Compose takes a fraction as a Float, and a bare number there is a Double.
             parts.push(format!(".alpha({})", self.fraction(opacity)));

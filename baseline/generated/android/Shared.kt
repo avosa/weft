@@ -44,11 +44,11 @@ fun Shared(
 
     Column(
         modifier = modifier
+            .scale((1.0 + out * 2.4).toFloat())
             .width(40.dp)
             .height(40.dp)
             .clip(RoundedCornerShape(WeftRadius.pill))
             .background(WeftColor.accent)
-            .scale((1.0 + out * 2.4).toFloat())
             .alpha((1.0 - out).toFloat()),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
