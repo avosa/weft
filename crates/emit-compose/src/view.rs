@@ -884,7 +884,9 @@ impl View<'_> {
                 // last arm alone, which left the other arm a bare number.
                 let value = if wants == pass::Wants::Length {
                     match attribute.value.base() {
-                        Some(Value::Expr { expr }) if matches!(expr, Expr::Conditional { .. }) => {
+                        Some(Value::Expr {
+                            expr: Expr::Conditional { .. },
+                        }) => {
                             format!("({}).dp", self.value(attribute))
                         }
                         _ => format!("{}.dp", value.trim_end_matches(".0")),
