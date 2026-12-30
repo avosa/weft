@@ -10,7 +10,7 @@ const props = defineProps<{
 </script>
 
 <template>
-  <div class="weft-named weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)' }">
+  <div class="weft-named weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)', 'width': '100%' }">
     <slot name="mark" />
     <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-ink)' }">
       {{ props.title }}

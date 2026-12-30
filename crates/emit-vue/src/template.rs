@@ -841,8 +841,49 @@ impl Template<'_> {
                 },
             }
         }
-        Self::centre_sized_text(element, &mut style);
+        self.fill_upward(element, within, &mut style);
         (Self::said_once(style), attributes)
+    }
+
+    /// The last words on a box: a sized text is centred, and a fill reaches up through what
+    /// holds it. A button is the box a row lays out, not the label inside it, and a stack that
+    /// holds something filling is as wide as the room it is given, as it is on every other
+    /// platform; without this three even words in a strip sat bunched at its centre, each `100%`
+    /// of a row that was only as wide as its words. What a slot brings is not known here, so a
+    /// stack holding one fills across unless it is itself laid along a row; a button holding
+    /// one stays the size of what it is handed, as a button does.
+    fn fill_upward(&self, element: &Element, within: Within, style: &mut Vec<String>) {
+        Self::centre_sized_text(element, style);
+        let holder = matches!(
+            element.kind.primitive(),
+            Some(Primitive::Button | Primitive::HStack | Primitive::VStack | Primitive::ZStack)
+        );
+        if !holder || element.attribute("width").is_some() {
+            return;
+        }
+        let mut slotted = false;
+        let filling = element.children.iter().find_map(|child| match child {
+            Node::Element { element: inner } => {
+                slotted |= inner.kind.primitive() == Some(Primitive::Slot);
+                inner.attribute("width").filter(|width| {
+                    matches!(
+                        width.value.base(),
+                        Some(Value::Width {
+                            width: Width::Fill | Width::FillWhen { .. }
+                        })
+                    )
+                })
+            }
+            _ => None,
+        });
+        if let Some(width) = filling {
+            style.extend(self.width_style(width, within));
+        } else if slotted
+            && within != Within::Row
+            && element.kind.primitive() != Some(Primitive::Button)
+        {
+            style.push("'width': '100%'".to_owned());
+        }
     }
 
     /// A frame centres what it holds on the reference, and a browser starts a text at the top
