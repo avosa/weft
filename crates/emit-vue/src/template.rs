@@ -841,9 +841,7 @@ impl Template<'_> {
                 },
             }
         }
-        if is_text {
-            Self::centre_sized_text(element, &mut style);
-        }
+        Self::centre_sized_text(element, &mut style);
         (Self::said_once(style), attributes)
     }
 
@@ -851,6 +849,9 @@ impl Template<'_> {
     /// left of its box: held to a stated width its lines centre, and held to a stated height it
     /// sits halfway down.
     fn centre_sized_text(element: &Element, style: &mut Vec<String>) {
+        if element.kind.primitive() != Some(Primitive::Text) {
+            return;
+        }
         if style.iter().any(|entry| entry.starts_with("'width': '"))
             && element.attribute("align").is_none()
         {
