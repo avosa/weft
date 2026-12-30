@@ -38,6 +38,7 @@
 .weft-zstack {
   display: grid;
   grid-template-areas: 'weft';
+  place-items: center;
 }
 
 .weft-zstack > * {
