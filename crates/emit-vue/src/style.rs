@@ -68,6 +68,10 @@ fn containers(w: &mut Writer) {
     w.indented(|w| {
         w.line("display: grid;");
         w.line("grid-template-areas: 'weft';");
+        // A stack of layers centres them, which is what it does on both phones. Left to a grid's
+        // own default every layer sat at the top left corner of the box it was given, so a mark
+        // on a disc was a mark in the corner of a disc.
+        w.line("place-items: center;");
     });
     w.line("}");
     w.blank();

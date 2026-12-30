@@ -16,7 +16,7 @@ const props = defineProps<{
       v-for="(_, at) in props.places"
       :key="at"
       class="weft-zstack"
-      :style="{ 'width': '28px', 'height': '5px', 'background': 'var(--weft-color-accent)' }"
+      :style="{ 'width': '28px', 'flex': 'none', 'height': '5px', 'background': 'var(--weft-color-accent)' }"
     >
       <div class="weft-spacer" />
     </div>
