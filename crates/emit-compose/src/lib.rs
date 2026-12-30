@@ -247,19 +247,19 @@ impl Compose {
     fn beat_on(w: &mut Writer, name: &str, said: &str, span: &str) {
         let beat = format!("{name}Beat");
         let was = format!("{name}Was");
+        let still = format!("{name}Still");
         w.line(format!("val {beat} = remember {{ Animatable(0f) }}"));
         w.line(format!(
             "var {was} by remember {{ mutableStateOf({said}) }}"
         ));
+        // What the reader asked for is read where a composable may read it, not inside the effect
+        // that runs the beat: the effect is a coroutine, and nothing composable may be read there.
+        w.line(format!("val {still} = weftStillPreferred"));
         w.block(format!("LaunchedEffect({said}) {{"), "}", |w| {
-            w.block(
-                format!("if ({said} && !{was} && !weftStillPreferred) {{"),
-                "}",
-                |w| {
-                    w.line(format!("{beat}.snapTo(0f)"));
-                    w.line(format!("{beat}.animateTo(1f, tween(({span}).toInt()))"));
-                },
-            );
+            w.block(format!("if ({said} && !{was} && !{still}) {{"), "}", |w| {
+                w.line(format!("{beat}.snapTo(0f)"));
+                w.line(format!("{beat}.animateTo(1f, tween(({span}).toInt()))"));
+            });
             w.line(format!("{was} = {said}"));
         });
         w.line(format!("val {name} = {beat}.value.toDouble()"));

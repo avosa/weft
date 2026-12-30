@@ -33,8 +33,9 @@ fun Becoming(
 ) {
     val poppedBeat = remember { Animatable(0f) }
     var poppedWas by remember { mutableStateOf(over) }
+    val poppedStill = weftStillPreferred
     LaunchedEffect(over) {
-        if (over && !poppedWas && !weftStillPreferred) {
+        if (over && !poppedWas && !poppedStill) {
             poppedBeat.snapTo(0f)
             poppedBeat.animateTo(1f, tween((WeftDuration.quick).toInt()))
         }
