@@ -48,3 +48,24 @@ fun animateFloatAsState(
 
 /** How long a repeating animation waits before its first turn. */
 class StartOffset(val offsetMillis: Int = 0)
+
+/**
+ * A value run by hand rather than by a spec, which is what a beat waiting on something becoming
+ * true is made of: nothing a spec can say tells becoming true from going false, so the beat is
+ * snapped back and run from where it is.
+ */
+class Animatable<T, V>(initialValue: T) {
+    var value: T = initialValue
+        private set
+
+    suspend fun snapTo(targetValue: T) {
+        value = targetValue
+    }
+
+    suspend fun animateTo(targetValue: T, animationSpec: FiniteAnimationSpec<T> = tween()) {
+        value = targetValue
+    }
+}
+
+/** The float an animation runs by hand holds, which is the one Weft writes. */
+fun Animatable(initialValue: Float): Animatable<Float, Float> = Animatable<Float, Float>(initialValue)

@@ -586,10 +586,12 @@ fn turning(
             .at(path, span, "here")
             .help("write `weftLoop(WeftDuration.settle)`")));
     };
-    // The second argument is either how long it waits, or how far into its own turn it starts as
-    // a share of that turn; the label says which.
+    // The second argument is how long it waits, how far into its own turn it starts as a share of
+    // that turn, or what has to become true for it to run at all; the label says which.
     let second = given.get(1).copied();
-    let shared = second.is_some_and(|node| node.text().trim_start().starts_with("share"));
+    let said = second.map(|node| node.text().trim_start().to_owned());
+    let labelled = |word: &str| said.as_deref().is_some_and(|text| text.starts_with(word));
+    let (shared, waits_on) = (labelled("share"), labelled("on"));
     let read_second = match second {
         Some(node) => match expr::read(node, scope, path) {
             Ok(value) => Some(Box::new(value)),
@@ -597,10 +599,10 @@ fn turning(
         },
         None => None,
     };
-    let (after, share) = if shared {
-        (None, read_second)
-    } else {
-        (read_second, None)
+    let (after, share, on) = match (shared, waits_on) {
+        (true, _) => (None, read_second, None),
+        (_, true) => (None, None, read_second),
+        _ => (read_second, None, None),
     };
     Some(
         expr::read(argument, scope, path).map(|duration| Expr::Turn {
@@ -608,6 +610,7 @@ fn turning(
             turning: which,
             after,
             share,
+            on,
             span,
         }),
     )

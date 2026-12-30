@@ -402,6 +402,7 @@ impl SwiftUi {
                     turning,
                     after,
                     share,
+                    on,
                     ..
                 } = &state.initial
                 else {
@@ -428,8 +429,19 @@ impl SwiftUi {
                     ));
                     continue;
                 }
-                w.block(".onAppear {", "}", |w| {
+                // A beat that names something runs each time that becomes true, and at no other
+                // moment: not while it stays true, and not on arrival with it already true. A
+                // beat that names nothing runs as the component arrives.
+                let opening = match on {
+                    Some(on) => format!(".onChange(of: {}) {{ was, now in", expr::write(on)),
+                    None => ".onAppear {".to_owned(),
+                };
+                w.block(opening, "}", |w| {
                     w.line("guard !weftStillPreferred else { return }");
+                    if on.is_some() {
+                        w.line("guard now, !was else { return }");
+                        w.line(format!("{} = 0", state.name));
+                    }
                     wrap::block(
                         w,
                         &format!(

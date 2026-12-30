@@ -190,6 +190,17 @@ They are three different things to watch: fading out and snapping back reads as 
 than breathing, and a pop that repeats is not a pop. So which one it is belongs to the component
 rather than to the platform.
 
+A beat that runs once can wait on something instead of on arriving. It then runs each time that
+becomes true and at no other moment: not while it stays true, not when it goes false, and not on
+arriving with it already true. A gauge that pops the moment a caption runs past its limit is
+exactly this — arriving is not what happened, a reader typed one letter too many.
+
+```vue
+<script setup lang="ts">
+const popped = weftOnce(duration.quick, { on: over })
+</script>
+```
+
 ```vue
 <script setup lang="ts">
 const breath = weftSway(duration.quick)

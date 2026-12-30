@@ -447,6 +447,15 @@ pub enum Expr {
         /// and a duration is never multiplied where only two of the three could do it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         share: Option<Box<Expr>>,
+        /// What it runs on: what has to become true, where it waits on something at all.
+        ///
+        /// A beat that names nothing runs when the component arrives. A beat that names something
+        /// runs each time that becomes true and at no other moment: not while it stays true, not
+        /// when it goes false, and not when the component arrives with it already true. A gauge
+        /// that pops the moment a caption runs past its limit is exactly this, and without it a
+        /// component could only say "when I arrive" and then not say the one thing it meant.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on: Option<Box<Expr>>,
         /// Where it was written.
         #[serde(default, skip_serializing_if = "is_zero")]
         span: Span,

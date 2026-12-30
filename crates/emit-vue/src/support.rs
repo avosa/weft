@@ -225,7 +225,7 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
         w.line(line);
     }
     w.blank();
-    w.line("import { onMounted, onUnmounted, ref, type Ref } from 'vue'");
+    w.line("import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'");
     w.blank();
     classes(&mut w);
     picker(&mut w);
@@ -271,7 +271,8 @@ fn turning(w: &mut Writer) {
     );
     w.block(
         "export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | \
-         'once' = 'over', after: string | number = 0, share = 0): Ref<number> {",
+         'once' = 'over', after: string | number = 0, share = 0, when?: () => boolean): \
+         Ref<number> {",
         "}",
         |w| {
             w.line("const turn = ref(0)");
@@ -311,6 +312,18 @@ fn turning(w: &mut Writer) {
                     "length = Math.max(typeof duration === 'number' ? duration * 1000 : \
                      weftMilliseconds(duration), 1)",
                 );
+                // A beat that waits on something runs each time that becomes true, and at no
+                // other moment: not while it stays true, not when it goes false, and not on
+                // mounting with it already true.
+                w.block("if (when !== undefined) {", "}", |w| {
+                    w.block("watch(when, (now, was) => {", "})", |w| {
+                        w.line("if (!now || was) return");
+                        w.line("started = 0");
+                        w.line("turn.value = 0");
+                        w.line("if (frame === 0) frame = requestAnimationFrame(step)");
+                    });
+                    w.line("return");
+                });
                 // Five bars breathing in lockstep read as one bar; started a moment apart they
                 // read as sound.
                 w.line(

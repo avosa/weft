@@ -2,7 +2,7 @@
 // Source: weft.config
 // Weft IR 1. Run `weft build` to regenerate.
 
-import { onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 
 /** The five width classes, smallest first. */
 export const weftWidthClasses = ['compact', 'medium', 'expanded', 'large', 'xlarge'] as const
@@ -133,7 +133,7 @@ function weftMilliseconds(written: string): number {
 }
 
 /** A number going from 0 to 1 over the given time, again and again, or out and back again where it is told to come back the way it went. It stays at 0 for somebody who asked for less movement. */
-export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | 'once' = 'over', after: string | number = 0, share = 0): Ref<number> {
+export function useWeftLoop(duration: string | number, turning: 'over' | 'back' | 'once' = 'over', after: string | number = 0, share = 0, when?: () => boolean): Ref<number> {
   const turn = ref(0)
   let frame = 0
   let started = 0
@@ -163,6 +163,15 @@ export function useWeftLoop(duration: string | number, turning: 'over' | 'back' 
   onMounted(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     length = Math.max(typeof duration === 'number' ? duration * 1000 : weftMilliseconds(duration), 1)
+    if (when !== undefined) {
+      watch(when, (now, was) => {
+        if (!now || was) return
+        started = 0
+        turn.value = 0
+        if (frame === 0) frame = requestAnimationFrame(step)
+      })
+      return
+    }
     waited = typeof after === 'number' ? after * 1000 : weftMilliseconds(after)
     if (share !== 0) waited = length * share
     frame = requestAnimationFrame(step)

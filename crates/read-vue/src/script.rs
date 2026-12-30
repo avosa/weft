@@ -525,13 +525,15 @@ fn read_loop(
             return;
         }
     };
-    // After how long one turn takes comes how long it waits before the first one, or how far into
-    // its own turn it starts as a share of that turn. TypeScript has no argument labels, so a share
-    // is written as the one thing it could be: `weftLoop(duration.ripple, { share: 0.33 })`.
+    // After how long one turn takes comes how long it waits before the first one, how far into its
+    // own turn it starts as a share of that turn, or what has to become true for it to run at all.
+    // TypeScript has no argument labels, so each of the latter two is written as the one thing it
+    // could be: `weftLoop(duration.ripple, { share: 0.33 })`, `weftOnce(duration.quick, { when: over })`.
     let mut after = None;
     let mut share = None;
+    let mut on = None;
     if let Some(held) = call.arguments.get(1).and_then(|a| a.as_expression()) {
-        let shared = match held {
+        let named = |word: &str| match held {
             ast::Expression::ObjectExpression(object) => {
                 object
                     .properties
@@ -541,7 +543,7 @@ fn read_loop(
                             if one
                                 .key
                                 .static_name()
-                                .is_some_and(|held| held.as_str() == Some("share")) =>
+                                .is_some_and(|held| held.as_str() == Some(word)) =>
                         {
                             Some(&one.value)
                         }
@@ -550,9 +552,10 @@ fn read_loop(
             }
             _ => None,
         };
-        let (held, into) = match shared {
-            Some(value) => (value, &mut share),
-            None => (held, &mut after),
+        let (held, into) = match (named("share"), named("on")) {
+            (Some(value), _) => (value, &mut share),
+            (_, Some(value)) => (value, &mut on),
+            _ => (held, &mut after),
         };
         match expr::lower_parsed(held, "", span, &script.scope, path) {
             Ok(value) => *into = Some(Box::new(value)),
@@ -575,6 +578,7 @@ fn read_loop(
             turning,
             after,
             share,
+            on,
             span,
         },
         span,

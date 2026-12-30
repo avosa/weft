@@ -240,6 +240,31 @@ impl Compose {
     }
 
     /// Local state and derived values.
+    /// A beat that runs each time something becomes true, and at no other moment: not while it
+    /// stays true, not when it goes false, and not on the first composition with it already true,
+    /// which is why what it was last is remembered. Nothing the platform offers can tell becoming
+    /// true from going false, so the beat is run by hand.
+    fn beat_on(w: &mut Writer, name: &str, said: &str, span: &str) {
+        let beat = format!("{name}Beat");
+        let was = format!("{name}Was");
+        w.line(format!("val {beat} = remember {{ Animatable(0f) }}"));
+        w.line(format!(
+            "var {was} by remember {{ mutableStateOf({said}) }}"
+        ));
+        w.block(format!("LaunchedEffect({said}) {{"), "}", |w| {
+            w.block(
+                format!("if ({said} && !{was} && !weftStillPreferred) {{"),
+                "}",
+                |w| {
+                    w.line(format!("{beat}.snapTo(0f)"));
+                    w.line(format!("{beat}.animateTo(1f, tween(({span}).toInt()))"));
+                },
+            );
+            w.line(format!("{was} = {said}"));
+        });
+        w.line(format!("val {name} = {beat}.value.toDouble()"));
+    }
+
     fn state(w: &mut Writer, component: &Component) {
         for state in &component.state {
             // A value that keeps turning is Compose's own endless transition, which hands back
@@ -250,6 +275,7 @@ impl Compose {
                 turning,
                 after,
                 share,
+                on,
                 ..
             } = &state.initial
             {
@@ -263,6 +289,10 @@ impl Compose {
                 });
                 // A value that goes once is an ordinary animation settling at its end; one that
                 // keeps going is the endless transition, restarting or reversing.
+                if let Some(on) = on {
+                    Self::beat_on(w, &state.name, &expr::write(on), &span);
+                    continue;
+                }
                 if *turning == ir::Turning::Once {
                     w.line(format!("val {} = animateFloatAsState(", state.name));
                     w.indented(|w| {
@@ -644,7 +674,9 @@ const MOTION_IMPORTS: [&str; 5] = [
 ];
 
 /// What each way of turning brings with it, for a component that keeps a value moving. A value
-/// that goes once is an ordinary animation; one that keeps going is the endless transition.
+/// that goes once is an ordinary animation; one that keeps going is the endless transition; and
+/// one that waits on something becoming true is run by hand, because nothing else can tell
+/// becoming true from going false.
 fn turning_imports(component: &Component) -> Vec<&'static str> {
     let ways: Vec<ir::Turning> = component
         .state
@@ -654,7 +686,20 @@ fn turning_imports(component: &Component) -> Vec<&'static str> {
             _ => None,
         })
         .collect();
+    let waits = component
+        .state
+        .iter()
+        .any(|state| matches!(&state.initial, ir::Expr::Turn { on: Some(_), .. }));
     let mut out = Vec::new();
+    if waits {
+        out.push("androidx.compose.animation.core.Animatable");
+        out.push("androidx.compose.animation.core.tween");
+        out.push("androidx.compose.runtime.LaunchedEffect");
+        out.push("androidx.compose.runtime.getValue");
+        out.push("androidx.compose.runtime.mutableStateOf");
+        out.push("androidx.compose.runtime.remember");
+        out.push("androidx.compose.runtime.setValue");
+    }
     if ways.contains(&ir::Turning::Once) {
         out.push("androidx.compose.animation.core.animateFloatAsState");
         out.push("androidx.compose.animation.core.tween");
