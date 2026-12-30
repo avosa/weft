@@ -76,7 +76,14 @@ fn containers(w: &mut Writer) {
     w.line("}");
     w.blank();
     w.line(".weft-zstack > * {");
-    w.indented(|w| w.line("grid-area: weft;"));
+    w.indented(|w| {
+        w.line("grid-area: weft;");
+        // Layers paint in the order they were written. A turned or nudged layer is positioned
+        // by the browser's own rules and painted above every plain one whatever the order, so
+        // two cards fanned behind a front card painted over its words; positioning every layer
+        // puts them all in the one order.
+        w.line("position: relative;");
+    });
     w.line("}");
     w.blank();
 
