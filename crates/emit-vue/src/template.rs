@@ -896,12 +896,22 @@ impl Template<'_> {
                 Width::Max { limit } => {
                     vec![format!("'max-height': '{}px'", emit::number(*limit))]
                 }
+                // A stated height is that height; down a column a flex item gives it up unless it
+                // is told not to.
                 Width::Fixed { value } => {
-                    vec![format!("'height': '{}px'", emit::number(*value))]
+                    let mut out = vec![format!("'height': '{}px'", emit::number(*value))];
+                    if within == Within::Column {
+                        out.push("'flex': 'none'".to_owned());
+                    }
+                    out
                 }
                 // Worked out as the page draws, so the pixels are joined on at that point.
                 Width::Given { value } => {
-                    vec![format!("'height': {}", self.given(value))]
+                    let mut out = vec![format!("'height': {}", self.given(value))];
+                    if within == Within::Column {
+                        out.push("'flex': 'none'".to_owned());
+                    }
+                    out
                 }
                 Width::GivenMax { value } => {
                     vec![format!("'max-height': {}", self.given(value))]
@@ -945,11 +955,22 @@ impl Template<'_> {
                         format!("'max-width': {}", self.given(value)),
                     ]
                 }
+                // A stated width is that width. Along a row a flex item shrinks below what it was
+                // given unless it is told not to, which is how a three-point rule beside a
+                // paragraph came out as nothing at all.
                 Width::Fixed { value } => {
-                    vec![format!("'width': '{}px'", emit::number(*value))]
+                    let mut out = vec![format!("'width': '{}px'", emit::number(*value))];
+                    if within == Within::Row {
+                        out.push("'flex': 'none'".to_owned());
+                    }
+                    out
                 }
                 Width::Given { value } => {
-                    vec![format!("'width': {}", self.given(value))]
+                    let mut out = vec![format!("'width': {}", self.given(value))];
+                    if within == Within::Row {
+                        out.push("'flex': 'none'".to_owned());
+                    }
+                    out
                 }
             },
             _ => Vec::new(),
