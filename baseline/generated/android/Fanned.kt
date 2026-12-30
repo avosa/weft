@@ -38,12 +38,12 @@ fun Fanned(
     Box(modifier = modifier.width(88.dp).height(88.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
+                .rotate(-9f)
+                .offset(x = -10.dp, y = -6.dp)
                 .width(88.dp)
                 .height(88.dp)
                 .clip(RoundedCornerShape(WeftRadius.lg))
-                .background(WeftColor.surfaceRaised)
-                .rotate(-9f)
-                .offset(x = -10.dp, y = -6.dp),
+                .background(WeftColor.surfaceRaised),
             contentAlignment = Alignment.Center,
         ) {
             Spacer(Modifier.fillMaxSize())
@@ -54,16 +54,16 @@ fun Fanned(
             color = WeftColor.onAccent,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .width(88.dp)
-                .height(88.dp)
-                .clip(RoundedCornerShape(WeftRadius.lg))
-                .background(WeftColor.accent)
                 .shadow(
                     elevation = 11.dp,
                     shape = RoundedCornerShape(WeftRadius.lg),
                     ambientColor = WeftColor.accent,
                     spotColor = WeftColor.accent,
                 )
+                .width(88.dp)
+                .height(88.dp)
+                .clip(RoundedCornerShape(WeftRadius.lg))
+                .background(WeftColor.accent)
                 .wrapContentHeight(Alignment.CenterVertically),
         )
     }
