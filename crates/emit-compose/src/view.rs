@@ -1256,13 +1256,16 @@ fn broken(part: &str) -> String {
     if arguments.len() < 2 {
         return part.to_owned();
     }
+    // One step in from the link, and the close level with it. The writer indents every line of
+    // what it is given by where it already is, so what is added here is the step and not the
+    // whole depth: adding the depth here too put the arguments two steps in and the close one.
     let mut out = part[..=open].to_owned();
     for argument in &arguments {
-        out.push_str("\n        ");
+        out.push_str("\n    ");
         out.push_str(argument);
         out.push(',');
     }
-    out.push_str("\n    )");
+    out.push_str("\n)");
     out.push_str(&part[close + 1..]);
     out
 }

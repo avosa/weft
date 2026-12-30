@@ -95,10 +95,10 @@ fun Gallery(
                     modifier = Modifier
                         .semantics { contentDescription = "Pick"; onClick(label = "Shows the detail", action = null) }
                         .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { onPick() },
-                            ),
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onPick() },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Pick", style = WeftType.body, color = WeftColor.accent)

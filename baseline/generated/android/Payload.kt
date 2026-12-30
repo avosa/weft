@@ -39,10 +39,10 @@ fun Payload(
                 modifier = Modifier
                     .semantics { contentDescription = "Leave and clear" }
                     .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onLeave(true) },
-                        ),
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onLeave(true) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Leave and clear", style = WeftType.body, color = WeftColor.accent)
@@ -51,10 +51,10 @@ fun Payload(
                 modifier = Modifier
                     .semantics { contentDescription = "Leave" }
                     .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onLeave(false) },
-                        ),
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onLeave(false) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Leave", style = WeftType.body, color = WeftColor.inkMuted)

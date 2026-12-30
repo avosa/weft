@@ -55,11 +55,11 @@ fun Fanned(
                 .background(WeftColor.accent)
                 .clip(RoundedCornerShape(WeftRadius.lg))
                 .shadow(
-                        elevation = 11.dp,
-                        shape = RoundedCornerShape(WeftRadius.lg),
-                        ambientColor = WeftColor.accent,
-                        spotColor = WeftColor.accent,
-                    ),
+                    elevation = 11.dp,
+                    shape = RoundedCornerShape(WeftRadius.lg),
+                    ambientColor = WeftColor.accent,
+                    spotColor = WeftColor.accent,
+                ),
         )
     }
 }

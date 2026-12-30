@@ -46,10 +46,10 @@ fun Greeting(
                 modifier = Modifier
                     .semantics { contentDescription = "Open" }
                     .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onOpen() },
-                        ),
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onOpen() },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Open", style = WeftType.headline, color = WeftColor.accent)

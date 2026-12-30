@@ -56,10 +56,10 @@ fun Signature(
             modifier = Modifier
                 .semantics { contentDescription = "Toggle" }
                 .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { expanded = !expanded },
-                    ),
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { expanded = !expanded },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text("More", style = WeftType.body, color = WeftColor.accent)
@@ -68,10 +68,10 @@ fun Signature(
             modifier = Modifier
                 .semantics { contentDescription = "Close" }
                 .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { onClose() },
-                    ),
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { onClose() },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text("Close", style = WeftType.body, color = WeftColor.accent)

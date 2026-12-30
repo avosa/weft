@@ -52,10 +52,10 @@ fun Roster(
                     modifier = Modifier
                         .semantics { contentDescription = name }
                         .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { onPick(name) },
-                            ),
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onPick(name) },
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("$name", style = WeftType.body, color = WeftColor.ink)
@@ -66,10 +66,10 @@ fun Roster(
             modifier = Modifier
                 .semantics { contentDescription = "Toggle" }
                 .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { expanded = !expanded },
-                    ),
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { expanded = !expanded },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text("More", style = WeftType.body, color = WeftColor.accent)
