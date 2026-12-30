@@ -217,9 +217,18 @@ impl Compose {
                 ignoring(event.params.len())
             ));
         }
-        // Every composable takes a modifier, because positioning one is the caller's to do and
-        // Compose has no other way to say it.
-        out.push("modifier: Modifier = Modifier".to_owned());
+        let slots = component.slot_names();
+        // Several named slots and nothing nameless: a trailing block would land on whichever
+        // slot happened to be declared last, silently, and a caller writing one means the main
+        // content. So nothing is trailing — the modifier closes the list and a trailing block is
+        // a compile error, which makes the caller name the slot. An application once put its
+        // whole shell into a side column a phone never draws this way.
+        let closes_with_modifier = slots.len() > 1 && !component.takes_content();
+        if !closes_with_modifier {
+            // Every composable takes a modifier, because positioning one is the caller's to do
+            // and Compose has no other way to say it.
+            out.push("modifier: Modifier = Modifier".to_owned());
+        }
         // The children a caller passes go last, so a call site writes them as a trailing block.
         // A component can take both: a pile names its mark and fills a slot per face, so the
         // nameless one is declared beside the named ones rather than instead of them.
@@ -231,10 +240,13 @@ impl Compose {
                 out.push("content: @Composable () -> Unit = {}".to_owned());
             }
         }
-        // One block per named slot, so the last of them is still a trailing block and the rest
-        // are filled by name.
-        for name in &component.slot_names() {
+        // One block per named slot. With one slot it is the trailing block; with several, every
+        // one is filled by name.
+        for name in &slots {
             out.push(format!("{name}: @Composable () -> Unit = {{}}"));
+        }
+        if closes_with_modifier {
+            out.push("modifier: Modifier = Modifier".to_owned());
         }
         out
     }
@@ -780,8 +792,13 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if aligns(component, false) || has_stack(component) {
         add("androidx.compose.ui.Alignment");
     }
-    if aligns(component, true) {
+    if aligns(component, true) || sized_text(component, "width") {
         add("androidx.compose.ui.text.style.TextAlign");
+    }
+    // A text held to a stated height sits halfway down it, which is a layout modifier of its own.
+    if sized_text(component, "height") {
+        add("androidx.compose.foundation.layout.wrapContentHeight");
+        add("androidx.compose.ui.Alignment");
     }
     // A prop whose type is a design token names a Kotlin type, which needs its own import even
     // when nothing in the body names one of that kind.
@@ -1084,6 +1101,28 @@ fn covers(component: &Component) -> bool {
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
             && element.overlay.is_some()
+        {
+            found = true;
+        }
+    });
+    found
+}
+
+/// Whether any text in the tree is held to a stated measure on this axis, which is what makes it
+/// centre inside that measure the way the reference's frame does.
+fn sized_text(component: &Component, axis: &str) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.kind.primitive() == Some(ir::Primitive::Text)
+            && element.attribute(axis).is_some_and(|attribute| {
+                matches!(
+                    attribute.value.base(),
+                    Some(ir::Value::Width {
+                        width: ir::Width::Fixed { .. } | ir::Width::Given { .. }
+                    })
+                )
+            })
         {
             found = true;
         }

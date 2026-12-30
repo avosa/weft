@@ -32,7 +32,10 @@ fun Pips(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         (0 until places).forEach { at ->
-            Box(modifier = Modifier.width(28.dp).height(5.dp).background(WeftColor.accent)) {
+            Box(
+                modifier = Modifier.width(28.dp).height(5.dp).background(WeftColor.accent),
+                contentAlignment = Alignment.Center,
+            ) {
                 Spacer(Modifier.fillMaxSize())
             }
         }

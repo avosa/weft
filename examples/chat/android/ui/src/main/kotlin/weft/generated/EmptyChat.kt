@@ -38,8 +38,8 @@ fun EmptyChat(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(WeftSpace.xl(weftWidth))
-                .background(WeftColor.surface),
+                .background(WeftColor.surface)
+                .padding(WeftSpace.xl(weftWidth)),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

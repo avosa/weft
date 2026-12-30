@@ -25,7 +25,7 @@ fun Placed(
     said: String,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.width(88.dp).height(88.dp)) {
+    Box(modifier = modifier.width(88.dp).height(88.dp), contentAlignment = Alignment.Center) {
         Welcome(name = said, modifier = Modifier.offset(x = -6.dp, y = 2.dp).alpha(0.8f))
     }
 }

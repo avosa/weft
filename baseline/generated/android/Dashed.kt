@@ -29,8 +29,8 @@ fun Dashed(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(WeftSpace.md)
             .clip(RoundedCornerShape(WeftRadius.lg))
+            .padding(WeftSpace.md)
             .weftDashedBorder(1.dp, WeftColor.border, WeftRadius.lg, 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

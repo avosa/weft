@@ -44,8 +44,8 @@ fun Turning(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(WeftColor.surface)
             .clip(RoundedCornerShape(corner))
+            .background(WeftColor.surface)
             .alpha((0.4 + phase * 0.3).toFloat()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

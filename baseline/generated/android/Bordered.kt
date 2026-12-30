@@ -26,9 +26,9 @@ fun Bordered(
 ) {
     Column(
         modifier = modifier
-            .padding(WeftSpace.md)
-            .background(WeftColor.surface)
             .clip(RoundedCornerShape(WeftRadius.lg))
+            .background(WeftColor.surface)
+            .padding(WeftSpace.md)
             .border(1.dp, WeftColor.border, RoundedCornerShape(WeftRadius.lg)),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
         horizontalAlignment = Alignment.CenterHorizontally,

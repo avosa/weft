@@ -415,7 +415,32 @@ impl View<'_> {
                 }
             ));
         }
-        arguments.extend(modifier.to_vec());
+        // A frame centres what it holds on the reference, and a text in Compose starts at the top
+        // left of its box: held to a stated width its lines centre, and held to a stated height
+        // it sits halfway down. Lettering on a logo drawn in a corner of its own screen is what
+        // this was without.
+        let sized = |name: &str| {
+            element.attribute(name).is_some_and(|attribute| {
+                matches!(
+                    attribute.value.base(),
+                    Some(Value::Width {
+                        width: Width::Fixed { .. } | Width::Given { .. }
+                    })
+                )
+            })
+        };
+        if sized("width") && element.attribute("align").is_none() {
+            arguments.push("textAlign = TextAlign.Center".to_owned());
+        }
+        let mut modifier = modifier.to_vec();
+        if sized("height")
+            && let Some(part) = modifier
+                .iter_mut()
+                .find(|part| part.starts_with("modifier = "))
+        {
+            part.push_str(".wrapContentHeight(Alignment.CenterVertically)");
+        }
+        arguments.extend(modifier);
         Self::call(w, "Text", &arguments);
     }
 
@@ -646,7 +671,7 @@ impl View<'_> {
                 .or(element.attribute("corner-radius"))
                 .map_or_else(
                     || "RectangleShape".to_owned(),
-                    |radius| format!("RoundedCornerShape({})", self.value(radius)),
+                    |radius| format!("RoundedCornerShape({})", self.radius(radius)),
                 );
             let spread = element
                 .attribute("shadow-radius")
@@ -695,6 +720,12 @@ impl View<'_> {
                 }
                 Primitive::HStack => {
                     arguments.push("verticalAlignment = Alignment.CenterVertically".to_owned());
+                }
+                // A stack of layers centres them, which is what it does on the reference; left
+                // to a box's own default every layer sat in the top left corner of the box it was
+                // given, so a mark on a disc was a mark in the corner of a disc.
+                Primitive::ZStack => {
+                    arguments.push("contentAlignment = Alignment.Center".to_owned());
                 }
                 _ => {}
             }
@@ -866,15 +897,20 @@ impl View<'_> {
         if let Some(share) = element.attribute("height-share") {
             parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
         }
-        parts.extend(self.padding_parts(element));
-        if let Some(background) = element.attribute("background") {
-            parts.push(format!(".background({})", self.fill(background)));
-        }
+        // The order the reference reads these in is the order a modifier wraps what came before
+        // it: a clip shapes the ground under it, and a ground sits behind the padding. Compose
+        // applies a modifier to what comes after it, so the same meaning is written the other way
+        // round — the clip first, so it cuts the ground; the ground next, so the padding sits
+        // inside it. Written in the reference's order, a disc came out a square with a round
+        // picture in it.
         if let Some(radius) = element
             .attribute("radius")
             .or(element.attribute("corner-radius"))
         {
-            parts.push(format!(".clip(RoundedCornerShape({}))", self.value(radius)));
+            parts.push(format!(
+                ".clip(RoundedCornerShape({}))",
+                self.radius(radius)
+            ));
         }
         // Rounded at one end only, which is the shape of a panel rising from an edge: the corners
         // it meets the screen at stay square, because a corner there would show the screen through.
@@ -883,13 +919,17 @@ impl View<'_> {
             ("radius-bottom", ["bottomStart", "bottomEnd"]),
         ] {
             if let Some(radius) = element.attribute(name) {
-                let held = self.value(radius);
+                let held = self.radius(radius);
                 parts.push(format!(
                     ".clip(RoundedCornerShape({} = {held}, {} = {held}))",
                     ends[0], ends[1]
                 ));
             }
         }
+        if let Some(background) = element.attribute("background") {
+            parts.push(format!(".background({})", self.fill(background)));
+        }
+        parts.extend(self.padding_parts(element));
         // A hairline in the same shape the corners have, so a rounded card gets a rounded edge.
         if let Some(border) = element.attribute("border") {
             let width = element
@@ -900,7 +940,7 @@ impl View<'_> {
                 .or(element.attribute("corner-radius"))
                 .map_or_else(
                     || "RectangleShape".to_owned(),
-                    |radius| format!("RoundedCornerShape({})", self.value(radius)),
+                    |radius| format!("RoundedCornerShape({})", self.radius(radius)),
                 );
             // An edge drawn in dashes is drawn rather than set, which the support file holds.
             if let Some(dash) = element.attribute("border-dash") {
@@ -1134,6 +1174,18 @@ impl View<'_> {
     /// between letters scale with the reader's type size, which is what `sp` means.
     fn text_length(&self, attribute: &Attribute) -> String {
         self.measured(attribute, "sp")
+    }
+
+    /// A corner radius. A bare number is points on every other platform and a percentage here,
+    /// where `RoundedCornerShape(6)` is six per cent of the side: a set drawn twenty-one tall came
+    /// out square-cornered. A number is written in dp; a token or an expression already is one.
+    fn radius(&self, attribute: &Attribute) -> String {
+        let written = self.value(attribute);
+        if written.parse::<f64>().is_ok() {
+            format!("{written}.dp")
+        } else {
+            written
+        }
     }
 
     /// One value, whatever kind it is.

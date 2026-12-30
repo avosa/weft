@@ -53,6 +53,8 @@ fun Modifier.width(value: Dp): Modifier = this
 fun Modifier.widthIn(max: Dp): Modifier = this
 
 fun Modifier.height(value: Dp): Modifier = this
+fun Modifier.wrapContentHeight(align: Any? = null): Modifier = this
+fun Modifier.wrapContentWidth(align: Any? = null): Modifier = this
 
 fun Modifier.heightIn(min: Dp = Dp(0f), max: Dp = Dp(Float.MAX_VALUE)): Modifier = this
 

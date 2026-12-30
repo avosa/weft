@@ -16,9 +16,9 @@ import androidx.compose.ui.tooling.preview.Preview
 @Composable
 fun Named(
     title: String,
-    modifier: Modifier = Modifier,
     mark: @Composable () -> Unit = {},
     trailing: @Composable () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
