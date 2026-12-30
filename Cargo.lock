@@ -964,6 +964,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "render"
+version = "0.0.0"
+dependencies = [
+ "diag",
+ "ir",
+ "layout",
+ "preview",
+ "serde",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
