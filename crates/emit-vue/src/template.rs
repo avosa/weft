@@ -845,6 +845,23 @@ impl Template<'_> {
         (Self::said_once(style), attributes)
     }
 
+    /// Whether a row or column was given a measure along its own axis and no word on where its
+    /// content sits: it then centres its children in that measure, as the dialect's stack does.
+    fn measured_along(element: &Element) -> bool {
+        let name = match element.kind.primitive() {
+            Some(Primitive::HStack) => "width",
+            Some(Primitive::VStack) => "height",
+            _ => return false,
+        };
+        element.attribute("frame-align").is_none()
+            && element.attribute(name).is_some_and(|attribute| {
+                !matches!(
+                    attribute.value.base(),
+                    Some(Value::Width { width: Width::Fit })
+                )
+            })
+    }
+
     /// The last words on a box: a sized text is centred, and a fill reaches up through what
     /// holds it. A button is the box a row lays out, not the label inside it, and a stack that
     /// holds something filling is as wide as the room it is given, as it is on every other
@@ -854,6 +871,9 @@ impl Template<'_> {
     /// one stays the size of what it is handed, as a button does.
     fn fill_upward(&self, element: &Element, within: Within, style: &mut Vec<String>) {
         Self::centre_sized_text(element, style);
+        if Self::measured_along(element) {
+            style.push("'justify-content': 'center'".to_owned());
+        }
         let holder = matches!(
             element.kind.primitive(),
             Some(Primitive::Button | Primitive::HStack | Primitive::VStack | Primitive::ZStack)

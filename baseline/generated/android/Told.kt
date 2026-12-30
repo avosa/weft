@@ -33,6 +33,7 @@ fun Told(
             .height((tall).dp)
             .clip(RoundedCornerShape(WeftRadius.pill))
             .background(WeftColor.accent),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))

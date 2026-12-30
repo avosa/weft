@@ -19,7 +19,8 @@ const out = useWeftLoop('var(--weft-duration-settle)', 'over', 0, 0.33)
       'background': 'var(--weft-color-accent)',
       'border-radius': 'var(--weft-radius-pill)',
       'opacity': 1 - out,
-      'transform': `scale(${1 + out * 2.4})`
+      'transform': `scale(${1 + out * 2.4})`,
+      'justify-content': 'center'
     }"
   >
     <div class="weft-spacer" />

@@ -10,7 +10,8 @@
       'width': '100%',
       'height': '200px',
       'background': 'var(--weft-color-ink)',
-      'border-radius': `${'var(--weft-radius-lg)'} ${'var(--weft-radius-lg)'} 0 0`
+      'border-radius': `${'var(--weft-radius-lg)'} ${'var(--weft-radius-lg)'} 0 0`,
+      'justify-content': 'center'
     }"
   >
     <div class="weft-spacer" />

@@ -56,7 +56,10 @@ fun ConversationRow(
                     .padding(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth)))
                     .border(1.dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md)),
                 horizontalArrangement = Arrangement
-                    .spacedBy(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth))),
+                    .spacedBy(
+                        weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth)),
+                        Alignment.CenterHorizontally,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ChatAvatar(url = conversation.avatarUrl, size = "medium")
@@ -67,7 +70,8 @@ fun ConversationRow(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
+                        horizontalArrangement = Arrangement
+                            .spacedBy(WeftSpace.sm, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(

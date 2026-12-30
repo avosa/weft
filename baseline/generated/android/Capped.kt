@@ -31,6 +31,7 @@ fun Capped(
             .fillMaxWidth()
             .heightIn(max = (screen * cap).dp)
             .background(WeftColor.ink),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))

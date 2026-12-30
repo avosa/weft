@@ -686,6 +686,22 @@ impl View<'_> {
     }
 
     /// A column, a row or a box, with the arrangement its spacing asks for.
+    /// Whether the stack was given a measure along its own axis: a width for a row, a height
+    /// for a column. Fitting its content is no measure.
+    fn measured_along(element: &Element, primitive: Primitive) -> bool {
+        let name = if primitive == Primitive::VStack {
+            "height"
+        } else {
+            "width"
+        };
+        element.attribute(name).is_some_and(|attribute| {
+            !matches!(
+                attribute.value.base(),
+                Some(Value::Width { width: Width::Fit })
+            )
+        })
+    }
+
     fn stack(&self, w: &mut Writer, element: &Element, primitive: Primitive, modifier: &[String]) {
         let name = match primitive {
             Primitive::VStack => "Column",
@@ -694,18 +710,31 @@ impl View<'_> {
         };
         let mut arguments = Vec::new();
         arguments.extend(modifier.to_vec());
-        if primitive != Primitive::ZStack
-            && let Some(spacing) = element.attribute("spacing")
-        {
-            let axis = if primitive == Primitive::VStack {
-                "vertical"
+        // A stack given a measure along its own axis centres its children in it, as the
+        // dialect's stack does: a row forty-two wide holding one mark holds it in the middle. A
+        // row here starts its children at the edge, so a mark on a disc sat at the disc's edge.
+        // Where the author said where the frame holds its content, that word is kept instead.
+        let centred = primitive != Primitive::ZStack
+            && element.attribute("frame-align").is_none()
+            && Self::measured_along(element, primitive);
+        if primitive != Primitive::ZStack {
+            let (axis, middle) = if primitive == Primitive::VStack {
+                ("vertical", "CenterVertically")
             } else {
-                "horizontal"
+                ("horizontal", "CenterHorizontally")
             };
-            arguments.push(format!(
-                "{axis}Arrangement = Arrangement.spacedBy({})",
-                self.length(spacing)
-            ));
+            match (element.attribute("spacing"), centred) {
+                (Some(spacing), true) => arguments.push(format!(
+                    "{axis}Arrangement = Arrangement.spacedBy({}, Alignment.{middle})",
+                    self.length(spacing)
+                )),
+                (Some(spacing), false) => arguments.push(format!(
+                    "{axis}Arrangement = Arrangement.spacedBy({})",
+                    self.length(spacing)
+                )),
+                (None, true) => arguments.push(format!("{axis}Arrangement = Arrangement.Center")),
+                (None, false) => {}
+            }
         }
         // A stack that says nothing about where its children sit across its axis is centred:
         // that is what the dialect's own stack means, and it is the one thing the two platforms

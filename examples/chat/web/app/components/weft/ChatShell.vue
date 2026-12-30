@@ -47,7 +47,8 @@ const weftWindowWidth = useWeftWindowWidth()
       'gap': 'var(--weft-space-lg)',
       'padding': 'var(--weft-space-xl)',
       'background': 'var(--weft-color-surface)',
-      'width': '100%'
+      'width': '100%',
+      'justify-content': 'center'
     }"
   >
     <div class="weft-vstack" :style="{ 'gap': 'var(--weft-space-sm)', 'width': '100%', 'max-width': '320px' }">

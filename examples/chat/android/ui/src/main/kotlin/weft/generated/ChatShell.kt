@@ -66,7 +66,8 @@ fun ChatShell(
                             .fillMaxWidth()
                             .background(WeftColor.surface)
                             .padding(WeftSpace.xl(weftWidth)),
-                        horizontalArrangement = Arrangement.spacedBy(WeftSpace.lg(weftWidth)),
+                        horizontalArrangement = Arrangement
+                            .spacedBy(WeftSpace.lg(weftWidth), Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(
