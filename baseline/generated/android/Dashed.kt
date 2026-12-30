@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
@@ -28,7 +29,7 @@ fun Dashed(
 ) {
     Column(
         modifier = modifier
-            .weftDashedBorder(1.dp, WeftColor.border, WeftRadius.lg, 6.dp)
+            .weftDashedBorder((1).dp, WeftColor.border, WeftRadius.lg, (6).dp)
             .clip(RoundedCornerShape(WeftRadius.lg))
             .padding(WeftSpace.md)
             .fillMaxWidth(),

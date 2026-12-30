@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +52,7 @@ fun ConversationRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md))
+                    .border((1).dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md))
                     .clip(RoundedCornerShape(WeftRadius.md))
                     .background(WeftColor.surface)
                     .padding(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth))),
