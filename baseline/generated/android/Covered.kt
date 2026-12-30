@@ -34,7 +34,7 @@ fun Covered(
 ) {
     Box(contentAlignment = Alignment.TopEnd) {
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .clip(RoundedCornerShape(WeftRadius.lg))
                 .background(WeftColor.surface)
                 .padding(WeftSpace.md),
