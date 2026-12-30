@@ -31,8 +31,8 @@ fun Told(
         modifier = modifier
             .width(3.dp)
             .height((tall).dp)
-            .background(WeftColor.accent)
-            .clip(RoundedCornerShape(WeftRadius.pill)),
+            .clip(RoundedCornerShape(WeftRadius.pill))
+            .background(WeftColor.accent),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))

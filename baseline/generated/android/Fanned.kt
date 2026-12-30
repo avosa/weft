@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
@@ -33,15 +35,16 @@ fun Fanned(
     count: String,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.width(88.dp).height(88.dp)) {
+    Box(modifier = modifier.width(88.dp).height(88.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
                 .width(88.dp)
                 .height(88.dp)
-                .background(WeftColor.surfaceRaised)
                 .clip(RoundedCornerShape(WeftRadius.lg))
+                .background(WeftColor.surfaceRaised)
                 .rotate(-9f)
                 .offset(x = -10.dp, y = -6.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Spacer(Modifier.fillMaxSize())
         }
@@ -49,17 +52,19 @@ fun Fanned(
             count,
             style = WeftType.headline.copy(fontFeatureSettings = "tnum"),
             color = WeftColor.onAccent,
+            textAlign = TextAlign.Center,
             modifier = Modifier
                 .width(88.dp)
                 .height(88.dp)
-                .background(WeftColor.accent)
                 .clip(RoundedCornerShape(WeftRadius.lg))
+                .background(WeftColor.accent)
                 .shadow(
                     elevation = 11.dp,
                     shape = RoundedCornerShape(WeftRadius.lg),
                     ambientColor = WeftColor.accent,
                     spotColor = WeftColor.accent,
-                ),
+                )
+                .wrapContentHeight(Alignment.CenterVertically),
         )
     }
 }

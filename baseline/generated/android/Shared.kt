@@ -46,8 +46,8 @@ fun Shared(
         modifier = modifier
             .width(40.dp)
             .height(40.dp)
-            .background(WeftColor.accent)
             .clip(RoundedCornerShape(WeftRadius.pill))
+            .background(WeftColor.accent)
             .scale((1.0 + out * 2.4).toFloat())
             .alpha((1.0 - out).toFloat()),
         horizontalAlignment = Alignment.CenterHorizontally,

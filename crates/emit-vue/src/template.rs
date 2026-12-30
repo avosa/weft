@@ -841,6 +841,19 @@ impl Template<'_> {
                 },
             }
         }
+        // A frame centres what it holds on the reference, and a browser starts a text at the top
+        // left of its box: held to a stated width its lines centre, and held to a stated height
+        // it sits halfway down.
+        if is_text {
+            if style.iter().any(|entry| entry.starts_with("'width': '"))
+                && element.attribute("align").is_none()
+            {
+                style.push("'text-align': 'center'".to_owned());
+            }
+            if style.iter().any(|entry| entry.starts_with("'height': '")) {
+                style.push("'align-content': 'center'".to_owned());
+            }
+        }
         (Self::said_once(style), attributes)
     }
 

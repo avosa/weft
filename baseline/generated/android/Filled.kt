@@ -34,9 +34,9 @@ fun Filled(
 ) {
     Column(
         modifier = modifier
-            .padding(WeftSpace.md)
+            .clip(RoundedCornerShape(WeftRadius.lg))
             .background(if (flat) SolidColor(WeftColor.surface) else WeftGradient.money)
-            .clip(RoundedCornerShape(WeftRadius.lg)),
+            .padding(WeftSpace.md),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

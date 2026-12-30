@@ -35,8 +35,8 @@ fun Greeting(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(WeftSpace.lg(weftWidth))
-                .background(WeftColor.surface),
+                .background(WeftColor.surface)
+                .padding(WeftSpace.lg(weftWidth)),
             verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

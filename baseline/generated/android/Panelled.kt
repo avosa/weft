@@ -30,8 +30,8 @@ fun Panelled(
         modifier = modifier
             .fillMaxWidth()
             .height(200.dp)
-            .background(WeftColor.ink)
-            .clip(RoundedCornerShape(topStart = WeftRadius.lg, topEnd = WeftRadius.lg)),
+            .clip(RoundedCornerShape(topStart = WeftRadius.lg, topEnd = WeftRadius.lg))
+            .background(WeftColor.ink),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
