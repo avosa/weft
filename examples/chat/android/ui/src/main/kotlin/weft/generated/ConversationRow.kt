@@ -64,7 +64,7 @@ fun ConversationRow(
             ) {
                 ChatAvatar(url = conversation.avatarUrl, size = "medium")
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

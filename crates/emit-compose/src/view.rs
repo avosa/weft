@@ -41,6 +41,10 @@ pub struct View<'a> {
     /// Whether what is being written sits in a box rather than a row or a column, because a box
     /// has no leftover room and so no weight to give a spacer.
     pub in_box: bool,
+    /// Whether what is being written is a row's own child, where filling across is a weight:
+    /// Compose measures a child that fills before the siblings after it, and the dialect sizes
+    /// the fixed ones first, so a filling button beside a chip left the chip no room at all.
+    pub in_row: bool,
 }
 
 impl View<'_> {
@@ -51,6 +55,11 @@ impl View<'_> {
 
     /// The same writer, one level in, saying whether that level is a box.
     fn inside_of(&self, in_box: bool) -> Self {
+        self.inside_in(in_box, false)
+    }
+
+    /// The same writer, one level in, saying whether that level is a box or a row.
+    fn inside_in(&self, in_box: bool, in_row: bool) -> Self {
         Self {
             root: false,
             adapters: self.adapters,
@@ -59,6 +68,7 @@ impl View<'_> {
             texts: self.texts,
             lengths: self.lengths,
             in_box,
+            in_row,
         }
     }
 
@@ -804,9 +814,10 @@ impl View<'_> {
         }
         Self::call_open(w, name, &arguments);
         let in_box = primitive == Primitive::ZStack;
+        let in_row = primitive == Primitive::HStack;
         w.indented(|w| {
             for child in &element.children {
-                self.inside_of(in_box).node(w, child, false);
+                self.inside_in(in_box, in_row).node(w, child, false);
             }
         });
         w.line("}");
@@ -901,9 +912,37 @@ impl View<'_> {
     }
 
     /// The one `modifier = Modifier...` argument an element needs, or nothing.
+    /// The weight a row's child takes for filling across, where it fills: its own width, or
+    /// the width of the label a button holds. A weight is measured after the siblings that
+    /// have a size of their own, which is the order the dialect lays a row out in.
+    fn row_weight(element: &Element) -> Vec<String> {
+        let filling = element.attribute("width").or_else(|| {
+            if element.kind.primitive() != Some(Primitive::Button) {
+                return None;
+            }
+            element.children.iter().find_map(|child| match child {
+                Node::Element { element: label } => label.attribute("width"),
+                _ => None,
+            })
+        });
+        match filling.and_then(|attribute| attribute.value.base()) {
+            Some(Value::Width { width: Width::Fill }) => vec![".weight(1f)".to_owned()],
+            Some(Value::Width {
+                width: Width::FillWhen { when },
+            }) => vec![format!(
+                ".then(if ({}) Modifier.weight(1f) else Modifier)",
+                expr::write(when)
+            )],
+            _ => Vec::new(),
+        }
+    }
+
     fn modifier(&self, element: &Element) -> Vec<String> {
         let mut parts: Vec<String> = Vec::new();
 
+        if self.in_row && !self.root {
+            parts.extend(Self::row_weight(element));
+        }
         if let Some(width) = element.attribute("width") {
             parts.extend(self.width_parts(width, element));
         }
