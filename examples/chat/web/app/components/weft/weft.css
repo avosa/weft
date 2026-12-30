@@ -43,6 +43,7 @@
 
 .weft-zstack > * {
   grid-area: weft;
+  position: relative;
 }
 
 .weft-scroll {
