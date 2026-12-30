@@ -598,28 +598,30 @@ fn turning(
             .at(path, span, "here")
             .help("write `val phase = weftLoop(WeftDuration.settle)`")
     })?;
-    // The second argument is either how long it waits, or how far into its own turn it starts as
-    // a share of that turn; the label says which.
+    // The second argument is how long it waits, how far into its own turn it starts as a share of
+    // that turn, or what has to become true for it to run at all; the label says which.
     let second = given.get(1).copied();
-    let shared = second.is_some_and(|node| node.text().trim_start().starts_with("share"));
+    let said = second.map(|node| node.text().trim_start().to_owned());
+    let labelled = |word: &str| said.as_deref().is_some_and(|text| text.starts_with(word));
+    let (shared, waits_on) = (labelled("share"), labelled("on"));
+    // In the component's own scope, not an empty one: what a beat waits on is a property or a
+    // value the component worked out, and an empty scope read every one of them as a name from
+    // nowhere.
     let read_second = match second {
-        Some(node) => Some(Box::new(expr::read(
-            node,
-            &read_tree::Scope::default(),
-            path,
-        )?)),
+        Some(node) => Some(Box::new(expr::read(node, scope, path)?)),
         None => None,
     };
-    let (after, share) = if shared {
-        (None, read_second)
-    } else {
-        (read_second, None)
+    let (after, share, on) = match (shared, waits_on) {
+        (true, _) => (None, read_second, None),
+        (_, true) => (None, None, read_second),
+        _ => (read_second, None, None),
     };
     expr::read(argument, scope, path).map(|duration| Expr::Turn {
         duration: Box::new(duration),
         turning: which,
         after,
         share,
+        on,
         span,
     })
 }

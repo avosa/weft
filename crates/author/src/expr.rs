@@ -146,28 +146,16 @@ pub fn write(expr: &Expr, dialect: Dialect) -> String {
             turning,
             after,
             share,
+            on,
             ..
-        } => {
-            let name = turning.written();
-            let span = write(duration, dialect);
-            match (after, share) {
-                (Some(after), _) => format!("{name}({span}, {})", write(after, dialect)),
-                // A share has no units, so each language says it the way that language labels an
-                // argument: Swift and Kotlin name it, and TypeScript, which has no labels, gives
-                // it the one shape it could be.
-                (None, Some(share)) => {
-                    let held = write(share, dialect);
-                    match dialect {
-                        Dialect::TypeScript | Dialect::TypeScriptInScript => {
-                            format!("{name}({span}, {{ share: {held} }})")
-                        }
-                        Dialect::Swift => format!("{name}({span}, share: {held})"),
-                        Dialect::Kotlin => format!("{name}({span}, share = {held})"),
-                    }
-                }
-                (None, None) => format!("{name}({span})"),
-            }
-        }
+        } => turn(
+            duration,
+            *turning,
+            after.as_deref(),
+            share.as_deref(),
+            on.as_deref(),
+            dialect,
+        ),
         Expr::Token { token, .. } => dialect.token_name(&token.written()),
         Expr::Ref {
             name,
@@ -347,5 +335,38 @@ pub fn quoted(text: &str, dialect: Dialect) -> String {
             format!("'{}'", escaped.replace('\'', "\\'"))
         }
         _ => format!("\"{}\"", escaped.replace('"', "\\\"")),
+    }
+}
+
+/// A value that moves by itself, as the component that declares it writes it.
+///
+/// After how long one turn takes comes the one thing that qualifies it: how long it waits, how far
+/// into its own turn it starts, or what it runs on. Each language labels that argument the way that
+/// language labels one, and TypeScript, which has no labels, gives it the one shape it could be.
+fn turn(
+    duration: &Expr,
+    turning: ir::Turning,
+    after: Option<&Expr>,
+    share: Option<&Expr>,
+    on: Option<&Expr>,
+    dialect: Dialect,
+) -> String {
+    let name = turning.written();
+    let span = write(duration, dialect);
+    let labelled = |word: &str, value: &Expr| {
+        let held = write(value, dialect);
+        match dialect {
+            Dialect::TypeScript | Dialect::TypeScriptInScript => {
+                format!("{name}({span}, {{ {word}: {held} }})")
+            }
+            Dialect::Swift => format!("{name}({span}, {word}: {held})"),
+            Dialect::Kotlin => format!("{name}({span}, {word} = {held})"),
+        }
+    };
+    match (after, share, on) {
+        (Some(after), _, _) => format!("{name}({span}, {})", write(after, dialect)),
+        (None, Some(share), _) => labelled("share", share),
+        (None, None, Some(on)) => labelled("on", on),
+        (None, None, None) => format!("{name}({span})"),
     }
 }
