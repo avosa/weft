@@ -118,6 +118,11 @@ fn text(w: &mut Writer) {
     w.line(".weft-text {");
     w.indented(|w| {
         w.line("display: block;");
+        // A size a component states is the whole of it, edge to edge, which is what a stated
+        // frame means on both phones. Left to itself the browser would add the space inside the
+        // edge on top of the size, and a word told to share its track would overflow it by
+        // exactly the padding.
+        w.line("box-sizing: border-box;");
         w.line("min-width: 0;");
         // A line limit is a custom property, so one rule covers every component that sets one.
         w.line("overflow-wrap: anywhere;");
@@ -176,6 +181,7 @@ fn controls(w: &mut Writer) {
 fn leaves(w: &mut Writer) {
     w.line(".weft-spacer {");
     w.indented(|w| {
+        w.line("box-sizing: border-box;");
         w.line("flex: 1 1 auto;");
         w.line("min-width: 0;");
     });
@@ -184,6 +190,7 @@ fn leaves(w: &mut Writer) {
 
     w.line(".weft-image {");
     w.indented(|w| {
+        w.line("box-sizing: border-box;");
         w.line("display: block;");
         w.line("max-width: 100%;");
         w.line("object-fit: cover;");
@@ -193,6 +200,7 @@ fn leaves(w: &mut Writer) {
 
     w.line(".weft-divider {");
     w.indented(|w| {
+        w.line("box-sizing: border-box;");
         w.line("border: 0;");
         w.line("border-top: 1px solid var(--weft-color-separator, currentColor);");
         w.line("margin: 0;");
