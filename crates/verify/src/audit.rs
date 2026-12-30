@@ -44,7 +44,7 @@ pub fn audit(scene: &Scene, laid: &Laid) -> (Vec<Finding>, Vec<Uncovered>) {
         });
     }
     if let Some(root) = scene.root.as_ref() {
-        walk(root, None, laid, &mut found, &mut uncovered);
+        walk(root, None, None, laid, &mut found, &mut uncovered);
     }
     (found, uncovered)
 }
@@ -53,16 +53,25 @@ pub fn audit(scene: &Scene, laid: &Laid) -> (Vec<Finding>, Vec<Uncovered>) {
 fn walk(
     piece: &Piece,
     within: Option<&Piece>,
+    ground: Option<Colour>,
     laid: &Laid,
     found: &mut Vec<Finding>,
     uncovered: &mut Vec<Uncovered>,
 ) {
     overflowed(piece, within, laid, found);
     reachable(piece, laid, found, uncovered);
-    readable(piece, within, found, uncovered);
+    readable(piece, ground, found, uncovered);
     named(piece, found);
+    // What is behind the next layer down: this piece's own ground where it paints one, and
+    // otherwise whatever was behind this. A reader's eye does the same — it does not stop one
+    // level up and give in.
+    let under = piece
+        .style
+        .ground
+        .filter(|paint| !paint.is_clear())
+        .or(ground);
     for child in &piece.children {
-        walk(child, Some(piece), laid, found, uncovered);
+        walk(child, Some(piece), under, laid, found, uncovered);
     }
 }
 
@@ -156,7 +165,7 @@ fn reachable(piece: &Piece, laid: &Laid, found: &mut Vec<Finding>, uncovered: &m
 /// Whether words stand out enough from what is behind them to be read.
 fn readable(
     piece: &Piece,
-    within: Option<&Piece>,
+    ground: Option<Colour>,
     found: &mut Vec<Finding>,
     uncovered: &mut Vec<Uncovered>,
 ) {
@@ -171,7 +180,12 @@ fn readable(
     };
     // What is behind the words: the nearest ground above them. Where nothing names one, there is
     // nothing to measure against and the audit says so rather than assuming a white page.
-    let Some(ground) = behind(piece, within) else {
+    let Some(ground) = piece
+        .style
+        .ground
+        .filter(|paint| !paint.is_clear())
+        .or(ground)
+    else {
         uncovered.push(Uncovered {
             what: format!("the contrast of piece {}", piece.id.as_str()),
             why: "nothing nearby names what is behind the words".to_owned(),
@@ -208,7 +222,10 @@ fn readable(
             weight: Weight::Off,
             piece: piece.id.clone(),
             said: format!(
-                "stands at {ratio:.1} to 1 against what is behind it, where {least:.1} is readable"
+                "stands at {ratio:.1} to 1 against what is behind it, where {least:.1} is \
+                 readable: {} on {}",
+                said_colour(ink),
+                said_colour(ground)
             ),
             at: piece.at,
             measured: Some(Measured {
@@ -248,17 +265,15 @@ fn named(piece: &Piece, found: &mut Vec<Finding>) {
     });
 }
 
-/// What is behind a piece: its own ground, or the nearest one above it.
-fn behind(piece: &Piece, within: Option<&Piece>) -> Option<Colour> {
-    piece
-        .style
-        .ground
-        .filter(|ground| !ground.is_clear())
-        .or_else(|| {
-            within
-                .and_then(|parent| parent.style.ground)
-                .filter(|ground| !ground.is_clear())
-        })
+/// A colour as a report writes it, so a finding names what it measured rather than only the ratio.
+fn said_colour(colour: Colour) -> String {
+    if colour.alpha == 255 {
+        return format!("#{:02x}{:02x}{:02x}", colour.red, colour.green, colour.blue);
+    }
+    format!(
+        "#{:02x}{:02x}{:02x}{:02x}",
+        colour.red, colour.green, colour.blue, colour.alpha
+    )
 }
 
 /// How far apart two colours are, as the ratio every guideline is written in.
