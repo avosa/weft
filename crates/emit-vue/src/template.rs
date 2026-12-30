@@ -220,9 +220,61 @@ impl Template<'_> {
         // positions, and a layer inside it taken out of the flow so it cannot change that size.
         if let Some(over) = &element.overlay {
             let placed = Self::overlay_place(over.alignment.as_deref());
-            w.line("<div class=\"weft-over\" style=\"position: relative\">");
+            // The box is the wrapper's: a width measured against the parent, a fill along a row
+            // or a stated height belong to it, and the thing itself fills the wrapper. Left on
+            // the thing, a share of the wrapper's own width was a share of nothing.
+            let (styles, _) = self.styled(element, within);
+            let boxed: Vec<String> = styles
+                .into_iter()
+                .filter(|style| {
+                    [
+                        "'width'",
+                        "'height'",
+                        "'flex'",
+                        "'min-width'",
+                        "'max-width'",
+                        "'min-height'",
+                        "'max-height'",
+                    ]
+                    .iter()
+                    .any(|key| style.starts_with(key))
+                })
+                .collect();
+            let mut inner = element.clone();
+            if !boxed.is_empty() {
+                let sized =
+                    |a: &Attribute, axis: &str| a.name == axis || a.name == format!("{axis}-share");
+                let had_width = element.attributes.iter().any(|a| sized(a, "width"));
+                let had_height = element.attributes.iter().any(|a| sized(a, "height"));
+                inner
+                    .attributes
+                    .retain(|a| !sized(a, "width") && !sized(a, "height"));
+                if had_width {
+                    inner.attributes.push(Attribute::uniform(
+                        "width",
+                        Value::Width { width: Width::Fill },
+                        element.span,
+                    ));
+                }
+                if had_height {
+                    inner.attributes.push(Attribute::uniform(
+                        "height",
+                        Value::Width { width: Width::Fill },
+                        element.span,
+                    ));
+                }
+            }
+            inner.overlay = None;
+            if boxed.is_empty() {
+                w.line("<div class=\"weft-over\" style=\"position: relative\">");
+            } else {
+                w.line(format!(
+                    "<div class=\"weft-over\" :style=\"{{ 'position': 'relative', {} }}\">",
+                    boxed.join(", ")
+                ));
+            }
             w.indented(|w| {
-                self.bare(w, element, extra, within);
+                self.bare(w, &inner, extra, Within::Nothing);
                 w.line(format!("<div style=\"position: absolute; {placed}\">"));
                 w.indented(|w| self.node(w, &over.body, Within::Nothing));
                 w.line("</div>");
