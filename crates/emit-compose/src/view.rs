@@ -884,6 +884,11 @@ impl View<'_> {
                 // last arm alone, which left the other arm a bare number.
                 let value = if wants == pass::Wants::Length {
                     match attribute.value.base() {
+                        Some(Value::Expr { expr })
+                            if let Some(choice) = self.length_or_nothing(expr) =>
+                        {
+                            choice
+                        }
                         Some(Value::Expr {
                             expr: Expr::Conditional { .. },
                         }) => {
@@ -1169,7 +1174,41 @@ impl View<'_> {
     ///
     /// A design token is already a `Dp`, and so is a value declared as one; a number worked out
     /// from anything else is a count of units and has to be told so.
+    /// A length that may be nothing: the arm that is a length wears its unit, the other is a
+    /// length not specified, never null wearing a unit. None where neither arm is nothing.
+    fn length_or_nothing(&self, value: &ir::Expr) -> Option<String> {
+        let ir::Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } = value
+        else {
+            return None;
+        };
+        let nothing = |e: &ir::Expr| matches!(e, ir::Expr::Nothing { .. });
+        if !nothing(then) && !nothing(otherwise) {
+            return None;
+        }
+        let arm = |e: &ir::Expr| {
+            if nothing(e) {
+                "Dp.Unspecified".to_owned()
+            } else {
+                self.given(e)
+            }
+        };
+        Some(format!(
+            "if ({}) {} else {}",
+            expr::write(condition),
+            arm(then),
+            arm(otherwise)
+        ))
+    }
+
     fn given(&self, value: &ir::Expr) -> String {
+        if let Some(choice) = self.length_or_nothing(value) {
+            return choice;
+        }
         let written = expr::write(value);
         let holds = matches!(value, ir::Expr::Token { .. })
             || matches!(value, ir::Expr::Ref { name, .. } if self.lengths.contains(name));
@@ -1318,6 +1357,9 @@ impl View<'_> {
     fn measured_expr(expr: &Expr, unit: &str) -> Option<String> {
         match expr {
             Expr::Number { .. } | Expr::Int { .. } => Some(format!("{}.{unit}", expr::write(expr))),
+            // No length at all: a cap a panel does without when it does not scroll. Compose says
+            // that as a length that is not specified, never as null wearing a unit.
+            Expr::Nothing { .. } => Some("Dp.Unspecified".to_owned()),
             Expr::Inset { .. } => Some(expr::write(expr)),
             Expr::Token { token, .. }
                 if matches!(token.kind, ir::TokenKind::Dimension | ir::TokenKind::Radius) =>

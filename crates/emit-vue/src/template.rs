@@ -1164,6 +1164,31 @@ impl Template<'_> {
     /// A design token is already a length with its own units on it; a number worked out from
     /// anything else is a count of pixels and has to say so.
     fn given(&self, value: &ir::Expr) -> String {
+        // A length that may be nothing: the arm that is nothing stays nothing, so the browser
+        // drops the property, and only the arm that is a length wears its units.
+        if let ir::Expr::Conditional {
+            condition,
+            then,
+            otherwise,
+            ..
+        } = value
+            && (matches!(**then, ir::Expr::Nothing { .. })
+                || matches!(**otherwise, ir::Expr::Nothing { .. }))
+        {
+            let arm = |e: &ir::Expr| {
+                if matches!(e, ir::Expr::Nothing { .. }) {
+                    "undefined".to_owned()
+                } else {
+                    self.given(e)
+                }
+            };
+            return format!(
+                "{} ? {} : {}",
+                expr::write(condition),
+                arm(then),
+                arm(otherwise)
+            );
+        }
         let written = expr::write(value);
         if self.holds_a_length(value) {
             return written;
