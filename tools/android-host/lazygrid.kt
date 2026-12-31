@@ -12,6 +12,9 @@ sealed class GridCells {
 }
 
 class LazyGridScope {
+    fun item(content: @Composable () -> Unit) {
+    }
+
     fun <T> items(items: List<T>, key: ((T) -> Any)? = null, itemContent: @Composable (T) -> Unit) {
     }
 
