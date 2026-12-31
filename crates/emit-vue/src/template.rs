@@ -756,6 +756,41 @@ impl Template<'_> {
         }
     }
 
+    /// A picture's source. A literal one is a plain attribute; binding it would be a detour through
+    /// the expression compiler for a value that never changes. One whose address may be absent is
+    /// bound through one word for absent rather than two: the browser's own attribute takes a
+    /// value left off, and a value an api gave as null is the same absence said the other way.
+    fn source(&self, attribute: &Attribute) -> Written {
+        match Self::literal_text(attribute) {
+            Some(text) => Written::plain("src", text),
+            None => Written::bound("src", self.absent_as_undefined(attribute)),
+        }
+    }
+
+    /// How a picture sits in its box: what Weft calls filling the browser calls covering, and
+    /// fitting inside it containing.
+    fn fit_style(&self, attribute: &Attribute) -> String {
+        let value = match Self::literal_text(attribute).as_deref() {
+            Some("fill") => "'cover'".to_owned(),
+            Some("fit") => "'contain'".to_owned(),
+            _ => self.value(attribute),
+        };
+        format!("'object-fit': {value}")
+    }
+
+    /// A share of the parent. Along the stack it sits in it is a flex weight, so two halves beside
+    /// a gap still fit the row; across the other axis it is the percentage it says.
+    fn share_style(&self, attribute: &Attribute, axis: &str, along: bool) -> Vec<String> {
+        if along {
+            vec![
+                format!("'flex': `${{{}}} 1 0%`", self.value(attribute)),
+                format!("'min-{axis}': '0'"),
+            ]
+        } else {
+            vec![format!("'{axis}': `${{{} * 100}}%`", self.value(attribute))]
+        }
+    }
+
     fn styled(&self, element: &Element, within: Within) -> (Vec<String>, Vec<Written>) {
         let mut attributes: Vec<Written> = Vec::new();
         let is_primitive = element.kind.primitive().is_some();
@@ -822,10 +857,10 @@ impl Template<'_> {
                 // axis the element runs along: a row along its main axis, a column across it.
                 (_, "frame-align") => style.push(self.placement(element, attribute)),
                 (_, "width-share") => {
-                    style.push(format!("'width': `${{{} * 100}}%`", self.value(attribute)));
+                    style.extend(self.share_style(attribute, "width", within == Within::Row));
                 }
                 (_, "height-share") => {
-                    style.push(format!("'height': `${{{} * 100}}%`", self.value(attribute)));
+                    style.extend(self.share_style(attribute, "height", within == Within::Column));
                 }
                 (_, "visible") => {
                     attributes.push(Written::plain("v-show", self.value(attribute)));
@@ -861,28 +896,8 @@ impl Template<'_> {
                     style.push(format!("'text-align': {value}"));
                 }
                 (true, "align") => style.extend(self.alignment(attribute)),
-                (true, "url" | "name") => {
-                    // A literal source is a plain attribute; binding one would be a detour
-                    // through the expression compiler for a value that never changes.
-                    attributes.push(match Self::literal_text(attribute) {
-                        Some(text) => Written::plain("src", text),
-                        // A picture whose address may be absent is bound through one word for
-                        // absent rather than two: the browser's own attribute takes a value left
-                        // off, and a value an api gave as null is the same absence said the other
-                        // way.
-                        None => Written::bound("src", self.absent_as_undefined(attribute)),
-                    });
-                }
-                (true, "fit") => {
-                    // What Weft calls filling the box the browser calls covering it, and fitting
-                    // inside it it calls containing.
-                    let value = match Self::literal_text(attribute).as_deref() {
-                        Some("fill") => "'cover'".to_owned(),
-                        Some("fit") => "'contain'".to_owned(),
-                        _ => self.value(attribute),
-                    };
-                    style.push(format!("'object-fit': {value}"));
-                }
+                (true, "url" | "name") => attributes.push(self.source(attribute)),
+                (true, "fit") => style.push(self.fit_style(attribute)),
                 (true, other) => {
                     attributes.push(Written::bound(other, self.value(attribute)));
                 }

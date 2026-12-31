@@ -1085,15 +1085,25 @@ impl View<'_> {
                 vec![format!(".aspectRatio({})", self.fraction(aspect))],
             );
         }
-        for (name, call) in [
-            ("width-share", "fillMaxWidth"),
-            ("height-share", "fillMaxHeight"),
+        // A share of the parent along the stack it sits in is a weight: Compose measures a row's
+        // children one after another, so a fraction of the width asked second was a fraction of
+        // what the first had left, and two halves came out as a half and a quarter. Across the
+        // other axis a share is what it says, a fraction of the fill.
+        for (name, call, along) in [
+            ("width-share", "fillMaxWidth", self.in_row() && !self.root),
+            (
+                "height-share",
+                "fillMaxHeight",
+                self.in_column() && !self.root,
+            ),
         ] {
             if let Some(share) = element.attribute(name) {
-                group(
-                    Some(share),
-                    vec![format!(".{call}({})", self.fraction(share))],
-                );
+                let written = if along {
+                    format!(".weight({})", self.fraction(share))
+                } else {
+                    format!(".{call}({})", self.fraction(share))
+                };
+                group(Some(share), vec![written]);
             }
         }
         for (at, written) in self.clipped(element) {
