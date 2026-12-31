@@ -87,7 +87,8 @@ struct WeftShareKey: LayoutValueKey {
 
 /// A row whose children may take shares of it: the ones with none are given what they ask for,
 /// and the rest of the width is split among the shares in proportion, each held to its own box.
-/// The same as a weighted row on Compose and a flex row in the browser.
+/// The same as a weighted row on Compose and a flex row in the browser. It is as tall as its
+/// tallest child: a row offered a whole sheet is not the sheet.
 struct WeftShareRow: Layout {
     var alignment: VerticalAlignment = .center
     var spacing: CGFloat = 0
@@ -100,7 +101,7 @@ struct WeftShareRow: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width } + spacing * CGFloat(max(0, subviews.count - 1))
         let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height }.max() ?? 0
-        return CGSize(width: width, height: proposal.height ?? height)
+        return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -133,7 +134,7 @@ struct WeftShareColumn: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let height = proposal.height ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).height } + spacing * CGFloat(max(0, subviews.count - 1))
         let width = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)).width }.max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
+        return CGSize(width: width, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
