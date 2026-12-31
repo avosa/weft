@@ -28,7 +28,7 @@ const weftWidth = useWeftWidth()
       'width': '100%'
     }"
   >
-    <div class="weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)', 'align-items': 'center' }">
+    <div class="weft-hstack" :style="{ 'gap': 'var(--weft-space-sm)', 'align-items': 'center', 'width': '100%' }">
       <img
         class="weft-image"
         :src="props.url"
