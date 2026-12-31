@@ -106,6 +106,42 @@ impl View<'_> {
     }
 
     /// Write one node.
+    /// A grid's children as cells. A choice stands outside the cells it chooses between, so
+    /// an arm that draws nothing takes no cell, and each view an arm draws takes one of its
+    /// own: an `item` around the choice would leave a hole, or fold two tiles into one cell.
+    fn cells(&self, w: &mut Writer, node: &Node) {
+        match node {
+            Node::Each { .. } => self.node(w, node, true),
+            Node::Fragment { children, .. } => {
+                for child in children {
+                    self.cells(w, child);
+                }
+            }
+            Node::Conditional {
+                branches, fallback, ..
+            } => {
+                for (i, branch) in branches.iter().enumerate() {
+                    let keyword = if i == 0 { "if" } else { "} else if" };
+                    w.line(format!("{keyword} ({}) {{", expr::write(&branch.condition)));
+                    w.indented(|w| self.cells(w, &branch.body));
+                }
+                match fallback {
+                    Some(fallback) => {
+                        w.line("} else {");
+                        w.indented(|w| self.cells(w, fallback));
+                        w.line("}");
+                    }
+                    None => w.line("}"),
+                }
+            }
+            _ => {
+                w.line("item {");
+                w.indented(|w| self.node(w, node, true));
+                w.line("}");
+            }
+        }
+    }
+
     pub fn node(&self, w: &mut Writer, node: &Node, lazy: bool) {
         match node {
             Node::Element { element } => self.element(w, element),
@@ -345,17 +381,10 @@ impl View<'_> {
                 arguments.extend(modifier.clone());
                 Self::call_open(w, "LazyVerticalGrid", &arguments);
                 // A lazy grid's scope holds items, not views: a loop is `items` already, and
-                // anything else written straight into the grid rides in an `item` of its own,
-                // a choice between drawing and nothing included.
+                // every view written straight into the grid rides in an `item` of its own.
                 w.indented(|w| {
                     for child in &element.children {
-                        if matches!(child, Node::Each { .. }) {
-                            self.inside().node(w, child, true);
-                        } else {
-                            w.line("item {");
-                            w.indented(|w| self.inside().node(w, child, true));
-                            w.line("}");
-                        }
+                        self.inside().cells(w, child);
                     }
                 });
                 w.line("}");
@@ -586,38 +615,6 @@ impl View<'_> {
             // Only a leaf reaches here; the containers are written above.
             _ => {}
         }
-    }
-
-    /// Every padding modifier an element asks for.
-    ///
-    /// Compose names each side as an argument of the one modifier, so every side goes in
-    /// together — but an axis and a single side are two different overloads, and there is none
-    /// that takes both, so an element asking for each gets a modifier for each. Padding composes
-    /// either way, which is what lets it.
-    fn padding_parts(&self, element: &Element) -> Vec<String> {
-        let mut parts = Vec::new();
-        if let Some(padding) = element.attribute("padding") {
-            parts.push(format!(".padding({})", self.length(padding)));
-        }
-        let axes = self.padded(
-            element,
-            &[("padding-x", "horizontal"), ("padding-y", "vertical")],
-        );
-        let sides = self.padded(
-            element,
-            &[
-                ("padding-top", "top"),
-                ("padding-bottom", "bottom"),
-                ("padding-leading", "start"),
-                ("padding-trailing", "end"),
-            ],
-        );
-        for group in [&axes, &sides] {
-            if !group.is_empty() {
-                parts.push(format!(".padding({})", group.join(", ")));
-            }
-        }
-        parts
     }
 
     /// The padding arguments a component asked for, among the sides given.
@@ -975,33 +972,11 @@ impl View<'_> {
                 action_body(&handler.action)
             )
         }));
-        let mut parts = Vec::new();
-        if let Some(width) = element.attribute("width") {
-            parts.extend(self.width_parts(width, element));
-        }
-        if let Some(height) = element.attribute("height") {
-            parts.extend(self.height_parts(height));
-        }
-        if let Some(aspect) = element.attribute("aspect") {
-            parts.push(format!(".aspectRatio({})", self.fraction(aspect)));
-        }
-        // A share of the parent, which Compose takes as a fraction of the fill.
-        if let Some(share) = element.attribute("width-share") {
-            parts.push(format!(".fillMaxWidth({})", self.fraction(share)));
-        }
-        if let Some(share) = element.attribute("height-share") {
-            parts.push(format!(".fillMaxHeight({})", self.fraction(share)));
-        }
-        // Where it is drawn and how solid it is are said around it, never handed to it: a nudge
-        // written as an argument named a parameter the component has never had.
-        if let Some(opacity) = element.attribute("opacity") {
-            parts.push(format!(".alpha({})", self.fraction(opacity)));
-        }
-        parts.extend(self.padding_parts(element));
-        parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
-        if !parts.is_empty() || self.root {
-            arguments.push(modifier_argument(&parts, self.root));
-        }
+        // What stands around a component is what stands around any element: its weight along
+        // the stack it sits in, its nudge, its share, its ground and its padding. A chain of its
+        // own here once knew only the sizes, so two components filling a row left the second
+        // nothing and a nudge on one went nowhere.
+        arguments.extend(self.modifier(element));
         if element.children.is_empty() {
             Self::call(w, symbol, &arguments);
             return;

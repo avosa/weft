@@ -5,6 +5,17 @@ cut, which happens when the first application adopts Weft.
 
 ## Unreleased
 
+### Fixed
+
+- **A component call stands in a row the way an element does.** On Compose a component written
+  into a stack took only its sizes: no weight along the stack, no nudge, no share, no ground. Two
+  components filling a row left the second nothing to draw in, and a nudge on one went nowhere.
+  The call now carries the same modifier chain an element carries.
+- **A choice in a grid stands outside the cells it chooses between.** Compose wrapped each child
+  of a grid in an `item`, the `if` included, so an arm drawing nothing still took a cell and two
+  views under one `if` shared one. The emitter and the author now write the choice around the
+  cells, one cell a view.
+
 ### Added
 
 - **A share of the parent**, which is what a bar that fills is and nothing else: `width-share` and
