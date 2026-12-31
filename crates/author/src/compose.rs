@@ -126,6 +126,37 @@ fn parameters(component: &Component) -> Vec<String> {
     out
 }
 
+/// A grid's children as cells: a loop is `items`, a choice keeps its arms' cells, a fragment
+/// its children's, and any view takes an `item` of its own.
+fn cells(out: &mut Writer, node: &Node) {
+    match node {
+        Node::Each { .. } => self::node(out, node),
+        Node::Fragment { children, .. } => {
+            for child in children {
+                cells(out, child);
+            }
+        }
+        Node::Conditional {
+            branches, fallback, ..
+        } => {
+            for (index, branch) in branches.iter().enumerate() {
+                let word = if index == 0 { "if" } else { "} else if" };
+                out.line(format!(
+                    "{word} ({}) {{",
+                    expression(&branch.condition, KOTLIN)
+                ));
+                out.indented(|out| cells(out, &branch.body));
+            }
+            if let Some(fallback) = fallback {
+                out.line("} else {");
+                out.indented(|out| cells(out, fallback));
+            }
+            out.line("}");
+        }
+        _ => out.block("item {", "}", |out| self::node(out, node)),
+    }
+}
+
 /// One node of the view tree.
 fn node(out: &mut Writer, node: &Node) {
     match node {
@@ -341,12 +372,10 @@ fn view(out: &mut Writer, element: &Element) {
     }
     out.indented(|out| {
         for child in children {
-            // A lazy grid's scope holds items: a loop is one already, anything else rides in
-            // an `item` of its own.
-            if element.kind.primitive() == Some(Primitive::Grid)
-                && !matches!(child, Node::Each { .. })
-            {
-                out.block("item {", "}", |out| node(out, child));
+            // A lazy grid's scope holds items: a loop is one already, and every view rides in
+            // an `item` of its own, with a choice standing outside the cells it chooses between.
+            if element.kind.primitive() == Some(Primitive::Grid) {
+                cells(out, child);
             } else {
                 node(out, child);
             }

@@ -35,8 +35,8 @@ fun Cells(
         item {
             Text("Two", style = WeftType.body, color = WeftColor.ink)
         }
-        item {
-            if (more) {
+        if (more) {
+            item {
                 Text("Three", style = WeftType.body, color = WeftColor.ink)
             }
         }
