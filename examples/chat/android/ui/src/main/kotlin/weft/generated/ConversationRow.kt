@@ -52,7 +52,7 @@ fun ConversationRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border((1).dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md))
+                    .border(1.dp, WeftColor.separator, RoundedCornerShape(WeftRadius.md))
                     .clip(RoundedCornerShape(WeftRadius.md))
                     .background(WeftColor.surface)
                     .padding(weftWidth.pick(compact = WeftSpace.md, expanded = WeftSpace.lg(weftWidth))),

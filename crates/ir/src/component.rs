@@ -300,6 +300,29 @@ impl Component {
     }
 
     /// Every prop and piece of state that already holds text, by name. A value that is text does
+    /// A default read against its prop's type: a whole number given to a `Number` is that number,
+    /// so `var above: Double = 8` and `above: Double = 8.0` are one default on every platform.
+    pub fn widened(default: Option<Expr>, ty: &Type) -> Option<Expr> {
+        match (default, ty) {
+            (Some(Expr::Int { value, span }), Type::Number) => Some(Expr::Number {
+                #[allow(clippy::cast_precision_loss)]
+                value: value as f64,
+                span,
+            }),
+            (other, _) => other,
+        }
+    }
+
+    /// Every prop that holds a bare number, which a platform reads as points when it stands
+    /// where a length goes: the height a dock reaches, which a toast sits above.
+    pub fn number_names(&self) -> Vec<String> {
+        self.props
+            .iter()
+            .filter(|prop| matches!(prop.ty, Type::Int | Type::Number))
+            .map(|prop| prop.name.clone())
+            .collect()
+    }
+
     /// Every name in scope that already holds a length.
     ///
     /// A size worked out while drawing has its units put on it, and a value that is already a

@@ -487,6 +487,7 @@ fn read_property(
                     .or_else(|| case_name(child, span))
             });
             signature.scope.bind(name, Binding::Prop);
+            let default = Component::widened(default, &ty);
             signature.props.push(Prop {
                 name: name.to_owned(),
                 ty,

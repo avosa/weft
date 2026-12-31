@@ -38,6 +38,8 @@ pub struct View<'a> {
     /// Every name that already holds a length, so a size worked out from one is not given units
     /// it already carries.
     pub lengths: &'a [String],
+    /// Every prop that is a bare number, so one standing where a length goes is given its units.
+    pub numbers: &'a [String],
     /// Whether what is being written sits in a box rather than a row or a column, because a box
     /// has no leftover room and so no weight to give a spacer.
     pub in_box: bool,
@@ -67,6 +69,7 @@ impl View<'_> {
             optionals: self.optionals,
             texts: self.texts,
             lengths: self.lengths,
+            numbers: self.numbers,
             in_box,
             in_row,
         }
@@ -1141,9 +1144,11 @@ impl View<'_> {
         let Some(border) = element.attribute("border") else {
             return Vec::new();
         };
+        // The width is a length like any other: a choice between two numbers says its units on
+        // each, because Kotlin will not add them to a conditional that mixes a whole and a half.
         let width = element
             .attribute("border-width")
-            .map_or_else(|| "1".to_owned(), |found| self.value(found));
+            .map_or_else(|| "1.dp".to_owned(), |found| self.measured(found, "dp"));
         let shape = element
             .attribute("radius")
             .or(element.attribute("corner-radius"))
@@ -1158,15 +1163,12 @@ impl View<'_> {
                 .or(element.attribute("corner-radius"))
                 .map_or_else(|| "0".to_owned(), |radius| self.value(radius));
             vec![format!(
-                ".weftDashedBorder(({width}).dp, {}, {corner}, ({}).dp)",
+                ".weftDashedBorder({width}, {}, {corner}, ({}).dp)",
                 self.value(border),
                 self.value(dash)
             )]
         } else {
-            vec![format!(
-                ".border(({width}).dp, {}, {shape})",
-                self.value(border)
-            )]
+            vec![format!(".border({width}, {}, {shape})", self.value(border))]
         }
     }
 
@@ -1339,11 +1341,17 @@ impl View<'_> {
     /// else 8` is not a length, and Compose will not take one for one.
     fn measured(&self, attribute: &Attribute, unit: &str) -> String {
         if let Some(Value::Expr { expr }) = attribute.value.base()
-            && let Some(written) = Self::measured_expr(expr, unit)
+            && let Some(written) = self.measured_expr(expr, unit)
         {
             return written;
         }
-        self.value(attribute)
+        let written = self.value(attribute);
+        // A number written in the source is points, whatever shape the attribute took to get here.
+        if written.parse::<f64>().is_ok() {
+            format!("{written}.{unit}")
+        } else {
+            written
+        }
     }
 
     /// The same, reading into a conditional's arms and across a sum. `None` where nothing in it is
@@ -1354,9 +1362,13 @@ impl View<'_> {
     /// space or radius scale. Mixed with a bare number — the padding under a foot that is there or
     /// not — only the number needs saying in units, and reading the whole thing as "not a length"
     /// left that number bare beside a value that was one, which Kotlin will not add together.
-    fn measured_expr(expr: &Expr, unit: &str) -> Option<String> {
+    fn measured_expr(&self, expr: &Expr, unit: &str) -> Option<String> {
         match expr {
             Expr::Number { .. } | Expr::Int { .. } => Some(format!("{}.{unit}", expr::write(expr))),
+            // A prop that is a bare number: the caller measured it in points, so it takes units here.
+            Expr::Ref { name, .. } if self.numbers.contains(name) && expr::write(expr) == *name => {
+                Some(format!("{name}.{unit}"))
+            }
             // No length at all: a cap a panel does without when it does not scroll. Compose says
             // that as a length that is not specified, never as null wearing a unit.
             Expr::Nothing { .. } => Some("Dp.Unspecified".to_owned()),
@@ -1372,8 +1384,8 @@ impl View<'_> {
                 otherwise,
                 ..
             } => {
-                let then = Self::measured_expr(then, unit)?;
-                let otherwise = Self::measured_expr(otherwise, unit)?;
+                let then = self.measured_expr(then, unit)?;
+                let otherwise = self.measured_expr(otherwise, unit)?;
                 Some(format!(
                     "if ({}) {then} else {otherwise}",
                     expr::write(condition)
@@ -1387,8 +1399,8 @@ impl View<'_> {
                 right,
                 ..
             } => {
-                let left = Self::measured_expr(left, unit)?;
-                let right = Self::measured_expr(right, unit)?;
+                let left = self.measured_expr(left, unit)?;
+                let right = self.measured_expr(right, unit)?;
                 let said = if matches!(op, ir::BinaryOp::Add) {
                     "+"
                 } else {
@@ -1410,12 +1422,7 @@ impl View<'_> {
     /// where `RoundedCornerShape(6)` is six per cent of the side: a set drawn twenty-one tall came
     /// out square-cornered. A number is written in dp; a token or an expression already is one.
     fn radius(&self, attribute: &Attribute) -> String {
-        let written = self.value(attribute);
-        if written.parse::<f64>().is_ok() {
-            format!("{written}.dp")
-        } else {
-            written
-        }
+        self.measured(attribute, "dp")
     }
 
     /// One value, whatever kind it is.
