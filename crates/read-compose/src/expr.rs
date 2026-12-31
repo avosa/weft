@@ -39,6 +39,13 @@ pub fn read(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<Exp
             "null" => Expr::Nothing { span },
             name => reference(name, Vec::new(), scope, span),
         }),
+        // A length not specified is Compose's word for a length that is nothing: a cap a panel
+        // does without. It is read as nothing so the three languages say one thing.
+        "navigation_expression"
+            if node.text().split_whitespace().collect::<String>() == "Dp.Unspecified" =>
+        {
+            Ok(Expr::Nothing { span })
+        }
         "navigation_expression" => navigation(node, scope, path),
         "call_expression" => call(node, scope, path),
         "unary_expression" | "prefix_expression" => prefix(node, scope, path),
@@ -500,6 +507,10 @@ mod tests {
         assert_eq!(expression("3", &scope()).unwrap().to_string(), "3");
         assert_eq!(expression("true", &scope()).unwrap().to_string(), "true");
         assert_eq!(expression("null", &scope()).unwrap().to_string(), "nothing");
+        assert_eq!(
+            expression("Dp.Unspecified", &scope()).unwrap().to_string(),
+            "nothing"
+        );
     }
 
     #[test]
