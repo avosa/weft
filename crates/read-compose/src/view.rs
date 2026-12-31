@@ -21,6 +21,8 @@ pub struct View<'a> {
     pub scope: &'a Scope,
     /// The slots the composable declares, which the body draws by calling them.
     pub slots: &'a [String],
+    /// The stack whose block is being read, where a weight is a share of its axis.
+    pub within: Option<Primitive>,
 }
 
 impl View<'_> {
@@ -251,6 +253,7 @@ impl View<'_> {
             path: self.path,
             scope: &scope,
             slots: self.slots,
+            within: self.within,
         };
         let body = lambda
             .child_of("block")
@@ -355,6 +358,7 @@ impl View<'_> {
             path: self.path,
             scope: &scope,
             slots: self.slots,
+            within: self.within,
         };
         let body = node
             .child_of("block")
@@ -528,7 +532,14 @@ impl View<'_> {
 
         if let Some(lambda) = lambda {
             let block = lambda.child_of("block").unwrap_or(lambda);
-            let inner = self.block(block)?;
+            let within = match element.kind {
+                ElementKind::Primitive {
+                    primitive: stack @ (Primitive::HStack | Primitive::VStack),
+                } => Some(stack),
+                _ => None,
+            };
+            let reader = View { within, ..*self };
+            let inner = reader.block(block)?;
             element.children.extend(match inner {
                 IrNode::Fragment { children, .. } => children,
                 other => vec![other],
@@ -589,6 +600,11 @@ impl View<'_> {
 
         match label.as_deref() {
             Some("modifier") => self.modifier(element, value)?,
+            // `Spacer(Modifier.weight(1f))` names no argument: a chain that starts at `Modifier`
+            // is the modifier whatever it was called.
+            None if value.text().trim_start().starts_with("Modifier") => {
+                self.modifier(element, value)?;
+            }
             Some("onClick") => {
                 element.handlers.push(ir::Handler {
                     event: "tap".to_owned(),
@@ -785,7 +801,10 @@ impl View<'_> {
                 // Said by the element rather than by a modifier: a control's minimum, a weight
                 // belonging to the row that holds it, and a spacer filling the box it is in,
                 // which is what Weft itself writes.
-                "sizeIn" | "weight" | "fillMaxSize" => {}
+                // A weight is a share of the stack's own axis: `1f` is the fill that every other
+                // modifier already says, and any other number is the share a bar is drawn from.
+                "weight" => self.weighted(element, &link)?,
+                "sizeIn" | "fillMaxSize" => {}
                 other => {
                     return Err(Diagnostic::error(Code::UnknownDirective)
                         .message(format!("`.{other}` is not a modifier Weft reads"))
@@ -1129,6 +1148,35 @@ impl View<'_> {
 
     /// The share inside a `.fillMaxWidth(...)`. Compose takes a `Float`, so the share is written
     /// either as a literal with its suffix or as the value it came from, converted.
+    /// `.weight(x)`: a share of the row or column the element is a child of, read as the share
+    /// attribute along that axis. A whole weight says nothing a fill does not.
+    fn weighted(&self, element: &mut Element, link: &Link<'_>) -> Result<(), Diagnostic> {
+        let Some(argument) = link.arguments.first().copied() else {
+            return Ok(());
+        };
+        let text = argument
+            .text()
+            .trim()
+            .trim_end_matches('f')
+            .trim()
+            .to_owned();
+        if text == "1" || text == "1.0" {
+            return Ok(());
+        }
+        let axis = match self.within {
+            Some(Primitive::VStack) => "height-share",
+            _ => "width-share",
+        };
+        element.attributes.push(Attribute::uniform(
+            axis,
+            Value::Expr {
+                expr: self.share(argument)?,
+            },
+            link.span,
+        ));
+        Ok(())
+    }
+
     fn share(&self, node: Node<'_>) -> Result<ir::Expr, Diagnostic> {
         let text = node.text().trim();
         if let Some(number) = text

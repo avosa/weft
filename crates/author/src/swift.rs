@@ -381,6 +381,28 @@ fn told(element: &Element) -> Vec<String> {
     out
 }
 
+/// A share of the parent along an axis, as `SwiftUI` spells it. A share worked out from more than
+/// one word is bracketed, so the length multiplies the whole of it and not its first word.
+fn share_modifier(attribute: &ir::Attribute) -> Option<String> {
+    let axis = match attribute.name.as_str() {
+        "width-share" => "horizontal",
+        "height-share" => "vertical",
+        _ => return None,
+    };
+    let share = written(&attribute.value);
+    let share = if share
+        .chars()
+        .all(|c| c.is_alphanumeric() || c == '.' || c == '_')
+    {
+        share
+    } else {
+        format!("({share})")
+    };
+    Some(format!(
+        ".containerRelativeFrame(.{axis}) {{ length, _ in length * {share} }}"
+    ))
+}
+
 fn modifiers(element: &Element) -> Vec<String> {
     let mut out = Vec::new();
     let component = element.kind.primitive().is_none();
@@ -396,15 +418,8 @@ fn modifiers(element: &Element) -> Vec<String> {
         }
         // `SwiftUI` has no fraction of its own, so a share of the container reads the length from
         // the container it is in. Written under its Weft name it was not Swift at all.
-        if let Some(axis) = match attribute.name.as_str() {
-            "width-share" => Some("horizontal"),
-            "height-share" => Some("vertical"),
-            _ => None,
-        } {
-            out.push(format!(
-                ".containerRelativeFrame(.{axis}) {{ length, _ in length * {} }}",
-                written(&attribute.value)
-            ));
+        if let Some(shared) = share_modifier(attribute) {
+            out.push(shared);
             continue;
         }
         // Where a scroll opens is a modifier of its own, named as `SwiftUI` names it.

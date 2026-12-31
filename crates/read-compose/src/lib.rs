@@ -100,6 +100,7 @@ pub fn read(path: &Path, text: &str, report: &mut Report) -> Option<Component> {
         path,
         scope: &signature.scope,
         slots: &signature.slots,
+        within: None,
     };
     let tree = match reader.block(body) {
         Ok(tree) => tree,
