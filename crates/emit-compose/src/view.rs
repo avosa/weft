@@ -451,7 +451,7 @@ impl View<'_> {
                 matches!(
                     attribute.value.base(),
                     Some(Value::Width {
-                        width: Width::Fixed { .. } | Width::Given { .. }
+                        width: Width::Fixed { .. } | Width::Given { .. } | Width::Fill
                     })
                 )
             })

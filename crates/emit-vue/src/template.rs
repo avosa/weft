@@ -966,7 +966,17 @@ impl Template<'_> {
         if element.kind.primitive() != Some(Primitive::Text) {
             return;
         }
-        if style.iter().any(|entry| entry.starts_with("'width': '"))
+        // Held to a width, stated or the whole of its row: across a row a filled width is a flex
+        // share rather than a width, and the text centres in that share the same.
+        let held = element.attribute("width").is_some_and(|attribute| {
+            matches!(
+                attribute.value.base(),
+                Some(Value::Width {
+                    width: Width::Fixed { .. } | Width::Given { .. } | Width::Fill
+                })
+            )
+        });
+        if (held || style.iter().any(|entry| entry.starts_with("'width': '")))
             && element.attribute("align").is_none()
         {
             style.push("'text-align': 'center'".to_owned());
