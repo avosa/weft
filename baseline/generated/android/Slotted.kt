@@ -21,6 +21,7 @@ fun Slotted(
     content: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

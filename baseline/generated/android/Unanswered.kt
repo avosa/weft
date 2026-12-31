@@ -32,6 +32,7 @@ fun Unanswered(
     var said by remember { mutableStateOf<Boolean?>(null) }
 
     Column(
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

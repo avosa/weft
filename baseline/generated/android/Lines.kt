@@ -17,7 +17,7 @@ fun Lines(
     said: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             said,
             style = WeftType.body,

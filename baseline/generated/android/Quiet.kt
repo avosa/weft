@@ -18,7 +18,7 @@ fun Quiet(
     quiet: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             word,
             style = WeftType.body,

@@ -24,6 +24,7 @@ fun Grouped(
     modifier: Modifier = Modifier,
 ) {
     Row(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(WeftSpace.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -41,6 +41,7 @@ fun Signature(
     val total = count + names.count()
 
     Column(
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

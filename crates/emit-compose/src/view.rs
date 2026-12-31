@@ -1057,7 +1057,9 @@ impl View<'_> {
         }
         parts.extend(semantics(&element.a11y, &|value| self.text_value(value)));
 
-        if parts.is_empty() {
+        // A root with nothing of its own still carries the caller's modifier: a card handed a
+        // ground and a clip drew bare over the screen when its own source asked for nothing.
+        if parts.is_empty() && !self.root {
             Vec::new()
         } else {
             vec![modifier_argument(&parts, self.root)]

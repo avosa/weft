@@ -21,7 +21,7 @@ fun Keyed(
     names: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn() {
+    LazyColumn(modifier = modifier) {
         items(names, key = { it }) { name ->
             Text("$name", style = WeftType.body, color = WeftColor.ink)
         }

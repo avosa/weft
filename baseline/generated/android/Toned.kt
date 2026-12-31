@@ -17,7 +17,7 @@ fun Toned(
     tone: Color = WeftColor.accent,
     modifier: Modifier = Modifier,
 ) {
-    Text(word, style = WeftType.footnote, color = tone)
+    Text(word, style = WeftType.footnote, color = tone, modifier = modifier)
 }
 
 // Previews at every width class, in both appearances. A component that only looks right on a
