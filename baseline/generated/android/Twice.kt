@@ -35,7 +35,7 @@ fun Twice(
     Box(
         modifier = modifier
             .semantics { contentDescription = label }
-            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onLove()() }, onTap = { onOpen()() }) },
+            .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onLove() }, onTap = { onOpen() }) },
         contentAlignment = Alignment.Center,
     ) {
         Text(name, style = WeftType.body, color = WeftColor.ink)
