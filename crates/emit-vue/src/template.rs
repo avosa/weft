@@ -459,8 +459,24 @@ impl Template<'_> {
             }
             if primitive == Primitive::Button {
                 attributes.push(Written::plain("type", "button"));
-                if let Some(handler) = element.handler("tap") {
-                    attributes.push(Written::plain("@click", action_body(&handler.action)));
+                match (element.handler("tap"), element.handler("double-tap")) {
+                    // Two taps are told apart by a beat: the single waits it out, the second
+                    // tap inside it is the double.
+                    (once, Some(twice)) => attributes.push(Written::plain(
+                        "@click",
+                        format!(
+                            "weftTaps($event, () => {}, () => {})",
+                            once.map_or_else(
+                                || "{}".to_owned(),
+                                |handler| action_body(&handler.action)
+                            ),
+                            action_body(&twice.action)
+                        ),
+                    )),
+                    (Some(handler), None) => {
+                        attributes.push(Written::plain("@click", action_body(&handler.action)));
+                    }
+                    (None, None) => {}
                 }
             }
             self.tag_of(primitive)

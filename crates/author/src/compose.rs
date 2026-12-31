@@ -273,20 +273,7 @@ fn view(out: &mut Writer, element: &Element) {
     if let Some(parts) = inline_text(element) {
         arguments.push(text(parts));
     }
-    // A control takes one click; a component takes a callback per event it declares.
-    if element.kind.primitive().is_some() {
-        if let Some(handler) = element.handlers.first() {
-            arguments.push(format!("onClick = {}", action(&handler.action)));
-        }
-    } else {
-        for handler in &element.handlers {
-            arguments.push(format!(
-                "on{} = {}",
-                emit::upper_camel(&handler.event),
-                action(&handler.action)
-            ));
-        }
-    }
+    arguments.extend(handler_arguments(element));
     let mut chain = modifier_chain(element);
     // A Column that scrolls is how Compose spells Weft's scroll container.
     if element.kind.primitive() == Some(Primitive::Scroll) {
@@ -912,5 +899,32 @@ fn kotlin_edge(name: &str) -> &'static str {
         "padding-trailing" => "end",
         "padding-y" => "vertical",
         _ => "horizontal",
+    }
+}
+
+/// A control takes one click and may take a second; a component takes a callback per event it
+/// declares.
+fn handler_arguments(element: &Element) -> Vec<String> {
+    if element.kind.primitive().is_some() {
+        let mut out = Vec::new();
+        if let Some(handler) = element.handler("tap") {
+            out.push(format!("onClick = {}", action(&handler.action)));
+        }
+        if let Some(handler) = element.handler("double-tap") {
+            out.push(format!("onDoubleClick = {}", action(&handler.action)));
+        }
+        out
+    } else {
+        element
+            .handlers
+            .iter()
+            .map(|handler| {
+                format!(
+                    "on{} = {}",
+                    emit::upper_camel(&handler.event),
+                    action(&handler.action)
+                )
+            })
+            .collect()
     }
 }

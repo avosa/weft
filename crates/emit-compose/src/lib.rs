@@ -794,14 +794,11 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if holds(component, Primitive::Text) {
         add("androidx.compose.material3.Text");
     }
-    if holds(component, Primitive::Button) {
-        add("androidx.compose.foundation.clickable");
-        add("androidx.compose.foundation.interaction.MutableInteractionSource");
-        add("androidx.compose.foundation.layout.Box");
-        add("androidx.compose.foundation.layout.sizeIn");
-        add("androidx.compose.runtime.remember");
-        add("androidx.compose.ui.Alignment");
-        add("androidx.compose.ui.unit.dp");
+    for import in gesture_imports(component) {
+        add(import);
+    }
+    for import in button_imports(component) {
+        add(import);
     }
     if holds(component, Primitive::Spacer) {
         add("androidx.compose.foundation.layout.Spacer");
@@ -1290,6 +1287,48 @@ fn scope_of(stack: Option<ir::Primitive>) -> &'static str {
         Some(ir::Primitive::VStack) => "ColumnScope.",
         _ => "",
     }
+}
+
+/// What a button needs in scope: a box that answers a tap with no ripple.
+fn button_imports(component: &Component) -> Vec<&'static str> {
+    if holds(component, ir::Primitive::Button) {
+        vec![
+            "androidx.compose.foundation.clickable",
+            "androidx.compose.foundation.interaction.MutableInteractionSource",
+            "androidx.compose.foundation.layout.Box",
+            "androidx.compose.foundation.layout.sizeIn",
+            "androidx.compose.runtime.remember",
+            "androidx.compose.ui.Alignment",
+            "androidx.compose.ui.unit.dp",
+        ]
+    } else {
+        Vec::new()
+    }
+}
+
+/// What a button answering a second tap needs in scope: the detector and the input it reads.
+fn gesture_imports(component: &Component) -> Vec<&'static str> {
+    if answers(component, "double-tap") {
+        vec![
+            "androidx.compose.foundation.gestures.detectTapGestures",
+            "androidx.compose.ui.input.pointer.pointerInput",
+        ]
+    } else {
+        Vec::new()
+    }
+}
+
+/// Whether any element answers the event.
+fn answers(component: &Component, event: &str) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.handler(event).is_some()
+        {
+            found = true;
+        }
+    });
+    found
 }
 
 fn mentions(component: &Component, name: &str) -> bool {

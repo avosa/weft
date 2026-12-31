@@ -612,6 +612,14 @@ impl View<'_> {
                     span: node.span(),
                 });
             }
+            // A second tap, which a button may answer on its own.
+            Some("onDoubleClick") => {
+                element.handlers.push(ir::Handler {
+                    event: "double-tap".to_owned(),
+                    action: self.action(value)?,
+                    span: node.span(),
+                });
+            }
             // A button says unreachable as the one argument that both stops the tap and tells
             // accessibility. Weft writes it as the negation of what the component said, so reading
             // it back takes that negation off again.

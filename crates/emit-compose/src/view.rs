@@ -384,10 +384,22 @@ impl View<'_> {
                     .map_or_else(String::new, |disabled| {
                         format!("enabled = !({}), ", self.value(disabled))
                     });
-                let clickable = format!(
-                    ".clickable({enabled}interactionSource = remember {{ MutableInteractionSource() }}, \
-                     indication = null, onClick = {action})"
-                );
+                // A second tap answered as well is the gesture detector, which waits out the
+                // beat a second tap would land in before it calls the single.
+                let clickable = match element.handler("double-tap") {
+                    Some(twice) => format!(
+                        ".pointerInput(Unit) {{ detectTapGestures(onDoubleTap = {{ {}() }}, onTap = {{ {}() }}) }}",
+                        action_body(&twice.action)
+                            .trim_start_matches('{')
+                            .trim_end_matches('}')
+                            .trim(),
+                        action.trim_start_matches('{').trim_end_matches('}').trim()
+                    ),
+                    None => format!(
+                        ".clickable({enabled}interactionSource = remember {{ MutableInteractionSource() }}, \
+                         indication = null, onClick = {action})"
+                    ),
+                };
                 match parts
                     .iter()
                     .position(|part| part.starts_with("modifier = "))

@@ -499,9 +499,17 @@ impl View<'_> {
                 )
             )
         });
-        if inside_is_a_stack {
+        // A button answering a second tap is the same shape: the double tap is declared first,
+        // so the single waits out the beat a second tap would land in and never fires on it.
+        let twice = element
+            .handler("double-tap")
+            .map(|handler| action_body(&handler.action));
+        if inside_is_a_stack || twice.is_some() {
             let mut shaped = modifiers.to_vec();
             shaped.push(".weftTarget()".to_owned());
+            if let Some(twice) = twice {
+                shaped.push(format!(".onTapGesture(count: 2, perform: {twice})"));
+            }
             shaped.push(format!(".onTapGesture(perform: {action})"));
             shaped.push(".accessibilityAddTraits(.isButton)".to_owned());
             self.within_control()

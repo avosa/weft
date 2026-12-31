@@ -253,9 +253,10 @@ fn view(out: &mut Writer, element: &Element) {
             ));
         }
     }
-    // A control takes one action; a component takes a callback per event it declares.
+    // A control takes one action, the tap; a second tap rides as a modifier below. A component
+    // takes a callback per event it declares.
     if element.kind.primitive().is_some() {
-        if let Some(handler) = element.handlers.first() {
+        if let Some(handler) = element.handler("tap") {
             arguments.push(format!("action: {}", action(&handler.action)));
         }
     } else {
@@ -404,7 +405,7 @@ fn share_modifier(attribute: &ir::Attribute) -> Option<String> {
 }
 
 fn modifiers(element: &Element) -> Vec<String> {
-    let mut out = Vec::new();
+    let mut out = double_tap(element);
     let component = element.kind.primitive().is_none();
     for attribute in &element.attributes {
         if argument_label(&attribute.name).is_some()
@@ -693,4 +694,18 @@ fn shadowed(element: &Element) -> String {
         at("shadow", "WeftColor.ink"),
         at("shadow-radius", "0")
     )
+}
+
+/// A second tap on a control, written as the gesture `SwiftUI` spells it.
+fn double_tap(element: &Element) -> Vec<String> {
+    element
+        .handler("double-tap")
+        .filter(|_| element.kind.primitive().is_some())
+        .map(|handler| {
+            vec![format!(
+                ".onTapGesture(count: 2, perform: {})",
+                action(&handler.action)
+            )]
+        })
+        .unwrap_or_default()
 }

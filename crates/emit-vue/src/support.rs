@@ -229,6 +229,7 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     classes(&mut w);
     picker(&mut w);
+    taps(&mut w);
     reader(&mut w);
     w.blank();
     window_width_reader(&mut w);
@@ -435,6 +436,34 @@ fn classes(w: &mut Writer) {
                 );
             });
             w.line("return found");
+        },
+    );
+    w.blank();
+}
+
+/// One click handler that tells one tap from two: the single waits out the beat a second tap
+/// would land in, and a second tap inside it is the double. Kept per element, so two controls
+/// tapped in turn are two singles.
+fn taps(w: &mut Writer) {
+    w.line("const weftTapBeat = 260");
+    w.line("const weftTapWaiting = new WeakMap<EventTarget, ReturnType<typeof setTimeout>>()");
+    w.line(
+        "/** Call `once` after a beat with no second tap, or `twice` on a second tap within it. */",
+    );
+    w.block(
+        "export function weftTaps(event: Event, once: () => void, twice: () => void): void {",
+        "}",
+        |w| {
+            w.line("const target = event.currentTarget");
+            w.line("if (!target) { once(); return }");
+            w.line("const waiting = weftTapWaiting.get(target)");
+            w.block("if (waiting !== undefined) {", "}", |w| {
+                w.line("clearTimeout(waiting)");
+                w.line("weftTapWaiting.delete(target)");
+                w.line("twice()");
+                w.line("return");
+            });
+            w.line("weftTapWaiting.set(target, setTimeout(() => { weftTapWaiting.delete(target); once() }, weftTapBeat))");
         },
     );
     w.blank();
