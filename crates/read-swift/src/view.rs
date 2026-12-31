@@ -600,6 +600,7 @@ impl View<'_> {
             // A share of the container, which is how `SwiftUI` spells a fraction of a parent. The
             // fraction is whatever the closure multiplies the length by, which is usually a prop.
             "containerRelativeFrame" => self.share(element, modifier)?,
+            "onTapGesture" => self.double_tap(element, modifier)?,
             "multilineTextAlignment" => Self::text_alignment(element, modifier),
             "accessibilityHidden" => element.a11y.hidden = true,
             "accessibilityElement" => element.a11y.merge_children = true,
@@ -780,6 +781,37 @@ impl View<'_> {
                 span: modifier.span,
             });
         }
+        Ok(())
+    }
+
+    /// A second tap on a button: `.onTapGesture(count: 2, perform: { … })`. The single tap stays
+    /// the button's own, and waits out the beat a second tap would land in.
+    fn double_tap(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        let mut perform = None;
+        for argument in &modifier.arguments {
+            let label = argument
+                .child_of("value_argument_label")
+                .map(|label| label.text().to_owned())
+                .unwrap_or_default();
+            let value = argument
+                .children()
+                .into_iter()
+                .find(|child| child.kind() != "value_argument_label")
+                .ok_or_else(|| self.needs(*argument, "a value"))?;
+            match label.as_str() {
+                "count" if value.text().trim() == "2" => {}
+                "perform" => perform = Some(self.action(value)?),
+                _ => return Err(self.needs(*argument, "`count: 2` and `perform:`")),
+            }
+        }
+        let Some(action) = perform else {
+            return Err(self.needs(modifier.node, "`perform:` with what a second tap does"));
+        };
+        element.handlers.push(ir::Handler {
+            event: "double-tap".to_owned(),
+            action,
+            span: modifier.span,
+        });
         Ok(())
     }
 

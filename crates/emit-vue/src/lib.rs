@@ -260,7 +260,8 @@ impl Vue {
             .state
             .iter()
             .any(|state| matches!(state.initial, ir::Expr::Turn { .. }));
-        if responsive || window || still || turning {
+        let twice = answers(component, "double-tap");
+        if responsive || window || still || turning || twice {
             let mut helpers: Vec<&str> = Vec::new();
             if responsive {
                 helpers.push("useWeftWidth");
@@ -276,6 +277,9 @@ impl Vue {
             }
             if responsive {
                 helpers.push("weftPick");
+            }
+            if twice {
+                helpers.push("weftTaps");
             }
             w.line(format!(
                 "import {{ {} }} from './weft-width'",
@@ -599,4 +603,17 @@ pub fn ts_type(ty: &Type) -> String {
             format!("({}) => void", parameters.join(", "))
         }
     }
+}
+
+/// Whether any element answers the event.
+fn answers(component: &ir::Component, event: &str) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.handler(event).is_some()
+        {
+            found = true;
+        }
+    });
+    found
 }
