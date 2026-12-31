@@ -341,7 +341,15 @@ fn view(out: &mut Writer, element: &Element) {
     }
     out.indented(|out| {
         for child in children {
-            node(out, child);
+            // A lazy grid's scope holds items: a loop is one already, anything else rides in
+            // an `item` of its own.
+            if element.kind.primitive() == Some(Primitive::Grid)
+                && !matches!(child, Node::Each { .. })
+            {
+                out.block("item {", "}", |out| node(out, child));
+            } else {
+                node(out, child);
+            }
         }
     });
     out.line("}");

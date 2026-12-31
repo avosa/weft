@@ -344,9 +344,18 @@ impl View<'_> {
                 ];
                 arguments.extend(modifier.clone());
                 Self::call_open(w, "LazyVerticalGrid", &arguments);
+                // A lazy grid's scope holds items, not views: a loop is `items` already, and
+                // anything else written straight into the grid rides in an `item` of its own,
+                // a choice between drawing and nothing included.
                 w.indented(|w| {
                     for child in &element.children {
-                        self.inside().node(w, child, true);
+                        if matches!(child, Node::Each { .. }) {
+                            self.inside().node(w, child, true);
+                        } else {
+                            w.line("item {");
+                            w.indented(|w| self.inside().node(w, child, true));
+                            w.line("}");
+                        }
                     }
                 });
                 w.line("}");
