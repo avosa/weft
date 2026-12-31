@@ -824,7 +824,8 @@ fn share_layouts(w: &mut Writer) {
         "/// ",
         "A row whose children may take shares of it: the ones with none are given what they ask \
          for, and the rest of the width is split among the shares in proportion, each held to \
-         its own box. The same as a weighted row on Compose and a flex row in the browser.",
+         its own box. The same as a weighted row on Compose and a flex row in the browser. It \
+         is as tall as its tallest child: a row offered a whole sheet is not the sheet.",
     );
     w.block("struct WeftShareRow: Layout {", "}", |w| {
         w.line("var alignment: VerticalAlignment = .center");
@@ -845,7 +846,7 @@ fn share_layouts(w: &mut Writer) {
             |w| {
                 w.line("let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width } + spacing * CGFloat(max(0, subviews.count - 1))");
                 w.line("let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height }.max() ?? 0");
-                w.line("return CGSize(width: width, height: proposal.height ?? height)");
+                w.line("return CGSize(width: width, height: height)");
             },
         );
         w.blank();
@@ -898,7 +899,7 @@ fn share_column(w: &mut Writer) {
             |w| {
                 w.line("let height = proposal.height ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).height } + spacing * CGFloat(max(0, subviews.count - 1))");
                 w.line("let width = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)).width }.max() ?? 0");
-                w.line("return CGSize(width: proposal.width ?? width, height: height)");
+                w.line("return CGSize(width: width, height: height)");
             },
         );
         w.blank();
