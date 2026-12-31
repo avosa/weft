@@ -4,6 +4,8 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -31,7 +33,10 @@ fun Banded(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.background(WeftColor.ink).weight((share).toFloat()).height(8.dp),
+            modifier = Modifier
+                .background(WeftColor.ink)
+                .weight(animateFloatAsState((share).toFloat(), tween((WeftDuration.spring).toInt()), label = "share").value)
+                .height(8.dp),
             horizontalArrangement = Arrangement.spacedBy(WeftSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -40,7 +45,7 @@ fun Banded(
         Row(
             modifier = Modifier
                 .background(WeftColor.border)
-                .weight((1.0 - share).toFloat())
+                .weight(animateFloatAsState((1.0 - share).toFloat(), tween((WeftDuration.spring).toInt()), label = "share").value)
                 .height(8.dp),
             horizontalArrangement = Arrangement.spacedBy(WeftSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
