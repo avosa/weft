@@ -509,6 +509,10 @@ fn attribute_imports(component: &Component) -> Vec<String> {
         add("androidx.compose.ui.unit.dp");
         add("androidx.compose.ui.graphics.RectangleShape");
     }
+    // A length that may be nothing is written as a length not specified, which is a type of its own.
+    if length_may_be_nothing(component) {
+        add("androidx.compose.ui.unit.Dp");
+    }
     for import in scope_imports(component) {
         add(import);
     }
@@ -1389,4 +1393,31 @@ fn placeholder(ty: &Type, tokens: &tokens::TokenSet) -> String {
         },
         Type::Callback { params } => ignoring(params.len()),
     }
+}
+
+/// Whether any attribute's value is a choice with nothing on one side: a cap a panel does without.
+fn length_may_be_nothing(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node {
+            for attribute in &element.attributes {
+                let expr = match attribute.value.base() {
+                    Some(ir::Value::Expr { expr }) => Some(expr),
+                    Some(ir::Value::Width {
+                        width: ir::Width::Given { value } | ir::Width::GivenMax { value },
+                    }) => Some(&**value),
+                    _ => None,
+                };
+                if let Some(ir::Expr::Conditional {
+                    then, otherwise, ..
+                }) = expr
+                    && (matches!(**then, ir::Expr::Nothing { .. })
+                        || matches!(**otherwise, ir::Expr::Nothing { .. }))
+                {
+                    found = true;
+                }
+            }
+        }
+    });
+    found
 }
