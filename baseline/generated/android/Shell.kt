@@ -21,6 +21,7 @@ fun Shell(
     modifier: Modifier = Modifier,
 ) {
     Column(
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(WeftSpace.md),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

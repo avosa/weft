@@ -25,6 +25,7 @@ fun Triple(
         style = WeftType.body,
         color = if (won) WeftColor
             .ink else (if (chosen) WeftColor.inkMuted else WeftColor.surface),
+        modifier = modifier,
     )
 }
 

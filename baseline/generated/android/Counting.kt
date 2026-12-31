@@ -24,6 +24,7 @@ fun Counting(
     modifier: Modifier = Modifier,
 ) {
     Column(
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(WeftSpace.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
