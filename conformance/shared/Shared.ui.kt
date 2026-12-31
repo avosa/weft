@@ -1,21 +1,42 @@
 package weft.generated
 
 /**
- * A ring that leaves and fades, starting a third of the way into its own turn so three of them
- * read as sound going out rather than one ring blinking.
+ * Two or three places a caller fills: side by side, or one beside two stacked. A place filled
+ * under a row here and a column there carries no scope, and each takes the room it asks for.
  */
 @Composable
-fun Shared() {
-    val out = weftLoop(WeftDuration.settle, share = 0.33)
-    Column(
-        modifier = Modifier
-            .width(40.dp)
-            .height(40.dp)
-            .background(WeftColor.accent)
-            .clip(RoundedCornerShape(WeftRadius.pill))
-            .alpha((1.0 - out).toFloat())
-            .scale((1.0 + out * 2.4).toFloat()),
+fun Shared(
+    count: Int = 2,
+    first: @Composable RowScope.() -> Unit = {},
+    second: @Composable () -> Unit = {},
+    third: @Composable ColumnScope.() -> Unit = {},
+) {
+    Row(
+        modifier = Modifier.fillMaxHeight().fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer()
+        Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+            first()
+        }
+        if (count == 2) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+                second()
+            }
+        }
+        if (count == 3) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+                    second()
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+                    third()
+                }
+            }
+        }
     }
 }

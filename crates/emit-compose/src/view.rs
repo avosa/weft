@@ -43,10 +43,20 @@ pub struct View<'a> {
     /// Whether what is being written sits in a box rather than a row or a column, because a box
     /// has no leftover room and so no weight to give a spacer.
     pub in_box: bool,
-    /// Whether what is being written is a row's own child, where filling across is a weight:
-    /// Compose measures a child that fills before the siblings after it, and the dialect sizes
-    /// the fixed ones first, so a filling button beside a chip left the chip no room at all.
-    pub in_row: bool,
+    /// Which stack what is being written is the direct child of, where a fill along that stack
+    /// is a weight: Compose measures a child that fills before the siblings after it, and the
+    /// dialect sizes the fixed ones first, so a filling button beside a chip left the chip no
+    /// room at all, and two children told to fill a column's height left the second none.
+    pub along: Along,
+}
+
+/// The stack an element is a direct child of, by the axis a fill becomes a weight along.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Along {
+    #[default]
+    None,
+    Row,
+    Column,
 }
 
 impl View<'_> {
@@ -62,6 +72,18 @@ impl View<'_> {
 
     /// The same writer, one level in, saying whether that level is a box or a row.
     fn inside_in(&self, in_box: bool, in_row: bool) -> Self {
+        self.inside_stack(in_box, in_row, false)
+    }
+
+    /// The same writer, one level in, saying whether that level is a box, a row or a column.
+    fn inside_stack(&self, in_box: bool, in_row: bool, in_column: bool) -> Self {
+        let along = if in_row {
+            Along::Row
+        } else if in_column {
+            Along::Column
+        } else {
+            Along::None
+        };
         Self {
             root: false,
             adapters: self.adapters,
@@ -71,8 +93,16 @@ impl View<'_> {
             lengths: self.lengths,
             numbers: self.numbers,
             in_box,
-            in_row,
+            along,
         }
+    }
+
+    fn in_row(&self) -> bool {
+        self.along == Along::Row
+    }
+
+    fn in_column(&self) -> bool {
+        self.along == Along::Column
     }
 
     /// Write one node.
@@ -230,11 +260,14 @@ impl View<'_> {
                 .unwrap_or_default();
             // Along a row the box is the row's child, so the weight that fills across is the
             // box's; the thing inside it fills the box rather than weighing a row it is not in.
-            let weight = if self.in_row && !self.root {
+            let mut weight = if self.in_row() && !self.root {
                 Self::row_weight(element)
             } else {
                 Vec::new()
             };
+            if self.in_column() && !self.root {
+                weight.extend(Self::column_weight(element));
+            }
             let modifier = if weight.is_empty() {
                 String::new()
             } else {
@@ -520,7 +553,16 @@ impl View<'_> {
                         |index| format!("content({})", self.value(index)),
                     )
                 };
-                w.line(call);
+                // A slot that asks for room of its own, a share of the row or the whole height,
+                // is a box with those modifiers and the caller's children inside: the lambda
+                // itself takes none, so without the box the room asked for was simply dropped.
+                if modifier.is_empty() {
+                    w.line(call);
+                } else {
+                    Self::call_open(w, "Box", modifier);
+                    w.indented(|w| w.line(call));
+                    w.line("}");
+                }
             }
             Primitive::Divider => Self::call(w, "HorizontalDivider", modifier),
             // Only a leaf reaches here; the containers are written above.
@@ -844,9 +886,11 @@ impl View<'_> {
         Self::call_open(w, name, &arguments);
         let in_box = primitive == Primitive::ZStack;
         let in_row = primitive == Primitive::HStack;
+        let in_column = primitive == Primitive::VStack;
         w.indented(|w| {
             for child in &element.children {
-                self.inside_in(in_box, in_row).node(w, child, false);
+                self.inside_stack(in_box, in_row, in_column)
+                    .node(w, child, false);
             }
         });
         w.line("}");
@@ -979,11 +1023,32 @@ impl View<'_> {
         }
     }
 
+    /// A fill down a column is a weight, as a fill along a row is: Compose measures a child told
+    /// to fill the height before the siblings after it, and two told to fill left the second none.
+    fn column_weight(element: &Element) -> Vec<String> {
+        match element
+            .attribute("height")
+            .and_then(|attribute| attribute.value.base())
+        {
+            Some(Value::Width { width: Width::Fill }) => vec![".weight(1f)".to_owned()],
+            Some(Value::Width {
+                width: Width::FillWhen { when },
+            }) => vec![format!(
+                ".then(if ({}) Modifier.weight(1f) else Modifier)",
+                expr::write(when)
+            )],
+            _ => Vec::new(),
+        }
+    }
+
     fn modifier(&self, element: &Element) -> Vec<String> {
         let mut parts: Vec<String> = Vec::new();
 
-        if self.in_row && !self.root {
+        if self.in_row() && !self.root {
             parts.extend(Self::row_weight(element));
+        }
+        if self.in_column() && !self.root {
+            parts.extend(Self::column_weight(element));
         }
         // Each modifier wraps what came before it on the reference, and Compose applies one to
         // what comes after it, so the chain is the reference's read backwards: the last word

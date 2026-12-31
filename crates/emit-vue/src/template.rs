@@ -319,16 +319,19 @@ impl Template<'_> {
                 box_element.kind = ir::ElementKind::Primitive {
                     primitive: Primitive::VStack,
                 };
+                // The slot keeps its own name; the box around it has none to say.
                 box_element.attributes = element
                     .attributes
                     .iter()
-                    .filter(|a| a.name != "index" && a.name != "slot")
+                    .filter(|a| a.name != "index" && a.name != "slot" && a.name != "name")
                     .cloned()
                     .collect();
                 box_element.children = vec![Node::Element {
                     element: Box::new(inner),
                 }];
-                self.element(w, &box_element, extra, Within::Nothing);
+                // The box stands where the slot stood, so a fill along the row it sits in is a
+                // weight, as it is for every other child of that row.
+                self.element(w, &box_element, extra, within);
                 return;
             }
         }
