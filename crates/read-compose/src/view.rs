@@ -117,6 +117,20 @@ impl View<'_> {
                 nodes.push(self.each(statement)?);
                 continue;
             }
+            // A lazy grid's `item { … }` is the cell's wrapper and nothing of the design: what
+            // is written inside it is read in place.
+            if is_item(statement) {
+                Self::flush(&mut pending, &mut nodes);
+                let lambda = statement
+                    .find("lambda_literal")
+                    .ok_or_else(|| self.needs(statement, "something to draw inside it"))?;
+                let inner = lambda.child_of("statements").unwrap_or(lambda);
+                match self.block(inner)? {
+                    IrNode::Fragment { children, .. } => nodes.extend(children),
+                    other => nodes.push(other),
+                }
+                continue;
+            }
             Self::flush(&mut pending, &mut nodes);
             nodes.push(self.view(statement)?);
         }
@@ -1650,6 +1664,13 @@ fn is_each(node: Node<'_>) -> bool {
     let text = node.text();
     let head = text.split('{').next().unwrap_or_default().trim_end();
     head.starts_with("items(") || head.starts_with("itemsIndexed(") || head.ends_with(".forEach")
+}
+
+/// Whether a statement is a lazy grid's `item { … }`, the wrapper every cell rides in.
+fn is_item(node: Node<'_>) -> bool {
+    let text = node.text();
+    let head = text.split('{').next().unwrap_or_default().trim_end();
+    head == "item" || head == "item()"
 }
 
 /// One modifier in a chain.
