@@ -156,7 +156,18 @@ impl View<'_> {
     ) {
         match primitive {
             Primitive::VStack | Primitive::HStack | Primitive::ZStack => {
+                // A child that takes a share along the stack's axis makes the stack a weighted
+                // layout: this platform's stacks give each child what it asks, one after another,
+                // so two shares read against halves of the row and left a gap between them.
+                let shared = |name: &str| {
+                    element.children.iter().any(|child| match child {
+                        Node::Element { element: child } => child.attribute(name).is_some(),
+                        _ => false,
+                    })
+                };
                 let name = match primitive {
+                    Primitive::VStack if shared("height-share") => "WeftShareColumn",
+                    Primitive::HStack if shared("width-share") => "WeftShareRow",
                     Primitive::VStack => "VStack",
                     Primitive::HStack => "HStack",
                     _ => "ZStack",

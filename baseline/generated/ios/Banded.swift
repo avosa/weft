@@ -10,7 +10,7 @@ struct Banded: View {
     var share: Double = 0.5
 
     var body: some View {
-        HStack(spacing: WeftSpace.xs) {
+        WeftShareRow(spacing: WeftSpace.xs) {
             HStack(spacing: WeftSpace.xs) {
                 Spacer()
             }

@@ -706,6 +706,8 @@ fn text_style(w: &mut Writer) {
         );
     });
     w.blank();
+    share_layouts(w);
+    w.blank();
     finger(w);
     w.blank();
     turning_modifier(w);
@@ -780,50 +782,144 @@ fn finger(w: &mut Writer) {
     });
 }
 
-/// The measuring behind `weftWidthShare`, written once rather than at every use.
+/// The share behind `weftWidthShare`: a layout value the weighted stacks read, eased to its
+/// new value so a bar moves with the numbers rather than jumping.
 fn share_modifier(w: &mut Writer) {
     w.comment(
         "/// ",
-        "A fraction of the parent, measured where measuring costs nothing. The outer frame takes \
-         everything the parent allows, so the geometry reader behind it reports the parent's own \
-         length rather than the sized content's — which would have fed back into itself. The \
-         inner frame is the fraction of that, held at the leading edge.",
+        "A share of the stack this sits in, read by `WeftShareRow` and `WeftShareColumn` as a \
+         weight: the room left after the children with no share is split among the rest in \
+         proportion, as Compose weighs a row and the browser grows a flex. The share eases to \
+         each new value, so the layout moves rather than jumps.",
     );
     w.block("private struct WeftShare: ViewModifier {", "}", |w| {
         w.line("let share: Double");
         w.line("let axis: Axis");
-        w.line("@State private var length: CGFloat = 0");
+        w.line("@State private var eased: Double = 0");
         w.blank();
         w.block("func body(content: Content) -> some View {", "}", |w| {
-            w.line("let across = axis == .horizontal");
-            w.line("return content");
+            w.line("content");
             w.indented(|w| {
-                w.line(".frame(");
-                w.indented(|w| {
-                    w.line("width: across ? length * share : nil,");
-                    w.line("height: across ? nil : length * share,");
-                    w.line("alignment: across ? .leading : .top");
-                });
-                w.line(")");
-                w.line(".frame(");
-                w.indented(|w| {
-                    w.line("maxWidth: across ? .infinity : nil,");
-                    w.line("maxHeight: across ? nil : .infinity,");
-                    w.line("alignment: across ? .leading : .top");
-                });
-                w.line(")");
-                w.block(".background {", "}", |w| {
-                    w.block("GeometryReader { room in", "}", |w| {
-                        w.line("let room = across ? room.size.width : room.size.height");
-                        w.line("Color.clear");
-                        w.indented(|w| {
-                            w.line(".onAppear { length = room }");
-                            w.line(".onChange(of: room) { _, now in length = now }");
-                        });
-                    });
-                });
+                w.line(".layoutValue(key: WeftShareKey.self, value: eased)");
+                w.line(".onAppear { eased = share }");
+                w.line(".onChange(of: share) { _, now in withAnimation(.easeOut(duration: WeftDuration.spring)) { eased = now } }");
             });
         });
+    });
+}
+
+/// The two weighted stacks, written once: a row and a column that split the room left by the
+/// children with no share among the ones with one, in proportion.
+fn share_layouts(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "How much of the stack a child takes along its axis, nothing for a child sized by what \
+         it holds.",
+    );
+    w.block("struct WeftShareKey: LayoutValueKey {", "}", |w| {
+        w.line("static let defaultValue: Double = 0");
+    });
+    w.blank();
+    w.comment(
+        "/// ",
+        "A row whose children may take shares of it: the ones with none are given what they ask \
+         for, and the rest of the width is split among the shares in proportion, each held to \
+         its own box. The same as a weighted row on Compose and a flex row in the browser.",
+    );
+    w.block("struct WeftShareRow: Layout {", "}", |w| {
+        w.line("var alignment: VerticalAlignment = .center");
+        w.line("var spacing: CGFloat = 0");
+        w.blank();
+        w.block(
+            "init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil) {",
+            "}",
+            |w| {
+                w.line("self.alignment = alignment");
+                w.line("self.spacing = spacing ?? 0");
+            },
+        );
+        w.blank();
+        w.block(
+            "func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {",
+            "}",
+            |w| {
+                w.line("let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width } + spacing * CGFloat(max(0, subviews.count - 1))");
+                w.line("let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height }.max() ?? 0");
+                w.line("return CGSize(width: width, height: proposal.height ?? height)");
+            },
+        );
+        w.blank();
+        w.block(
+            "func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {",
+            "}",
+            |w| {
+                w.line("let shares = subviews.map { $0[WeftShareKey.self] }");
+                w.line("let total = shares.reduce(0, +)");
+                w.line("let fixed = zip(subviews, shares).reduce(CGFloat(0)) { $1.1 > 0 ? $0 : $0 + $1.0.sizeThatFits(.unspecified).width }");
+                w.line("let room = max(0, bounds.width - fixed - spacing * CGFloat(max(0, subviews.count - 1)))");
+                w.line("var x = bounds.minX");
+                w.block("for (view, share) in zip(subviews, shares) {", "}", |w| {
+                    w.line("let width = share > 0 && total > 0 ? room * CGFloat(share / total) : view.sizeThatFits(.unspecified).width");
+                    w.line("let size = view.sizeThatFits(ProposedViewSize(width: width, height: bounds.height))");
+                    w.line("let y = alignment == .top ? bounds.minY : (alignment == .bottom ? bounds.maxY - size.height : bounds.midY - size.height / 2)");
+                    w.line("view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: bounds.height))");
+                    w.line("x += width + spacing");
+                });
+            },
+        );
+    });
+    w.blank();
+    share_column(w);
+}
+
+/// The weighted column, the row's twin down the other axis.
+fn share_column(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "The same down a column: the children with no share take their own height, and the rest \
+         of the height is split among the shares in proportion.",
+    );
+    w.block("struct WeftShareColumn: Layout {", "}", |w| {
+        w.line("var alignment: HorizontalAlignment = .center");
+        w.line("var spacing: CGFloat = 0");
+        w.blank();
+        w.block(
+            "init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil) {",
+            "}",
+            |w| {
+                w.line("self.alignment = alignment");
+                w.line("self.spacing = spacing ?? 0");
+            },
+        );
+        w.blank();
+        w.block(
+            "func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {",
+            "}",
+            |w| {
+                w.line("let height = proposal.height ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).height } + spacing * CGFloat(max(0, subviews.count - 1))");
+                w.line("let width = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)).width }.max() ?? 0");
+                w.line("return CGSize(width: proposal.width ?? width, height: height)");
+            },
+        );
+        w.blank();
+        w.block(
+            "func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {",
+            "}",
+            |w| {
+                w.line("let shares = subviews.map { $0[WeftShareKey.self] }");
+                w.line("let total = shares.reduce(0, +)");
+                w.line("let fixed = zip(subviews, shares).reduce(CGFloat(0)) { $1.1 > 0 ? $0 : $0 + $1.0.sizeThatFits(.unspecified).height }");
+                w.line("let room = max(0, bounds.height - fixed - spacing * CGFloat(max(0, subviews.count - 1)))");
+                w.line("var y = bounds.minY");
+                w.block("for (view, share) in zip(subviews, shares) {", "}", |w| {
+                    w.line("let height = share > 0 && total > 0 ? room * CGFloat(share / total) : view.sizeThatFits(.unspecified).height");
+                    w.line("let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: height))");
+                    w.line("let x = alignment == .leading ? bounds.minX : (alignment == .trailing ? bounds.maxX - size.width : bounds.midX - size.width / 2)");
+                    w.line("view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))");
+                    w.line("y += height + spacing");
+                });
+            },
+        );
     });
 }
 

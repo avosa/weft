@@ -23,6 +23,7 @@ const props = withDefaults(defineProps<{
         'height': '8px',
         'flex': `${props.share} 1 0%`,
         'min-width': '0',
+        'transition': 'flex-grow var(--weft-duration-spring)',
         'background': 'var(--weft-color-ink)'
       }"
     >
@@ -35,6 +36,7 @@ const props = withDefaults(defineProps<{
         'height': '8px',
         'flex': `${1 - props.share} 1 0%`,
         'min-width': '0',
+        'transition': 'flex-grow var(--weft-duration-spring)',
         'background': 'var(--weft-color-border)'
       }"
     >

@@ -539,6 +539,11 @@ fn attribute_imports(component: &Component) -> Vec<String> {
     if mentions(component, "height-share") {
         add("androidx.compose.foundation.layout.fillMaxHeight");
     }
+    // A share along the stack is a weight that moves, so it animates.
+    if mentions(component, "width-share") || mentions(component, "height-share") {
+        add("androidx.compose.animation.core.animateFloatAsState");
+        add("androidx.compose.animation.core.tween");
+    }
     for width in widths(component) {
         match width {
             ir::Width::Fill | ir::Width::FillWhen { .. } => {
