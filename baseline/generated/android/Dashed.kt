@@ -29,7 +29,7 @@ fun Dashed(
 ) {
     Column(
         modifier = modifier
-            .weftDashedBorder((1).dp, WeftColor.border, WeftRadius.lg, (6).dp)
+            .weftDashedBorder(1.dp, WeftColor.border, WeftRadius.lg, (6).dp)
             .clip(RoundedCornerShape(WeftRadius.lg))
             .padding(WeftSpace.md)
             .fillMaxWidth(),

@@ -395,6 +395,7 @@ impl Compose {
             optionals: &component.optional_names(),
             texts: &component.text_names(),
             lengths: &component.length_names(),
+            numbers: &component.number_names(),
             in_box: false,
             in_row: false,
         };
@@ -1181,19 +1182,13 @@ fn sized_text(component: &Component, axis: &str) -> bool {
         if let ir::Node::Element { element } = node
             && element.kind.primitive() == Some(ir::Primitive::Text)
             && element.attribute(axis).is_some_and(|attribute| {
-                // A filled width holds a text the way a stated one does, and only across.
+                // A filled side holds a text the way a stated one does, on either axis.
                 matches!(
                     attribute.value.base(),
                     Some(ir::Value::Width {
-                        width: ir::Width::Fixed { .. } | ir::Width::Given { .. }
+                        width: ir::Width::Fixed { .. } | ir::Width::Given { .. } | ir::Width::Fill
                     })
-                ) || (axis == "width"
-                    && matches!(
-                        attribute.value.base(),
-                        Some(ir::Value::Width {
-                            width: ir::Width::Fill
-                        })
-                    ))
+                )
             })
         {
             found = true;

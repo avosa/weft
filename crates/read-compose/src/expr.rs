@@ -130,8 +130,10 @@ fn navigation(node: Node<'_>, scope: &Scope, path: &std::path::Path) -> Result<E
         node.children().last().map(|last| last.text().trim()),
         Some("dp" | ".dp" | "sp" | ".sp")
     ) && let Some(receiver) = node.children().first().copied()
-        && !matches!(receiver.kind(), "identifier" | "simple_identifier")
+        && (!matches!(receiver.kind(), "identifier" | "simple_identifier")
+            || scope.has(receiver.text()))
     {
+        // A name in scope under units is that name: a bare-number prop the emitter measured.
         return read(receiver, scope, path);
     }
     let mut parts: Vec<String> = Vec::new();

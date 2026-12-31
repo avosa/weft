@@ -279,7 +279,7 @@ fn read_defaulted_props(
             if let ir::Type::Optional { of } = &prop.ty {
                 prop.ty = (**of).clone();
             }
-            prop.default = Some(value);
+            prop.default = ir::Component::widened(Some(value), &prop.ty);
         }
     }
 }
