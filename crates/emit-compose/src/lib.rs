@@ -1183,7 +1183,13 @@ fn sized_text(component: &Component, axis: &str) -> bool {
                     Some(ir::Value::Width {
                         width: ir::Width::Fixed { .. } | ir::Width::Given { .. }
                     })
-                ) || (axis == "width" && matches!(attribute.value.base(), Some(ir::Value::Width { width: ir::Width::Fill })))
+                ) || (axis == "width"
+                    && matches!(
+                        attribute.value.base(),
+                        Some(ir::Value::Width {
+                            width: ir::Width::Fill
+                        })
+                    ))
             })
         {
             found = true;
