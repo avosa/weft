@@ -329,20 +329,20 @@ impl Vue {
                 // milliseconds a custom property resolves to, so only the page can take a third
                 // of it. Multiplying here would multiply the property's name.
                 let waited = match (after, share, on) {
-                    (Some(after), _, _) => format!(", {}", expr::write(after)),
-                    (None, Some(share), _) => format!(", 0, {}", expr::write(share)),
+                    (Some(after), _, _) => format!(", {}", expr::write_script(after)),
+                    (None, Some(share), _) => format!(", 0, {}", expr::write_script(share)),
                     // What has to become true is handed over as something to read rather than as
                     // what it reads right now: the page watches it and runs the beat each time it
                     // turns true.
                     (None, None, Some(on)) => {
-                        format!(", 0, 0, () => {}", expr::write(on))
+                        format!(", 0, 0, () => {}", expr::write_script(on))
                     }
                     (None, None, None) => String::new(),
                 };
                 w.line(format!(
                     "const {} = useWeftLoop({}, '{}'{waited})",
                     state.name,
-                    expr::write(duration),
+                    expr::write_script(duration),
                     Self::turning_word(*turning)
                 ));
                 continue;
@@ -357,7 +357,7 @@ impl Vue {
             w.line(format!(
                 "const {} = ref{held}({})",
                 state.name,
-                expr::write(&state.initial)
+                expr::write_script(&state.initial)
             ));
         }
     }
@@ -417,7 +417,10 @@ impl Vue {
                 w.line("}>(), {");
                 w.indented(|w| {
                     for prop in defaults {
-                        let value = prop.default.as_ref().map_or_else(String::new, expr::write);
+                        let value = prop
+                            .default
+                            .as_ref()
+                            .map_or_else(String::new, expr::write_script);
                         // Vue takes a list or an object default as a factory, so that every
                         // caller gets its own rather than sharing one the first of them can
                         // change under the rest.
@@ -453,7 +456,7 @@ impl Vue {
             w.line(format!(
                 "const {} = computed(() => {})",
                 computed.name,
-                expr::write(&computed.expr)
+                expr::write_script(&computed.expr)
             ));
         }
         if responsive {

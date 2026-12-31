@@ -5,6 +5,28 @@ use ir::{BinaryOp, Binding, Builtin, Expr, UnaryOp};
 
 /// One expression as TypeScript, parenthesised only where precedence needs it.
 pub fn write(expr: &Expr) -> String {
+    write_as(expr, false)
+}
+
+/// One expression as it reads inside `<script setup>`, where a `ref` or a `computed` is a box
+/// and its value is read through `.value`; a template unwraps them, a closure in the script
+/// does not. A turn's trigger, a computed and a state's starting value all live there.
+pub fn write_script(expr: &Expr) -> String {
+    write_as(expr, true)
+}
+
+thread_local! {
+    static IN_SCRIPT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn write_as(expr: &Expr, script: bool) -> String {
+    let was = IN_SCRIPT.with(|flag| flag.replace(script));
+    let text = write_inner(expr);
+    IN_SCRIPT.with(|flag| flag.set(was));
+    text
+}
+
+fn write_inner(expr: &Expr) -> String {
     match expr {
         Expr::Text { value, .. } => single_quoted(value),
         Expr::Int { value, .. } => value.to_string(),
@@ -15,10 +37,10 @@ pub fn write(expr: &Expr) -> String {
         // know which property it belongs to.
         Expr::Keyword { keyword, .. } => single_quoted(keyword),
         // A template counts the number itself; the loop carries each position beside it.
-        Expr::Range { end, .. } => write(end),
+        Expr::Range { end, .. } => write_inner(end),
         Expr::List { items, .. } => format!(
             "[{}]",
-            items.iter().map(write).collect::<Vec<_>>().join(", ")
+            items.iter().map(write_inner).collect::<Vec<_>>().join(", ")
         ),
         // The browser answers for its own edges, which a stylesheet reads as a variable. The
         // variable is a string where it stands: a style binding is a JavaScript object, and a
@@ -37,7 +59,7 @@ pub fn write(expr: &Expr) -> String {
             } else {
                 let filled: Vec<String> = holes
                     .iter()
-                    .map(|(name, value)| format!("{name}: {}", write(value)))
+                    .map(|(name, value)| format!("{name}: {}", write_inner(value)))
                     .collect();
                 format!("t({key}, {{ {} }})", filled.join(", "))
             }
@@ -60,7 +82,7 @@ pub fn write(expr: &Expr) -> String {
             }
             out
         }
-        Expr::Index { list, index, .. } => format!("{}[{}]", nested(list, 9), write(index)),
+        Expr::Index { list, index, .. } => format!("{}[{}]", nested(list, 9), write_inner(index)),
         Expr::Call {
             builtin,
             receiver,
@@ -103,13 +125,16 @@ pub fn write(expr: &Expr) -> String {
 fn root(binding: Binding, name: &str) -> String {
     match binding {
         Binding::Prop => format!("props.{name}"),
+        Binding::State | Binding::Computed if IN_SCRIPT.with(std::cell::Cell::get) => {
+            format!("{name}.value")
+        }
         _ => name.to_owned(),
     }
 }
 
 /// Wrap `expr` in brackets when its own precedence is looser than the position it sits in.
 fn nested(expr: &Expr, needed: u8) -> String {
-    let text = write(expr);
+    let text = write_inner(expr);
     if expr.precedence() < needed {
         format!("({text})")
     } else {
@@ -231,6 +256,18 @@ mod tests {
             span: Span::ZERO,
         };
         assert_eq!(write(&expr), "props.count === 0");
+    }
+
+    #[test]
+    fn a_state_read_in_the_script_is_its_value() {
+        let state = Expr::Ref {
+            binding: Binding::State,
+            name: "slid".to_owned(),
+            path: vec![],
+            span: Span::ZERO,
+        };
+        assert_eq!(write(&state), "slid");
+        assert_eq!(write_script(&state), "slid.value");
     }
 
     #[test]
