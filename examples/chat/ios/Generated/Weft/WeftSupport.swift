@@ -79,6 +79,79 @@ public extension View {
     }
 }
 
+/// How much of the stack a child takes along its axis, nothing for a child sized by what it
+/// holds.
+struct WeftShareKey: LayoutValueKey {
+    static let defaultValue: Double = 0
+}
+
+/// A row whose children may take shares of it: the ones with none are given what they ask for,
+/// and the rest of the width is split among the shares in proportion, each held to its own box.
+/// The same as a weighted row on Compose and a flex row in the browser.
+struct WeftShareRow: Layout {
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 0
+
+    init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil) {
+        self.alignment = alignment
+        self.spacing = spacing ?? 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width } + spacing * CGFloat(max(0, subviews.count - 1))
+        let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height }.max() ?? 0
+        return CGSize(width: width, height: proposal.height ?? height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let shares = subviews.map { $0[WeftShareKey.self] }
+        let total = shares.reduce(0, +)
+        let fixed = zip(subviews, shares).reduce(CGFloat(0)) { $1.1 > 0 ? $0 : $0 + $1.0.sizeThatFits(.unspecified).width }
+        let room = max(0, bounds.width - fixed - spacing * CGFloat(max(0, subviews.count - 1)))
+        var x = bounds.minX
+        for (view, share) in zip(subviews, shares) {
+            let width = share > 0 && total > 0 ? room * CGFloat(share / total) : view.sizeThatFits(.unspecified).width
+            let size = view.sizeThatFits(ProposedViewSize(width: width, height: bounds.height))
+            let y = alignment == .top ? bounds.minY : (alignment == .bottom ? bounds.maxY - size.height : bounds.midY - size.height / 2)
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
+    }
+}
+
+/// The same down a column: the children with no share take their own height, and the rest of
+/// the height is split among the shares in proportion.
+struct WeftShareColumn: Layout {
+    var alignment: HorizontalAlignment = .center
+    var spacing: CGFloat = 0
+
+    init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil) {
+        self.alignment = alignment
+        self.spacing = spacing ?? 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).height } + spacing * CGFloat(max(0, subviews.count - 1))
+        let width = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)).width }.max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let shares = subviews.map { $0[WeftShareKey.self] }
+        let total = shares.reduce(0, +)
+        let fixed = zip(subviews, shares).reduce(CGFloat(0)) { $1.1 > 0 ? $0 : $0 + $1.0.sizeThatFits(.unspecified).height }
+        let room = max(0, bounds.height - fixed - spacing * CGFloat(max(0, subviews.count - 1)))
+        var y = bounds.minY
+        for (view, share) in zip(subviews, shares) {
+            let height = share > 0 && total > 0 ? room * CGFloat(share / total) : view.sizeThatFits(.unspecified).height
+            let size = view.sizeThatFits(ProposedViewSize(width: bounds.width, height: height))
+            let x = alignment == .leading ? bounds.minX : (alignment == .trailing ? bounds.maxX - size.width : bounds.midX - size.width / 2)
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
+            y += height + spacing
+        }
+    }
+}
+
 extension View {
     /// What a control answers on: the whole of its own box. This platform hit-tests what a view
     /// drew, so a row of a face and some words answered on the glyphs and nowhere between them
@@ -127,36 +200,20 @@ struct WeftTurning: ViewModifier {
     }
 }
 
-/// A fraction of the parent, measured where measuring costs nothing. The outer frame takes
-/// everything the parent allows, so the geometry reader behind it reports the parent's own
-/// length rather than the sized content's — which would have fed back into itself. The inner
-/// frame is the fraction of that, held at the leading edge.
+/// A share of the stack this sits in, read by `WeftShareRow` and `WeftShareColumn` as a weight:
+/// the room left after the children with no share is split among the rest in proportion, as
+/// Compose weighs a row and the browser grows a flex. The share eases to each new value, so the
+/// layout moves rather than jumps.
 private struct WeftShare: ViewModifier {
     let share: Double
     let axis: Axis
-    @State private var length: CGFloat = 0
+    @State private var eased: Double = 0
 
     func body(content: Content) -> some View {
-        let across = axis == .horizontal
-        return content
-            .frame(
-                width: across ? length * share : nil,
-                height: across ? nil : length * share,
-                alignment: across ? .leading : .top
-            )
-            .frame(
-                maxWidth: across ? .infinity : nil,
-                maxHeight: across ? nil : .infinity,
-                alignment: across ? .leading : .top
-            )
-            .background {
-                GeometryReader { room in
-                    let room = across ? room.size.width : room.size.height
-                    Color.clear
-                        .onAppear { length = room }
-                        .onChange(of: room) { _, now in length = now }
-                }
-            }
+        content
+            .layoutValue(key: WeftShareKey.self, value: eased)
+            .onAppear { eased = share }
+            .onChange(of: share) { _, now in withAnimation(.easeOut(duration: WeftDuration.spring)) { eased = now } }
     }
 }
 
