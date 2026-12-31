@@ -13,7 +13,7 @@ struct Twice: WeftComponent {
     Button(action: onOpen, label: {
       Text(name)
         .weftType(WeftType.body)
-        .foregroundStyle(WeftColor.fg)
+        .foregroundStyle(WeftColor.ink)
     })
       .onTapGesture(count: 2, perform: onLove)
       .accessibilityLabel(label)

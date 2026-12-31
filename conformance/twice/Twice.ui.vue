@@ -7,6 +7,6 @@ const emit = defineEmits<{ open: []; love: [] }>()
 
 <template>
   <Button :a11y-label="label" @tap="emit('open')" @double-tap="emit('love')">
-    <Text :type="type.body" :foreground="color.fg">{{ name }}</Text>
+    <Text :type="type.body" :foreground="color.ink">{{ name }}</Text>
   </Button>
 </template>

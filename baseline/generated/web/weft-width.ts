@@ -62,6 +62,22 @@ export function weftPick<T>(
   return undefined
 }
 
+const weftTapBeat = 260
+const weftTapWaiting = new WeakMap<EventTarget, ReturnType<typeof setTimeout>>()
+/** Call `once` after a beat with no second tap, or `twice` on a second tap within it. */
+export function weftTaps(event: Event, once: () => void, twice: () => void): void {
+  const target = event.currentTarget
+  if (!target) { once(); return }
+  const waiting = weftTapWaiting.get(target)
+  if (waiting !== undefined) {
+    clearTimeout(waiting)
+    weftTapWaiting.delete(target)
+    twice()
+    return
+  }
+  weftTapWaiting.set(target, setTimeout(() => { weftTapWaiting.delete(target); once() }, weftTapBeat))
+}
+
 /** Reads the width a component's own element has, not the window's, so a component adapts to the space its parent gives it. */
 export function useWeftWidth(): Ref<WeftWidthClass> {
   const current = ref<WeftWidthClass>('compact')

@@ -14,6 +14,6 @@ fun Twice(
         onDoubleClick = { onLove() },
         modifier = Modifier.semantics { contentDescription = label },
     ) {
-        Text(name, style = WeftType.body, color = WeftColor.fg)
+        Text(name, style = WeftType.body, color = WeftColor.ink)
     }
 }
