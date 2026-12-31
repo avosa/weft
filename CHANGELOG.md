@@ -7,6 +7,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A stack holding a spacer fills along its own axis on the web.** A spacer is greedy on SwiftUI
+  and Compose, so a row with a title, a spacer and a close puts the close at the far edge; the
+  browser's flex item hugged unless told, and the close sat beside the title. The emitter now
+  widens such a row and heightens such a column when nothing else sized it.
 - **A component call stands in a row the way an element does.** On Compose a component written
   into a stack took only its sizes: no weight along the stack, no nudge, no share, no ground. Two
   components filling a row left the second nothing to draw in, and a nudge on one went nowhere.

@@ -984,13 +984,37 @@ impl Template<'_> {
             }
             _ => None,
         });
+        // A spacer is greedy on every other platform: a row holding one takes all the width it
+        // is offered and a column holding one all the height, which is how a head with a title,
+        // a spacer and a close puts the close at the far edge. The browser's flex item hugs
+        // unless told, so the stack is told here, along its own axis, when nothing else sized it.
+        let spacer = element.children.iter().any(|child| {
+            matches!(child, Node::Element { element: inner } if inner.kind.primitive() == Some(Primitive::Spacer))
+        });
         if let Some(width) = filling {
             style.extend(self.width_style(width, within));
+        } else if spacer && element.kind.primitive() == Some(Primitive::HStack) {
+            style.extend(match within {
+                Within::Row => vec!["'flex': '1 1 0%'".to_owned(), "'min-width': '0'".to_owned()],
+                Within::Column | Within::Nothing => vec!["'width': '100%'".to_owned()],
+            });
         } else if slotted
             && within == Within::Nothing
             && element.kind.primitive() != Some(Primitive::Button)
         {
             style.push("'width': '100%'".to_owned());
+        }
+        if spacer
+            && element.kind.primitive() == Some(Primitive::VStack)
+            && element.attribute("height").is_none()
+        {
+            style.extend(match within {
+                Within::Column => vec![
+                    "'flex': '1 1 0%'".to_owned(),
+                    "'min-height': '0'".to_owned(),
+                ],
+                Within::Row | Within::Nothing => vec!["'height': '100%'".to_owned()],
+            });
         }
     }
 
