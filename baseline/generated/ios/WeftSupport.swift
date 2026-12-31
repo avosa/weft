@@ -213,7 +213,7 @@ private struct WeftShare: ViewModifier {
         content
             .layoutValue(key: WeftShareKey.self, value: eased)
             .onAppear { eased = share }
-            .onChange(of: share) { _, now in withAnimation(.easeOut(duration: WeftDuration.spring)) { eased = now } }
+            .onChange(of: share) { _, now in withAnimation(.easeOut(duration: 0.5)) { eased = now } }
     }
 }
 
