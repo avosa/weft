@@ -1,11 +1,16 @@
 <script setup lang="ts">
-// A ring that leaves and fades, starting a third of the way into its own turn so three of them
-// read as sound going out rather than one ring blinking.
-const out = weftLoop(duration.settle, { share: 0.33 })
+// Two or three places a caller fills: side by side, or one beside two stacked. A place filled
+// under a row here and a column there carries no scope, and each takes the room it asks for.
+const props = withDefaults(defineProps<{ count?: Whole }>(), { count: 2 })
 </script>
 
 <template>
-  <VStack width="fixed(40)" height="fixed(40)" :background="color.accent" :radius="radius.pill" :opacity="1.0 - out" :scale="1.0 + out * 2.4">
-    <Spacer />
-  </VStack>
+  <HStack :spacing="2" width="fill" height="fill">
+    <Slot name="first" width="fill" height="fill" />
+    <Slot v-if="count === 2" name="second" width="fill" height="fill" />
+    <VStack v-if="count === 3" :spacing="2" width="fill" height="fill">
+      <Slot name="second" width="fill" height="fill" />
+      <Slot name="third" width="fill" height="fill" />
+    </VStack>
+  </HStack>
 </template>

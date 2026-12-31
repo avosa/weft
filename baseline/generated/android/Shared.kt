@@ -4,56 +4,59 @@
 
 package weft.generated
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
 /**
- * A ring that leaves and fades, starting a third of the way into its own turn so three of them
- * read as sound going out rather than one ring blinking.
+ * Two or three places a caller fills: side by side, or one beside two stacked. A place filled
+ * under a row here and a column there carries no scope, and each takes the room it asks for.
  */
 @Composable
 fun Shared(
+    count: Int = 2,
+    first: @Composable RowScope.() -> Unit = {},
+    second: @Composable () -> Unit = {},
+    third: @Composable ColumnScope.() -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val out = if (weftStillPreferred) 0.0 else
-        rememberInfiniteTransition(label = "turn").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween((WeftDuration.settle).toInt()), RepeatMode.Restart, StartOffset(((WeftDuration.settle) * (0.33)).toInt())),
-            label = "turn",
-        ).value.toDouble()
-
-    Column(
-        modifier = modifier
-            .scale((1.0 + out * 2.4).toFloat())
-            .alpha((1.0 - out).toFloat())
-            .clip(RoundedCornerShape(WeftRadius.pill))
-            .background(WeftColor.accent)
-            .height(40.dp)
-            .width(40.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = modifier.fillMaxHeight().fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.weight(1f))
+        Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+            first()
+        }
+        if (count == 2) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+                second()
+            }
+        }
+        if (count == 3) {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+                    second()
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
+                    third()
+                }
+            }
+        }
     }
 }
 
@@ -63,7 +66,7 @@ fun Shared(
 @Composable
 private fun SharedCompactLightPreview() {
     WeftTheme(dark = false) {
-        Shared()
+        Shared(count = 3)
     }
 }
 
@@ -71,7 +74,7 @@ private fun SharedCompactLightPreview() {
 @Composable
 private fun SharedCompactDarkPreview() {
     WeftTheme(dark = true) {
-        Shared()
+        Shared(count = 3)
     }
 }
 
@@ -79,7 +82,7 @@ private fun SharedCompactDarkPreview() {
 @Composable
 private fun SharedMediumLightPreview() {
     WeftTheme(dark = false) {
-        Shared()
+        Shared(count = 3)
     }
 }
 
@@ -87,7 +90,7 @@ private fun SharedMediumLightPreview() {
 @Composable
 private fun SharedMediumDarkPreview() {
     WeftTheme(dark = true) {
-        Shared()
+        Shared(count = 3)
     }
 }
 
@@ -95,7 +98,7 @@ private fun SharedMediumDarkPreview() {
 @Composable
 private fun SharedExpandedLightPreview() {
     WeftTheme(dark = false) {
-        Shared()
+        Shared(count = 3)
     }
 }
 
@@ -103,7 +106,7 @@ private fun SharedExpandedLightPreview() {
 @Composable
 private fun SharedExpandedDarkPreview() {
     WeftTheme(dark = true) {
-        Shared()
+        Shared(count = 3)
     }
 }
 
@@ -111,7 +114,7 @@ private fun SharedExpandedDarkPreview() {
 @Composable
 private fun SharedLargeLightPreview() {
     WeftTheme(dark = false) {
-        Shared()
+        Shared(count = 3)
     }
 }
 
@@ -119,7 +122,7 @@ private fun SharedLargeLightPreview() {
 @Composable
 private fun SharedLargeDarkPreview() {
     WeftTheme(dark = true) {
-        Shared()
+        Shared(count = 3)
     }
 }
 

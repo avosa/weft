@@ -1,19 +1,34 @@
 import SwiftUI
 
-/// A ring that leaves and fades, starting a third of the way into its own turn so three of them
-/// read as sound going out rather than one ring blinking.
+/// Two or three places a caller fills: side by side, or one beside two stacked. A place filled
+/// under a row here and a column there carries no scope, and each takes the room it asks for.
 struct Shared: WeftComponent {
-  @State private var out = weftLoop(WeftDuration.settle, share: 0.33)
+  var count: Int = 2
 
   var body: some View {
-    VStack {
-      Spacer()
+    HStack(spacing: 2) {
+      Slot("first")
+        .frame(maxWidth: .infinity)
+        .frame(maxHeight: .infinity)
+      if count == 2 {
+        Slot("second")
+          .frame(maxWidth: .infinity)
+          .frame(maxHeight: .infinity)
+      }
+      if count == 3 {
+        VStack(spacing: 2) {
+          Slot("second")
+            .frame(maxWidth: .infinity)
+            .frame(maxHeight: .infinity)
+          Slot("third")
+            .frame(maxWidth: .infinity)
+            .frame(maxHeight: .infinity)
+        }
+          .frame(maxWidth: .infinity)
+          .frame(maxHeight: .infinity)
+      }
     }
-      .frame(width: 40)
-      .frame(height: 40)
-      .background(WeftColor.accent)
-      .clipShape(RoundedRectangle(cornerRadius: WeftRadius.pill))
-      .opacity(1.0 - out)
-      .scaleEffect(1.0 + out * 2.4)
+      .frame(maxWidth: .infinity)
+      .frame(maxHeight: .infinity)
   }
 }

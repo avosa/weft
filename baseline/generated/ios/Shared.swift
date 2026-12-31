@@ -4,22 +4,45 @@
 
 import SwiftUI
 
-/// A ring that leaves and fades, starting a third of the way into its own turn so three of them
-/// read as sound going out rather than one ring blinking.
-struct Shared: View {
-    @State private var out = 0.0
+/// Two or three places a caller fills: side by side, or one beside two stacked. A place filled
+/// under a row here and a column there carries no scope, and each takes the room it asks for.
+struct Shared<First: View, Second: View, Third: View>: View {
+    var count: Int = 2
+    @ViewBuilder var first: () -> First
+    @ViewBuilder var second: () -> Second
+    @ViewBuilder var third: () -> Third
 
     var body: some View {
-        VStack {
-            Spacer()
+        HStack(spacing: 2) {
+            first()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxHeight: .infinity)
+            if count == 2 {
+                second()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxHeight: .infinity)
+            }
+            if count == 3 {
+                VStack(spacing: 2) {
+                    second()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxHeight: .infinity)
+                    third()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxHeight: .infinity)
+                }
+                    .frame(maxWidth: .infinity)
+                    .frame(maxHeight: .infinity)
+            }
         }
-            .frame(width: 40)
-            .frame(height: 40)
-            .background(WeftColor.accent)
-            .clipShape(.rect(cornerRadius: WeftRadius.pill))
-            .opacity(1 - out)
-            .scaleEffect(1 + out * 2.4)
-        .modifier(WeftTurning(period: WeftDuration.settle, after: WeftDuration.settle * 0.33, back: false, turn: $out))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxHeight: .infinity)
+    }
+}
+
+extension Shared where First == EmptyView, Second == EmptyView, Third == EmptyView {
+    init(count: Int = 2) {
+        self.init(count: count, first: { EmptyView() }, second: { EmptyView() }, third: { EmptyView() })
     }
 }
 

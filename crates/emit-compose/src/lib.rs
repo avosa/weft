@@ -397,7 +397,7 @@ impl Compose {
             lengths: &component.length_names(),
             numbers: &component.number_names(),
             in_box: false,
-            in_row: false,
+            along: view::Along::None,
         };
         // The space the parent gave, not the window, so a component adapts to its container. A
         // component that switches on the window asks for a second reader for that.
@@ -780,9 +780,9 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     if holds(component, Primitive::HStack) {
         add("androidx.compose.foundation.layout.Row");
     }
-    if holds(component, Primitive::ZStack) || covers(component) {
+    if holds(component, Primitive::ZStack) || covers(component) || boxed_slot(component) {
         // What an element draws over itself is a box holding both, so an overlay calls one even
-        // where nothing in the component is written as a stack.
+        // where nothing in the component is written as a stack; so does a slot asking for room.
         add("androidx.compose.foundation.layout.Box");
         add("androidx.compose.ui.Alignment");
     }
@@ -1206,13 +1206,15 @@ fn slot_scope(component: &Component, name: Option<&str>) -> Option<ir::Primitive
         node: &ir::Node,
         within: Option<ir::Primitive>,
         name: Option<&str>,
-    ) -> Option<ir::Primitive> {
+        found: &mut Vec<Option<ir::Primitive>>,
+    ) {
         match node {
             ir::Node::Element { element } => {
                 if element.kind.primitive() == Some(ir::Primitive::Slot)
                     && element.slot_name() == name
                 {
-                    return within;
+                    found.push(within);
+                    return;
                 }
                 // Only a stack's own children sit in its scope: anything else in between, a
                 // box or another component, is a lambda of its own with no row to share.
@@ -1220,28 +1222,49 @@ fn slot_scope(component: &Component, name: Option<&str>) -> Option<ir::Primitive
                     Some(stack @ (ir::Primitive::HStack | ir::Primitive::VStack)) => Some(stack),
                     _ => None,
                 };
-                element
-                    .children
-                    .iter()
-                    .find_map(|child| walk(child, here, name))
+                for child in &element.children {
+                    walk(child, here, name, found);
+                }
             }
             // A branch or a repeat adds no box of its own: what is inside sits in the stack
             // around it.
             ir::Node::Conditional {
                 branches, fallback, ..
-            } => branches
-                .iter()
-                .find_map(|branch| walk(&branch.body, within, name))
-                .or_else(|| {
-                    fallback
-                        .as_deref()
-                        .and_then(|node| walk(node, within, name))
-                }),
-            ir::Node::Each { body, .. } => walk(body, within, name),
-            _ => None,
+            } => {
+                for branch in branches {
+                    walk(&branch.body, within, name, found);
+                }
+                if let Some(node) = fallback.as_deref() {
+                    walk(node, within, name, found);
+                }
+            }
+            ir::Node::Each { body, .. } => walk(body, within, name, found),
+            _ => {}
         }
     }
-    walk(&component.body, None, name)
+    let mut found = Vec::new();
+    walk(&component.body, None, name, &mut found);
+    // A slot filled in more than one place, under a row here and a column there, is nobody's
+    // child in particular: it carries no scope, and each place boxes it where it stands.
+    let first = found.first().copied()?;
+    found.iter().all(|scope| *scope == first).then_some(first)?
+}
+
+/// Whether any slot asks for room of its own, which is written as a box around its call.
+fn boxed_slot(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.kind.primitive() == Some(ir::Primitive::Slot)
+            && element
+                .attributes
+                .iter()
+                .any(|attribute| !matches!(attribute.name.as_str(), "name" | "index" | "slot"))
+        {
+            found = true;
+        }
+    });
+    found
 }
 
 /// The scope a slot's lambda carries, written as Kotlin spells it before the arrow.

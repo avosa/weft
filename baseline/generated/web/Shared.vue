@@ -4,25 +4,48 @@
   Weft IR 1. Run `weft build` to regenerate.
 -->
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useWeftLoop } from './weft-width'
-
-const out = useWeftLoop('var(--weft-duration-settle)', 'over', 0, 0.33)
+const props = withDefaults(defineProps<{
+    count?: number
+}>(), {
+    count: 2,
+})
 </script>
 
 <template>
   <div
-    class="weft-shared weft-vstack"
-    :style="{
-      'width': '40px',
-      'height': '40px',
-      'background': 'var(--weft-color-accent)',
-      'border-radius': 'var(--weft-radius-pill)',
-      'opacity': 1 - out,
-      'transform': `scale(${1 + out * 2.4})`,
-      'justify-content': 'center'
-    }"
+    class="weft-shared weft-hstack"
+    :style="{ 'gap': '2px', 'width': '100%', 'height': '100%', 'justify-content': 'center' }"
   >
-    <div class="weft-spacer" />
+    <div
+      class="weft-vstack"
+      :style="{ 'flex': '1 1 0%', 'min-width': '0', 'height': '100%', 'justify-content': 'center' }"
+    >
+      <slot name="first" />
+    </div>
+    <div
+      v-if="props.count === 2"
+      class="weft-vstack"
+      :style="{ 'flex': '1 1 0%', 'min-width': '0', 'height': '100%', 'justify-content': 'center' }"
+    >
+      <slot name="second" />
+    </div>
+    <div
+      v-if="props.count === 3"
+      class="weft-vstack"
+      :style="{ 'gap': '2px', 'flex': '1 1 0%', 'min-width': '0', 'height': '100%', 'justify-content': 'center' }"
+    >
+      <div
+        class="weft-vstack"
+        :style="{ 'width': '100%', 'flex': '1 1 0%', 'min-height': '0', 'justify-content': 'center' }"
+      >
+        <slot name="second" />
+      </div>
+      <div
+        class="weft-vstack"
+        :style="{ 'width': '100%', 'flex': '1 1 0%', 'min-height': '0', 'justify-content': 'center' }"
+      >
+        <slot name="third" />
+      </div>
+    </div>
   </div>
 </template>

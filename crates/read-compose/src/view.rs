@@ -535,7 +535,37 @@ impl View<'_> {
             });
         }
 
-        Ok(element)
+        Ok(Self::unboxed_slot(element))
+    }
+
+    /// A box holding nothing but a slot is that slot, wearing the box's room: Weft writes a slot
+    /// that asks for a share of its row or column that way, since the lambda takes no modifier.
+    fn unboxed_slot(element: Element) -> Element {
+        let is_box = matches!(
+            element.kind,
+            ElementKind::Primitive {
+                primitive: Primitive::ZStack
+            }
+        );
+        let alone = element.children.len() == 1
+            && element.handlers.is_empty()
+            && element.overlay.is_none()
+            && matches!(
+                element.children.first(),
+                Some(IrNode::Element { element: inner })
+                    if matches!(inner.kind, ElementKind::Primitive { primitive: Primitive::Slot })
+                        && inner.attributes.len() == 1
+            );
+        if !is_box || !alone {
+            return element;
+        }
+        let mut outer = element;
+        let Some(IrNode::Element { element: inner }) = outer.children.pop() else {
+            unreachable!("checked above");
+        };
+        let mut slot = *inner;
+        slot.attributes.append(&mut outer.attributes);
+        slot
     }
 
     /// One argument, as the attribute, handler, modifier chain or text it stands for.
