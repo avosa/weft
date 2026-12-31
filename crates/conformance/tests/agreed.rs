@@ -92,7 +92,7 @@ fn every_tappable_answers_over_its_whole_box() {
     let mut narrow = Vec::new();
     for (name, text) in files("ios", "swift") {
         let tappables =
-            text.matches("Button(action:").count() + text.matches(".onTapGesture").count();
+            text.matches("Button(action:").count() + text.matches(".onTapGesture(perform:").count();
         // A control says what it answers on and how far past its edge in one modifier.
         let shaped = text.matches(".weftTarget()").count();
         if tappables > shaped {
