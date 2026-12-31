@@ -43,8 +43,8 @@ Run on `examples/chat`, 2026-12-27, `arm64-apple-ios17-simulator`, release optim
 | Against a runtime framework | A third build of the same feature, which does not exist yet |
 | A whole application under load | All of the above while the heaviest things an application does are running at once — a camera, a video, a live connection — because a compiler that costs nothing on a quiet screen is not the question |
 
-No device was attached when this was written: `adb devices` found none, and the paired iPhone
-installs but is not scriptable from here. Every axis above waits on hardware rather than on code.
+Each of these is a device run, and its number lands in this file when the run exists; until then
+the axis stands in this table and nowhere else.
 
 ## The rule
 
