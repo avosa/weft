@@ -1213,7 +1213,13 @@ fn slot_scope(component: &Component, name: Option<&str>) -> Option<ir::Primitive
                 if element.kind.primitive() == Some(ir::Primitive::Slot)
                     && element.slot_name() == name
                 {
-                    found.push(within);
+                    // A slot asking for room is drawn inside a box of its own, where the row or
+                    // column around it is out of reach: the box takes that share, the slot none.
+                    found.push(if slot_asks_for_room(element) {
+                        None
+                    } else {
+                        within
+                    });
                     return;
                 }
                 // Only a stack's own children sit in its scope: anything else in between, a
@@ -1250,16 +1256,21 @@ fn slot_scope(component: &Component, name: Option<&str>) -> Option<ir::Primitive
     found.iter().all(|scope| *scope == first).then_some(first)?
 }
 
+/// Whether a slot asks for room of its own: anything said about it beyond its name.
+fn slot_asks_for_room(element: &ir::Element) -> bool {
+    element
+        .attributes
+        .iter()
+        .any(|attribute| !matches!(attribute.name.as_str(), "name" | "index" | "slot"))
+}
+
 /// Whether any slot asks for room of its own, which is written as a box around its call.
 fn boxed_slot(component: &Component) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
             && element.kind.primitive() == Some(ir::Primitive::Slot)
-            && element
-                .attributes
-                .iter()
-                .any(|attribute| !matches!(attribute.name.as_str(), "name" | "index" | "slot"))
+            && slot_asks_for_room(element)
         {
             found = true;
         }

@@ -41,11 +41,11 @@ fun Docked(
         modifier = modifier
             .padding(bottom = above.dp)
             .border(
-                if (loud) 2.dp else 1.5.dp,
+                (if (loud) 2.dp else 1.5.dp),
                 WeftColor.ink,
-                RoundedCornerShape(if (small) WeftRadius.pill else 11.dp),
+                RoundedCornerShape((if (small) WeftRadius.pill else 11.dp)),
             )
-            .clip(RoundedCornerShape(if (small) WeftRadius.pill else 11.dp))
+            .clip(RoundedCornerShape((if (small) WeftRadius.pill else 11.dp)))
             .fillMaxHeight()
             .fillMaxWidth()
             .wrapContentHeight(Alignment.CenterVertically),

@@ -1451,8 +1451,10 @@ impl View<'_> {
             } => {
                 let then = self.measured_expr(then, unit)?;
                 let otherwise = self.measured_expr(otherwise, unit)?;
+                // Bracketed, because a choice standing in a sum otherwise swallows what follows
+                // it: `if (a) x else y + z` adds z to y alone, and a foot's safe area went missing.
                 Some(format!(
-                    "if ({}) {then} else {otherwise}",
+                    "(if ({}) {then} else {otherwise})",
                     expr::write(condition)
                 ))
             }
