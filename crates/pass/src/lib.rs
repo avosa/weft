@@ -171,6 +171,16 @@ const expanded = ref(false)
     }
 
     #[test]
+    fn an_unknown_token_in_a_state_s_starting_value_is_refused() {
+        let (_, report) = run_all(
+            "<script setup lang=\"ts\">\nconst risen = weftOnce(duration.slow)\n</script>\n\
+             <template><VStack :opacity=\"risen\"><Text>hi</Text></VStack></template>",
+        );
+        let text = rendered(&report);
+        assert!(text.contains("E0400"), "{text}");
+    }
+
+    #[test]
     fn a_colour_on_a_spacing_property_is_refused() {
         let (_, report) = run_all(
             "<script setup lang=\"ts\"></script>\n\

@@ -1,7 +1,7 @@
 //! The resolve pass: every token named in a component exists, and fits where it is used.
 
 use diag::{Code, Diagnostic, Span};
-use ir::{Component, Node, TextPart, TokenKind, TokenRef, Value};
+use ir::{Component, Expr, Node, TextPart, TokenKind, TokenRef, Value};
 use tokens::TokenSet;
 
 /// Which token group an attribute takes, so a colour never lands on a spacing property.
@@ -52,11 +52,49 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
         }
     };
 
+    // Attributes are checked against the kind their property takes, below; the walk over every
+    // expression skips them so a wrong name is said once.
+    let mut attribute_exprs: std::collections::HashSet<*const Expr> =
+        std::collections::HashSet::new();
+    component.body.visit(&mut |node| {
+        if let Node::Element { element } = node {
+            for attribute in &element.attributes {
+                for (_, value) in attribute.value.entries() {
+                    if let Value::Expr { expr } = value {
+                        attribute_exprs.insert(std::ptr::from_ref::<Expr>(expr));
+                    }
+                }
+            }
+        }
+    });
+
+    // A token is checked wherever an expression can name one: a prop's default, a state's
+    // starting value, a computed, and every expression the body carries, the attributes among
+    // them, so an unknown name never reaches a generated file as a reference nothing defines.
+    for prop in &component.props {
+        if let Some(default) = &prop.default {
+            for token in default.tokens() {
+                check(token, None, false, default.span());
+            }
+        }
+    }
+    for state in &component.state {
+        for token in state.initial.tokens() {
+            check(token, None, false, state.initial.span());
+        }
+    }
     for computed in &component.computed {
         for token in computed.expr.tokens() {
             check(token, None, false, computed.expr.span());
         }
     }
+    component.body.visit_exprs(&mut |expr| {
+        if !attribute_exprs.contains(&std::ptr::from_ref::<Expr>(expr)) {
+            for token in expr.tokens() {
+                check(token, None, false, expr.span());
+            }
+        }
+    });
 
     component.body.visit(&mut |node| match node {
         Node::Element { element } => {

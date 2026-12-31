@@ -736,6 +736,20 @@ impl Expr {
                 then.visit(f);
                 otherwise.visit(f);
             }
+            // A turn names its duration, and may name a wait, a share and a trigger: each is an
+            // expression of the component's, checked like any other.
+            Self::Turn {
+                duration,
+                after,
+                share,
+                on,
+                ..
+            } => {
+                duration.visit(f);
+                for inner in [after, share, on].into_iter().flatten() {
+                    inner.visit(f);
+                }
+            }
             _ => {}
         }
     }
@@ -773,6 +787,18 @@ impl Expr {
                 condition.visit_mut(f);
                 then.visit_mut(f);
                 otherwise.visit_mut(f);
+            }
+            Self::Turn {
+                duration,
+                after,
+                share,
+                on,
+                ..
+            } => {
+                duration.visit_mut(f);
+                for inner in [after, share, on].into_iter().flatten() {
+                    inner.visit_mut(f);
+                }
             }
             _ => {}
         }
