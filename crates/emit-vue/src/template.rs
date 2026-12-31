@@ -785,7 +785,7 @@ impl Template<'_> {
             vec![
                 format!("'flex': `${{{}}} 1 0%`", self.value(attribute)),
                 format!("'min-{axis}': '0'"),
-                "'transition': 'flex-grow var(--weft-duration-spring)'".to_owned(),
+                "'transition': 'flex-grow 0.5s'".to_owned(),
             ]
         } else {
             vec![format!("'{axis}': `${{{} * 100}}%`", self.value(attribute))]

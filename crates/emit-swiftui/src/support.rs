@@ -802,7 +802,7 @@ fn share_modifier(w: &mut Writer) {
             w.indented(|w| {
                 w.line(".layoutValue(key: WeftShareKey.self, value: eased)");
                 w.line(".onAppear { eased = share }");
-                w.line(".onChange(of: share) { _, now in withAnimation(.easeOut(duration: WeftDuration.spring)) { eased = now } }");
+                w.line(".onChange(of: share) { _, now in withAnimation(.easeOut(duration: 0.5)) { eased = now } }");
             });
         });
     });

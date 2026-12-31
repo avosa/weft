@@ -1099,10 +1099,11 @@ impl View<'_> {
         ] {
             if let Some(share) = element.attribute(name) {
                 // Along the stack the weight moves to its new value rather than jumping, the
-                // way the browser transitions a flex and SwiftUI eases a layout.
+                // way the browser transitions a flex and SwiftUI eases a layout. Half a second
+                // is Weft's own, since a project's durations are its own to name.
                 let written = if along {
                     format!(
-                        ".weight(animateFloatAsState({}, tween((WeftDuration.spring).toInt()), label = \"share\").value)",
+                        ".weight(animateFloatAsState({}, tween(500), label = \"share\").value)",
                         self.fraction(share)
                     )
                 } else {
