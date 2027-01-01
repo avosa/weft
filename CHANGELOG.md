@@ -12,6 +12,13 @@ cut, which happens when the first application adopts Weft.
   conversation row's time and count were drawn under the camera that followed them. The greed now
   reaches up through the stacks: a weight in a row, a fill in a column.
 
+### Added
+
+- **A heading is one on every target.** `a11y-heading` on a text (`.accessibilityAddTraits(.isHeader)`
+  in Swift, `heading()` in a Compose semantics block) is read and written by every reader and
+  author, and a screen reader lists and jumps between headings on SwiftUI, Compose and the web
+  alike.
+
 ### Changed
 
 - **A word is read on its ground.** Text whose foreground and nearest named ground are both

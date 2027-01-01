@@ -712,6 +712,9 @@ fn modifier_chain(element: &Element) -> Vec<String> {
             value_text(hint)
         ));
     }
+    if element.a11y.heading {
+        body.push("heading()".to_owned());
+    }
     let inside = if body.is_empty() {
         String::new()
     } else {

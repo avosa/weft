@@ -1303,6 +1303,11 @@ impl View<'_> {
                 .next()
                 .map(|child| child.text().trim().to_owned())
                 .unwrap_or_default();
+            // A heading is the one trait a semantics block sets by a call with nothing in it.
+            if name == "heading" {
+                element.a11y.heading = true;
+                continue;
+            }
             if name != "onClick" {
                 continue;
             }

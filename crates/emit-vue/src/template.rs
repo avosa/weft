@@ -1608,6 +1608,12 @@ fn aria(a11y: &Accessibility, interactive: bool, text: &dyn Fn(&Value) -> String
     if a11y.merge_children && !interactive {
         out.push(Written::plain("role", "group"));
     }
+    // A heading a reader lists and jumps between; the level is the page's to refine, and two
+    // is where a component's own title sits under the page's.
+    if a11y.heading {
+        out.push(Written::plain("role", "heading"));
+        out.push(Written::plain("aria-level", "2"));
+    }
     out
 }
 

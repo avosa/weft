@@ -604,6 +604,8 @@ impl View<'_> {
             "multilineTextAlignment" => Self::text_alignment(element, modifier),
             "accessibilityHidden" => element.a11y.hidden = true,
             "accessibilityElement" => element.a11y.merge_children = true,
+            // The one trait Weft carries: a heading, which a reader lists and jumps between.
+            "accessibilityAddTraits" => element.a11y.heading = true,
             other => {
                 return Err(Diagnostic::error(Code::UnknownDirective)
                     .message(format!("`.{other}` is not a modifier Weft reads"))

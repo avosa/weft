@@ -58,8 +58,10 @@ that names the primitive to use instead.
 Directives: `v-if`, `v-else-if`, `v-else`, `v-for`, `v-show`, `v-bind` with its `:` shorthand,
 and `v-on` with its `@` shorthand. Nothing else has a native equivalent.
 
-Accessibility: `a11y-label`, `a11y-hint`, `a11y-hidden`, `a11y-merge`. A control with no text of
-its own needs a label, and an image is either described or marked decorative.
+Accessibility: `a11y-label`, `a11y-hint`, `a11y-hidden`, `a11y-merge`, `a11y-heading`. A control
+with no text of its own needs a label, and an image is either described or marked decorative. A
+heading is what a reader lists and jumps between: `.accessibilityAddTraits(.isHeader)` on
+`SwiftUI`, `heading()` in a semantics block on Compose, `role="heading"` on the web.
 
 Widths: `width="fit"`, `"fill"`, `"max(600)"` or `"fixed(44)"`. A fixed width above 360 is an
 error, because it stops adapting at exactly the point a tablet begins.
