@@ -36,7 +36,7 @@ fun Uncapped(
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(title, style = WeftType.body, color = WeftColor.ink)
+        Text(title, style = WeftType.body, color = WeftColor.surface)
     }
 }
 

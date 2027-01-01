@@ -14,7 +14,7 @@ const emit = defineEmits<{ pick: [] }>()
       <Image name="star" fit="fit" a11y-hidden />
       <Spacer />
       <Button a11y-label="Pick" a11y-hint="Shows the detail" @tap="emit('pick')">
-        <Text :type="type.body" :foreground="color.accent">Pick</Text>
+        <Text :type="type.body" :foreground="color.ink">Pick</Text>
       </Button>
     </HStack>
     <Divider />

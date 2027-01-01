@@ -14,7 +14,7 @@ const expanded = ref(false)
       </Button>
     </List>
     <Button a11y-label="Toggle" @tap="expanded = !expanded">
-      <Text :type="type.body" :foreground="color.accent">More</Text>
+      <Text :type="type.body" :foreground="color.ink">More</Text>
     </Button>
   </VStack>
 </template>

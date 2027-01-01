@@ -90,7 +90,7 @@ fun Roster(
                 .then(if (focused) Modifier.border(2.dp, WeftFocus.ring) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            Text("More", style = WeftType.body, color = WeftColor.accent)
+            Text("More", style = WeftType.body, color = WeftColor.ink)
         }
         }
     }

@@ -40,7 +40,7 @@ const weftWidth = useWeftWidth()
       {{ t('chat.nothing.here.yet') }}
     </span>
     <button class="weft-button" type="button" @click="emit('start')" :aria-label="props.action">
-      <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-onAccent)' }">
+      <span class="weft-text" :style="{ 'font': 'var(--weft-type-headline)', 'color': 'var(--weft-color-accent)' }">
         {{ props.action }}
       </span>
     </button>

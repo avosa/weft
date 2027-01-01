@@ -10,6 +10,6 @@ fun Uncapped(title: String, screen: Double, scrolls: Boolean = false) {
         modifier = Modifier.fillMaxWidth().heightIn(max = if (scrolls) (screen * 0.8).dp else Dp.Unspecified).background(WeftColor.ink),
         verticalArrangement = Arrangement.spacedBy(WeftSpace.sm),
     ) {
-        Text(title, style = WeftType.body, color = WeftColor.ink)
+        Text(title, style = WeftType.body, color = WeftColor.surface)
     }
 }

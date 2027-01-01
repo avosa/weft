@@ -46,7 +46,7 @@ const expanded = ref(false)
       </button>
     </div>
     <button class="weft-button" type="button" @click="expanded = !expanded" aria-label="Toggle">
-      <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-accent)' }">
+      <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
         More
       </span>
     </button>

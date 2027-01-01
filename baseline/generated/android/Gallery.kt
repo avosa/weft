@@ -111,7 +111,7 @@ fun Gallery(
                         .then(if (focused) Modifier.border(2.dp, WeftFocus.ring) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Pick", style = WeftType.body, color = WeftColor.accent)
+                    Text("Pick", style = WeftType.body, color = WeftColor.ink)
                 }
                 }
             }

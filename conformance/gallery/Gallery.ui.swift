@@ -31,7 +31,7 @@ struct Gallery: WeftComponent {
         Button(action: onPick, label: {
           Text("Pick")
             .weftType(WeftType.body)
-            .foregroundStyle(WeftColor.accent)
+            .foregroundStyle(WeftColor.ink)
         })
           .accessibilityLabel("Pick")
           .accessibilityHint("Shows the detail")

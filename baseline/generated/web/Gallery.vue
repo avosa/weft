@@ -58,7 +58,7 @@ const weftWidth = useWeftWidth()
         aria-label="Pick"
         aria-description="Shows the detail"
       >
-        <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-accent)' }">
+        <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
           Pick
         </span>
       </button>
