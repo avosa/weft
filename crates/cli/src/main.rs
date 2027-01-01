@@ -21,7 +21,7 @@ mod report;
 mod targets;
 mod upgrade;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -307,7 +307,60 @@ fn main() -> ExitCode {
         .clone()
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
 
-    match cli.command {
+    let command = cli.command;
+    match command {
+        Command::Compare { .. } | Command::Inspect { .. } | Command::Render { .. } => {
+            look(command, &root, color)
+        }
+        other => run(other, &root, color),
+    }
+}
+
+/// The commands that look at a component rather than build it: a render, its pin, its scene.
+fn look(command: Command, root: &Path, color: Color) -> ExitCode {
+    match command {
+        Command::Compare {
+            component,
+            bless,
+            out,
+        } => compare::run(&root, color, component.as_deref(), bless, out.as_deref()),
+        Command::Inspect {
+            component,
+            width,
+            height,
+            theme,
+            out,
+        } => inspect::run(
+            &root,
+            color,
+            &component,
+            width,
+            height,
+            &theme,
+            out.as_deref(),
+        ),
+        Command::Render {
+            component,
+            width,
+            height,
+            theme,
+            out,
+        } => render::run(
+            &root,
+            color,
+            &component,
+            width,
+            height,
+            &theme,
+            out.as_deref(),
+        ),
+        _ => unreachable!("only the looking commands come here"),
+    }
+}
+
+/// Every other command, by name.
+fn run(command: Command, root: &Path, color: Color) -> ExitCode {
+    match command {
         Command::Explain { code, list } => {
             if list {
                 list_codes();
@@ -347,41 +400,6 @@ fn main() -> ExitCode {
             ProjectCommand::Describe { json } => describe::run(&root, color, json),
         },
         Command::Doctor => doctor::run(&root, color),
-        Command::Compare {
-            component,
-            bless,
-            out,
-        } => compare::run(&root, color, component.as_deref(), bless, out.as_deref()),
-        Command::Inspect {
-            component,
-            width,
-            height,
-            theme,
-            out,
-        } => inspect::run(
-            &root,
-            color,
-            &component,
-            width,
-            height,
-            &theme,
-            out.as_deref(),
-        ),
-        Command::Render {
-            component,
-            width,
-            height,
-            theme,
-            out,
-        } => render::run(
-            &root,
-            color,
-            &component,
-            width,
-            height,
-            &theme,
-            out.as_deref(),
-        ),
         Command::Upgrade { write } => upgrade::run(&root, color, write),
         Command::Lsp => lsp::run(&root),
         Command::Targets => targets::run(&root),
