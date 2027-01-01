@@ -24,6 +24,13 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A component carries its contract.** `weft contract` writes what a component promises, in the
+  words the design is written in: how large it is and how it fills, what it holds apart, every
+  colour it paints with, its hairlines and corners, the states it draws differently, how long it
+  moves for and along what curve, what can be acted on, what it tells assistive technology, and
+  the widths it says anything different at. Tokens rather than numbers, because a number is a
+  value at one width on one device and a token is what the design decided. It is the artefact a
+  report quotes, a reviewer reads and a capture is held against.
 - **Nothing the dialect draws goes unpinned.** The conformance suite refuses a primitive or an
   accessibility field no component exercises: what nothing draws is what no reader, author or
   emitter is held to, and the three could disagree about it while the suite said they agree. It

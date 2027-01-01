@@ -8,6 +8,7 @@
 mod adapter;
 mod capability;
 mod check;
+mod contract;
 mod contrast;
 mod resolve;
 
@@ -17,6 +18,7 @@ use ir::Component;
 pub use adapter::{Adapter, Adapters, Kind, Wants};
 pub use capability::{Capabilities, Capability, Parameter, read_type};
 pub use check::{check, cycles};
+pub use contract::contract;
 pub use resolve::resolve;
 
 /// Run every pass over `component`, annotating it in place.
@@ -95,6 +97,37 @@ mod tests {
         assert_eq!(component.language.as_str(), "vue");
         run(&mut component, &adapters(), &tokens(), &[], &mut report);
         (Some(component), report)
+    }
+
+    #[test]
+    fn a_component_carries_what_it_promises() {
+        let (component, report) = run_all(GOOD);
+        assert!(report.is_empty(), "{}", rendered(&report));
+        let carried = crate::contract(&component.expect("the component reads"));
+        assert_eq!(carried.component, "Card");
+        // What it holds apart and what it paints with, in the tokens it named them by.
+        assert!(carried.spacing.gaps.iter().any(|t| t.name == "md"));
+        assert!(
+            carried
+                .colour
+                .background
+                .iter()
+                .any(|t| t.name == "surface")
+        );
+        assert!(carried.type_styles.iter().any(|t| t.name == "body"));
+        // A control is a control: it answers, and it has the two looks every control wears.
+        assert_eq!(carried.interaction.controls, 1);
+        assert!(carried.states.contains(&ir::ContractState::Pressed));
+        assert!(carried.states.contains(&ir::ContractState::Focused));
+        assert_eq!(carried.accessibility.named, 1);
+        // Nothing here adapts, and nothing here says it is the same at every width.
+        assert!(carried.adaptive.is_empty());
+        assert!(
+            !carried
+                .geometry
+                .holds
+                .contains(&ir::Holding::SameAtEveryWidth)
+        );
     }
 
     fn rendered(report: &Report) -> String {

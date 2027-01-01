@@ -50,6 +50,13 @@ Crates are named for what they do, with no prefix: the repository is already cal
 
 Each crate does a single job, and a reader never knows about an emitter: they meet at the IR.
 
+## The contract a component carries
+
+`weft contract <Component>` writes what the component promises, read off the component rather than
+declared beside it: geometry, spacing, type, colour, edges, states, motion, interaction,
+accessibility and the width classes it adapts at. Every value is the token the design named, so
+the contract says what was decided rather than what one device computed.
+
 ## The cells a component is verified at
 
 Every component is drawn and pinned at each viewport the project names under `[[viewports]]` — a
