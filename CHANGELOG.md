@@ -24,6 +24,10 @@ cut, which happens when the first application adopts Weft.
   colour with none keeps its base. SwiftUI reads the setting with the appearance and follows it
   live, the web takes it under `prefers-contrast: more`, and Compose, which has no such setting
   to read, draws the base forms.
+- **`weft compare` holds every render to its pin.** Each component, light and dark, is drawn by
+  the development painter and compared with the digest pinned for it under `renders/`; a moved
+  picture is written beside its pin for somebody to look at, and `--bless` pins what is right.
+  The regression baseline is pinned and the gate compares it.
 - **`weft render` draws a component.** One component at a width and an appearance goes through
   the development solver and painter to a PNG, and the audits say what they found about it: an
   overflow, an unreachable control, a word too close to its ground. The image is the painter's

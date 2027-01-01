@@ -43,19 +43,7 @@ pub fn run(
         );
         return ExitCode::FAILURE;
     };
-    let fixture = standing(component);
-    let scene = preview::resolve(
-        component,
-        &preview::Against {
-            tokens: &open.tokens,
-            adapters: &open.adapters,
-            siblings: &open.components,
-            fixture: &fixture,
-            viewport: preview::Viewport::of(width, height, theme),
-        },
-    );
-    let laid = layout::solve(&scene, &layout::Blocks);
-    let image = render::paint(&scene, &laid, &render::Blocks, 2.0);
+    let (scene, laid, image) = draw(&open, component, width, height, theme);
     let path: PathBuf = out.map_or_else(
         || root.join(format!("{name}.{theme}.{width:.0}.png")),
         Path::to_path_buf,
@@ -95,6 +83,31 @@ pub fn run(
         );
     }
     ExitCode::SUCCESS
+}
+
+/// One component resolved, placed and painted at a width and an appearance, by the development
+/// solver and painter, with every prop given a stand-in.
+pub fn draw(
+    open: &session::Session,
+    component: &ir::Component,
+    width: f64,
+    height: f64,
+    theme: ir::Theme,
+) -> (preview::Scene, layout::Laid, render::Image) {
+    let fixture = standing(component);
+    let scene = preview::resolve(
+        component,
+        &preview::Against {
+            tokens: &open.tokens,
+            adapters: &open.adapters,
+            siblings: &open.components,
+            fixture: &fixture,
+            viewport: preview::Viewport::of(width, height, theme),
+        },
+    );
+    let laid = layout::solve(&scene, &layout::Blocks);
+    let image = render::paint(&scene, &laid, &render::Blocks, 2.0);
+    (scene, laid, image)
 }
 
 /// A stand-in value for every prop, so a component draws with something in it: the same values

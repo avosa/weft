@@ -240,7 +240,7 @@ baseline for every target and refuses a leak by line.
 
 | Surface | What it is |
 | --- | --- |
-| `weft` | The command line: init, check, build, dev, audit, render, import, eject, transfer, fmt |
+| `weft` | The command line: init, check, build, dev, audit, render, compare, import, eject, transfer, fmt |
 | `weft lsp` | One language server for Xcode, Android Studio, VS Code and `WebStorm` |
 | `plugins/swiftpm` | A build-tool plugin that runs the binary before the Swift compiler |
 | `plugins/gradle` | A cacheable task that runs it before anything compiles Kotlin |

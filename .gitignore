@@ -75,3 +75,6 @@ target/
 # The intermediate representation, written by `weft build --ir` for a person to read. It is a
 # debugging aid, not an input and not an output anybody checks.
 /baseline/weft/ir/
+
+# A render written beside its pin when it moved, for a person to look at; never pinned itself.
+baseline/renders/*.png
