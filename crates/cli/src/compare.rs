@@ -10,15 +10,16 @@ use diag::{Color, Report};
 
 use crate::report;
 
-/// The viewports every pin is drawn at: a phone, a tablet upright, a tablet on its side and a
-/// laptop — the four classes a preview must cover, so a layout that only holds at one width fails
-/// here rather than on somebody's tablet. The numbers are the generated previews' own.
-const VIEWPORTS: [(f64, f64); 4] = [
-    (390.0, 844.0),
-    (744.0, 1133.0),
-    (1024.0, 1366.0),
-    (1366.0, 1024.0),
-];
+/// The cells a project is pinned against: its own where it names them, and the four a preview
+/// covers where it names none. A layout that only holds at one width fails here rather than on
+/// somebody's tablet.
+fn viewports(open: &session::Session) -> Vec<config::Viewport> {
+    if open.weft.config.viewports.is_empty() {
+        config::Viewport::preview()
+    } else {
+        open.weft.config.viewports.clone()
+    }
+}
 
 /// Compare `component`, or every component, against the pins under `out`; with `bless`, write
 /// the pins instead.
@@ -56,11 +57,13 @@ pub fn run(
         return ExitCode::FAILURE;
     }
     let (mut same, mut blessed, mut moved, mut unpinned) = (0usize, 0usize, Vec::new(), Vec::new());
+    let cells = viewports(&open);
     for component in chosen {
-        for (width, height) in VIEWPORTS {
+        for cell in &cells {
             for theme in ir::Theme::BOTH {
-                let (_, _, image) = crate::render::draw(&open, component, width, height, theme);
-                let name = format!("{}.{theme}.{width:.0}", component.name);
+                let (_, _, image) =
+                    crate::render::draw(&open, component, cell.width, cell.height, theme);
+                let name = format!("{}.{theme}.{}", component.name, cell.name);
                 let pin = pins.join(format!("{name}.pin"));
                 let now = format!(
                     "{}x{} {:016x}\n",

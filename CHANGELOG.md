@@ -24,6 +24,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **The matrix is a checked-in set.** A project names the viewports every component is drawn and
+  pinned at — `[[viewports]]` with a name, a width and a height — and is held to the four a
+  preview covers where it names none. `weft doctor` lists them. A phone on its side, a fold or an
+  ultrawide is a line in the config rather than a number in the compiler.
 - **Every width class is pinned, and the pictures are of something.** `weft compare` draws each
   component at the four viewports a preview covers rather than at the phone alone, so a layout
   that only holds at one width fails here. Five things the development painter could not draw are
