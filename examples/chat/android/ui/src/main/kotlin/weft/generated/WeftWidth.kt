@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
@@ -118,4 +119,12 @@ object WeftEase {
         val seconds = millis.coerceAtLeast(1) / 1000f
         return spring(dampingRatio = 0.58f, stiffness = (2f * PI.toFloat() / seconds).pow(2))
     }
+}
+
+/**
+ * The ring a control wears while a keyboard or a remote has it: the accent, two points wide,
+ * the same as the web's focus ring.
+ */
+object WeftFocus {
+    val ring: Color = WeftColor.accent
 }
