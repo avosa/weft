@@ -24,6 +24,9 @@ cut, which happens when the first application adopts Weft.
   colour with none keeps its base. SwiftUI reads the setting with the appearance and follows it
   live, the web takes it under `prefers-contrast: more`, and Compose, which has no such setting
   to read, draws the base forms.
+- **`weft inspect` writes a component as the preview resolves and places it.** Every piece with
+  its identity, what it is drawn in, what it tells assistive technology and where it ended up, as
+  JSON for an editor, an agent or a person.
 - **`weft compare` holds every render to its pin.** Each component, light and dark, is drawn by
   the development painter and compared with the digest pinned for it under `renders/`; a moved
   picture is written beside its pin for somebody to look at, and `--bless` pins what is right.

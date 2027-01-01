@@ -10,6 +10,7 @@ mod dialect;
 mod doctor;
 mod import;
 mod init;
+mod inspect;
 mod integrate;
 mod lsp;
 mod manage;
@@ -161,6 +162,27 @@ enum Command {
 
         /// Where the pins live; `renders` under the project otherwise.
         #[arg(long, value_name = "DIR")]
+        out: Option<PathBuf>,
+    },
+    /// Write one component as the development preview resolves and places it, as JSON.
+    Inspect {
+        /// The component's name.
+        component: String,
+
+        /// The width to resolve at, in points.
+        #[arg(long, default_value_t = 390.0)]
+        width: f64,
+
+        /// The height to resolve within, in points.
+        #[arg(long, default_value_t = 844.0)]
+        height: f64,
+
+        /// The appearance: light, dark, light-contrast or dark-contrast.
+        #[arg(long, default_value = "light")]
+        theme: String,
+
+        /// Where to write the JSON; standard output otherwise.
+        #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
     },
     /// Draw one component through the development solver and painter, and say what was found.
@@ -330,6 +352,21 @@ fn main() -> ExitCode {
             bless,
             out,
         } => compare::run(&root, color, component.as_deref(), bless, out.as_deref()),
+        Command::Inspect {
+            component,
+            width,
+            height,
+            theme,
+            out,
+        } => inspect::run(
+            &root,
+            color,
+            &component,
+            width,
+            height,
+            &theme,
+            out.as_deref(),
+        ),
         Command::Render {
             component,
             width,
