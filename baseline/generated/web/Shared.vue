@@ -14,7 +14,7 @@ const props = withDefaults(defineProps<{
 <template>
   <div
     class="weft-shared weft-hstack"
-    :style="{ 'gap': '2px', 'width': '100%', 'height': '100%', 'justify-content': 'center' }"
+    :style="{ 'gap': 'var(--weft-space-xxxs)', 'width': '100%', 'height': '100%', 'justify-content': 'center' }"
   >
     <div
       class="weft-vstack"
@@ -32,7 +32,13 @@ const props = withDefaults(defineProps<{
     <div
       v-if="props.count === 3"
       class="weft-vstack"
-      :style="{ 'gap': '2px', 'flex': '1 1 0%', 'min-width': '0', 'height': '100%', 'justify-content': 'center' }"
+      :style="{
+        'gap': 'var(--weft-space-xxxs)',
+        'flex': '1 1 0%',
+        'min-width': '0',
+        'height': '100%',
+        'justify-content': 'center'
+      }"
     >
       <div
         class="weft-vstack"

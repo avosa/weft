@@ -13,7 +13,7 @@ fun Shared(
 ) {
     Row(
         modifier = Modifier.fillMaxHeight().fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(WeftSpace.xxxs, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
@@ -27,7 +27,7 @@ fun Shared(
         if (count == 3) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.spacedBy(WeftSpace.xxxs, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {

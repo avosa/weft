@@ -13,7 +13,7 @@ struct Shared<First: View, Second: View, Third: View>: View {
     @ViewBuilder var third: () -> Third
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: WeftSpace.xxxs) {
             first()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(maxHeight: .infinity)
@@ -23,7 +23,7 @@ struct Shared<First: View, Second: View, Third: View>: View {
                     .frame(maxHeight: .infinity)
             }
             if count == 3 {
-                VStack(spacing: 2) {
+                VStack(spacing: WeftSpace.xxxs) {
                     second()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(maxHeight: .infinity)

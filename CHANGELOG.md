@@ -5,6 +5,17 @@ cut, which happens when the first application adopts Weft.
 
 ## Unreleased
 
+### Changed
+
+- **A spacing, padding, radius, colour or duration is a token, never a literal.** A number or a
+  hex value written in one of those positions is refused with `E0406`, and the message names the
+  token that holds the same value where one exists. A width or a height may stay a number: a
+  fixed size is geometry, and the width rules hold it.
+- **A colour with no dark form fails the build.** Every colour is drawn in both appearances, so
+  a base colour the dark layer never names is an error (`E0405`) rather than a note from
+  `weft doctor`; a colour that is deliberately the same in the dark says so by naming the same
+  value there.
+
 ### Fixed
 
 - **A share of nought along a Compose row no longer throws.** A `width-share` along a row is a
