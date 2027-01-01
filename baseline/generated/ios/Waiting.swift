@@ -15,6 +15,7 @@ struct Waiting: View {
             HStack(spacing: WeftSpace.sm) {
                 WeftProgress()
                     .frame(width: 20, height: 20)
+                    .foregroundStyle(WeftColor.accent)
                 Text(word)
                     .weftType(WeftType.body)
                     .foregroundStyle(WeftColor.ink)

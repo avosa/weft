@@ -279,9 +279,11 @@ impl View<'_> {
         if element.attribute("width").is_none() && element.attribute("height").is_none() {
             own.push(".frame(width: 20, height: 20)".to_owned());
         }
-        if element.attribute("foreground").is_none() && element.attribute("color").is_none() {
-            own.push(".foregroundStyle(WeftColor.ink)".to_owned());
-        }
+        let ink = element
+            .attribute("foreground")
+            .or(element.attribute("color"))
+            .map_or_else(|| "WeftColor.ink".to_owned(), |ink| self.value(ink));
+        own.push(format!(".foregroundStyle({ink})"));
         own.extend(modifiers.iter().cloned());
         self.leaf(w, element, "WeftProgress()", &own);
     }
