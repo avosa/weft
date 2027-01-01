@@ -12,7 +12,7 @@ const emit = defineEmits<{ start: [] }>()
     <!-- A phrase from the app's own catalogue, which every client already carries a `t` for. -->
     <Text :type="type.footnote" :foreground="color.inkMuted">{{ t('chat.nothing.here.yet') }}</Text>
     <Button :a11y-label="action" @tap="emit('start')">
-      <Text :type="type.headline" :foreground="color.onAccent">{{ action }}</Text>
+      <Text :type="type.headline" :foreground="color.accent">{{ action }}</Text>
     </Button>
     <Spacer />
   </VStack>

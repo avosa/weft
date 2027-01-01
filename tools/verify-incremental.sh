@@ -22,8 +22,8 @@ two="$work/clean"
 for copy in "$one" "$two"; do
     mkdir -p "$copy/weft/components"
     cp "$root/baseline/weft.config" "$copy/weft.config"
-    cp "$root/baseline/tokens.json" "$root/baseline/tokens.dark.json" \
-       "$root/baseline/tokens.expanded.json" "$copy/weft/"
+    # Every token layer the baseline names, whichever appearances and widths it has grown.
+    cp "$root"/baseline/tokens*.json "$copy/weft/"
     cp -R "$root/baseline/adapters" "$copy/weft/adapters"
     for source in "$root"/conformance/*/*.ui.swift; do
         cp "$source" "$copy/weft/components/"
