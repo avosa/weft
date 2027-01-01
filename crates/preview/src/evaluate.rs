@@ -51,6 +51,7 @@ pub fn resolve(component: &ir::Component, against: &Against<'_>) -> Scene {
             hand.scope.insert(prop.name.clone(), value.clone());
         }
     }
+    hand.derive(component);
     let root = hand.node(&component.body, &PieceId::root());
     Scene {
         component: component.name.clone(),
@@ -77,7 +78,7 @@ impl Hand<'_> {
     /// One node, resolved into the piece it draws, where it draws anything.
     fn node(&mut self, node: &Node, id: &PieceId) -> Option<Piece> {
         match node {
-            Node::Element { element } => self.element(element, id),
+            Node::Element { element } => Some(self.element(element, id)),
             Node::Text { parts, span } => Some(Piece {
                 id: id.clone(),
                 kind: PieceKind::Words {
@@ -201,11 +202,22 @@ impl Hand<'_> {
     }
 
     /// One element, resolved with its style, its semantics and everything inside it.
-    fn element(&mut self, element: &Element, id: &PieceId) -> Option<Piece> {
+    fn element(&mut self, element: &Element, id: &PieceId) -> Piece {
         let span = element.span;
         let name = element.kind.name();
         let owner = self.owner(element);
-        let mut kind = self.kind(element, id)?;
+        // Another Weft component is drawn through: what it draws is what stands here, under
+        // whatever the caller said about where it sits. Taking only the shape of its root threw
+        // away its own size and ground, so a component made of one sized box measured as nothing.
+        if element.kind.primitive().is_none()
+            && matches!(owner, Owner::Weft)
+            && let Some(mut drawn) = self.shared(element, id)
+        {
+            drawn.style = over(self.style(element, id), drawn.style);
+            drawn.at = span;
+            return drawn;
+        }
+        let mut kind = self.kind(element, id);
         // What a line of text holds is the line itself rather than a piece inside it: one piece
         // per drawn thing, so a comparison counting pieces counts what a reader can see.
         if let PieceKind::Words { said } = &mut kind {
@@ -225,7 +237,7 @@ impl Hand<'_> {
                 .cloned()
                 .collect();
             let children = self.children(&inside, id);
-            return Some(Piece {
+            return Piece {
                 id: id.clone(),
                 kind,
                 owner,
@@ -233,7 +245,7 @@ impl Hand<'_> {
                 says: self.semantics(element, id),
                 at: span,
                 children,
-            });
+            };
         }
         let mut children = self.children(&element.children, id);
         // What is drawn over something takes that thing's own size, so it is a child here and the
@@ -255,7 +267,7 @@ impl Hand<'_> {
                 span,
             );
         }
-        Some(Piece {
+        Piece {
             id: id.clone(),
             kind,
             owner,
@@ -263,7 +275,23 @@ impl Hand<'_> {
             says: self.semantics(element, id),
             at: span,
             children,
-        })
+        }
+    }
+
+    /// What a component works out for itself: the value a piece of state starts at, and every
+    /// derived value, in the order they were written. A condition reading a derived value read
+    /// nothing at all before this, so a card choosing between two shapes drew neither.
+    fn derive(&mut self, component: &ir::Component) {
+        for state in &component.state {
+            if let Some(value) = self.read(&state.initial) {
+                self.scope.insert(state.name.clone(), value);
+            }
+        }
+        for computed in &component.computed {
+            if let Some(value) = self.read(&computed.expr) {
+                self.scope.insert(computed.name.clone(), value);
+            }
+        }
     }
 
     /// Every child of an element, each with its own place in the tree.
@@ -294,21 +322,21 @@ impl Hand<'_> {
     }
 
     /// What an element is, in the scene's own words.
-    fn kind(&mut self, element: &Element, id: &PieceId) -> Option<PieceKind> {
+    fn kind(&mut self, element: &Element, id: &PieceId) -> PieceKind {
         let name = element.kind.name();
         let Some(primitive) = element.kind.primitive() else {
             if self.against.adapters.get(name).is_some() {
-                return Some(PieceKind::Adapted {
+                return PieceKind::Adapted {
                     called: name.to_owned(),
-                });
+                };
             }
-            // Another Weft component: drawn through, so a scene is the whole screen rather than a
-            // tree with holes where the shared pieces are.
-            return self.shared(element, id).or(Some(PieceKind::Shared {
+            // Another Weft component this build does not hold: named, so a scene says where the
+            // hole is rather than drawing a guess.
+            return PieceKind::Shared {
                 called: name.to_owned(),
-            }));
+            };
         };
-        Some(match primitive {
+        match primitive {
             Primitive::VStack | Primitive::List => PieceKind::Stack { way: Way::Down },
             Primitive::HStack | Primitive::Grid => PieceKind::Stack { way: Way::Across },
             Primitive::ZStack => PieceKind::Stack { way: Way::Over },
@@ -333,11 +361,11 @@ impl Hand<'_> {
                     .attribute("slot")
                     .and_then(|slot| self.text_of(slot, id)),
             },
-        })
+        }
     }
 
     /// Another Weft component drawn in place, where this build has it to hand.
-    fn shared(&mut self, element: &Element, id: &PieceId) -> Option<PieceKind> {
+    fn shared(&mut self, element: &Element, id: &PieceId) -> Option<Piece> {
         if self.depth >= DEEPEST {
             self.unknown(
                 id,
@@ -367,11 +395,12 @@ impl Hand<'_> {
                 self.scope.insert(prop.name.clone(), value.clone());
             }
         }
+        self.derive(found);
         self.depth += 1;
         let drawn = self.node(&found.body, id);
         self.depth -= 1;
         self.scope = held;
-        drawn.map(|piece| piece.kind)
+        drawn
     }
 
     /// Which way a scrolling region runs.
@@ -411,6 +440,9 @@ impl Hand<'_> {
                 "height" => style.height = self.measure_of(attribute, id),
                 "type" => style.type_style = self.type_of(attribute, id),
                 "opacity" => style.opacity = self.number_of(attribute, id),
+                // How wide against how tall, which sizes the other way round from whichever one
+                // the layout settles first.
+                "aspect" => style.aspect = self.number_of(attribute, id),
                 _ => {}
             }
         }
@@ -566,6 +598,23 @@ impl Hand<'_> {
                 args,
                 ..
             } => self.call(*builtin, receiver, args),
+            // A run of whole numbers is a list of its own positions, which is what a loop over
+            // one walks. Without it a grid of places, a row of pips and a story's segment bars
+            // each drew nothing at all.
+            Expr::Range { start, end, .. } => {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "a run a component draws is a handful of places, not a count to \
+                              overflow"
+                )]
+                let (from, to) = (
+                    self.read(start)?.as_number()? as i64,
+                    self.read(end)?.as_number()? as i64,
+                );
+                Some(Given::List(
+                    (from..to).map(Given::Whole).collect::<Vec<_>>(),
+                ))
+            }
             // A translated phrase reads as its key here. What the key says is the app's catalogue,
             // which is not the compiler's to hold: a comparison against a reference image is told
             // the key and can be given the phrase by whoever has the catalogue.
@@ -912,5 +961,22 @@ fn written(value: &Given) -> String {
         // An absence reads as nothing, and so does a model: a line that drew a model would be
         // drawing the shape of a thing rather than anything about it.
         Given::Nothing | Given::Record(_) => String::new(),
+    }
+}
+
+/// One style laid over another: what the caller said about where a component sits wins, and
+/// what the component says about itself fills the rest.
+fn over(caller: Style, own: Style) -> Style {
+    Style {
+        gap: caller.gap.or(own.gap),
+        padding: caller.padding.or(own.padding),
+        ground: caller.ground.or(own.ground),
+        ink: caller.ink.or(own.ink),
+        corner: caller.corner.or(own.corner),
+        width: caller.width.or(own.width),
+        height: caller.height.or(own.height),
+        type_style: caller.type_style.or(own.type_style),
+        opacity: caller.opacity.or(own.opacity),
+        aspect: caller.aspect.or(own.aspect),
     }
 }

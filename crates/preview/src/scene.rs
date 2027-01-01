@@ -167,6 +167,9 @@ pub struct Style {
     /// How solid it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,
+    /// How wide it is against how tall, where the component said so rather than sizing both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aspect: Option<f64>,
 }
 
 /// A space on each of four sides.

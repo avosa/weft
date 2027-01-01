@@ -64,10 +64,28 @@ pub fn intrinsic(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
         held.size.height + padding.down(),
         room.height,
     );
+    // How wide against how tall, where the component said one and let the other follow: a tile
+    // that fills its row and keeps its shape is as tall as its width divided by its ratio.
+    let (width, height) = shaped(piece, width, height);
     Measured {
         size: Size::new(width, height),
         elsewhere: held.elsewhere,
     }
+}
+
+/// A size held to the ratio the component stated, where it stated one. The dimension the layout
+/// settled stands; the other follows from it, so a row of tiles keeps their shape at every width.
+fn shaped(piece: &Piece, width: f64, height: f64) -> (f64, f64) {
+    let Some(aspect) = piece.style.aspect.filter(|ratio| *ratio > 0.0) else {
+        return (width, height);
+    };
+    if piece.style.height.is_none() && width > 0.0 {
+        return (width, width / aspect);
+    }
+    if piece.style.width.is_none() && height > 0.0 {
+        return (height * aspect, height);
+    }
+    (width, height)
 }
 
 /// What a stated size resolves to against what is inside and what is around.
