@@ -24,6 +24,10 @@ cut, which happens when the first application adopts Weft.
   colour with none keeps its base. SwiftUI reads the setting with the appearance and follows it
   live, the web takes it under `prefers-contrast: more`, and Compose, which has no such setting
   to read, draws the base forms.
+- **`weft render` draws a component.** One component at a width and an appearance goes through
+  the development solver and painter to a PNG, and the audits say what they found about it: an
+  overflow, an unreachable control, a word too close to its ground. The image is the painter's
+  approximation and says so; a phone's pixels are a platform harness's answer.
 - **`weft doctor` counts the higher-contrast forms.** Beside how many colours differ in the
   dark, it says how many carry a form for a reader who asked for more contrast.
 - **A focused control wears a ring on Compose too.** A keyboard or a remote reaching a control

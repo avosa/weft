@@ -14,6 +14,7 @@ mod lsp;
 mod manage;
 mod ownership;
 mod pack;
+mod render;
 mod report;
 mod targets;
 mod upgrade;
@@ -148,6 +149,27 @@ enum Command {
     },
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
+    /// Draw one component through the development solver and painter, and say what was found.
+    Render {
+        /// The component's name.
+        component: String,
+
+        /// The width to draw at, in points.
+        #[arg(long, default_value_t = 390.0)]
+        width: f64,
+
+        /// The height to draw within, in points.
+        #[arg(long, default_value_t = 844.0)]
+        height: f64,
+
+        /// The appearance: light, dark, light-contrast or dark-contrast.
+        #[arg(long, default_value = "light")]
+        theme: String,
+
+        /// Where to write the image; `<component>.<theme>.<width>.png` beside the project otherwise.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
     /// Resolve the toolchain profile and pin it, for an upgrade of anything.
     Upgrade {
         /// Rewrite weft.lock rather than only reporting.
@@ -289,6 +311,21 @@ fn main() -> ExitCode {
             ProjectCommand::Describe { json } => describe::run(&root, color, json),
         },
         Command::Doctor => doctor::run(&root, color),
+        Command::Render {
+            component,
+            width,
+            height,
+            theme,
+            out,
+        } => render::run(
+            &root,
+            color,
+            &component,
+            width,
+            height,
+            &theme,
+            out.as_deref(),
+        ),
         Command::Upgrade { write } => upgrade::run(&root, color, write),
         Command::Lsp => lsp::run(&root),
         Command::Targets => targets::run(&root),
