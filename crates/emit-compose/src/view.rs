@@ -388,11 +388,22 @@ impl View<'_> {
         // The one pressed look on every target: the box dims to six tenths while the
         // finger is down and eases back, read off the same source the tap is.
         let presses = element.handler("double-tap").is_none();
+        let rest = element.attribute("disabled").map_or_else(
+            || "if (pressed) 0.6f else 1f".to_owned(),
+            |disabled| {
+                format!(
+                    "if ({}) 0.4f else if (pressed) 0.6f else 1f",
+                    self.value(disabled)
+                )
+            },
+        );
         let dimmed = if presses {
-            ".alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = \
-                 WeftEase.inOut), label = \"press\").value)"
+            format!(
+                ".alpha(animateFloatAsState({rest}, tween(120, easing = WeftEase.inOut), label = \
+                 \"press\").value)"
+            )
         } else {
-            ""
+            String::new()
         };
         match parts
             .iter()
@@ -400,7 +411,7 @@ impl View<'_> {
         {
             Some(at) => {
                 parts[at].push_str(&clickable);
-                parts[at].push_str(dimmed);
+                parts[at].push_str(&dimmed);
             }
             None => parts.push(format!("modifier = Modifier{clickable}{dimmed}")),
         }

@@ -199,9 +199,10 @@ baseline for every target and refuses a leak by line.
 - **No literal.** A spacing, padding, radius, colour or duration written as a number or a hex
   value is refused at build (`E0406`); a colour that the dark layer never names is refused too
   (`E0405`).
-- **One pressed look on every target.** A control dims to six tenths while it is pressed and
-  eases back over a short ease-in-out: a button style on SwiftUI, an alpha read off the tap's own
-  interaction source on Compose, `:active` on the web. Hover stays the web's, because only a
+- **One pressed look and one disabled look on every target.** A control dims to six tenths
+  while it is pressed and eases back over a short ease-in-out, and sits at four tenths while it
+  cannot be acted on: a button style on SwiftUI, an alpha read off the tap's own interaction
+  source on Compose, `:active` and `:disabled` on the web. Hover stays the web's, because only a
   pointer hovers.
 - **One curve per turn on every target.** A turn that goes round is even, one that comes back
   eases in and out on the cubic bézier CSS and SwiftUI both call ease-in-out, one that goes once

@@ -47,7 +47,7 @@ fun Unreachable(
                 indication = null,
                 onClick = { onTake() },
             )
-            .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
+            .alpha(animateFloatAsState(if (taken) 0.4f else if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
         contentAlignment = Alignment.Center,
     ) {
         Text(name, style = WeftType.body, color = WeftColor.ink)

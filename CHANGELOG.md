@@ -7,9 +7,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Changed
 
-- **One pressed look on every target.** A control dims to six tenths while pressed and eases
-  back on SwiftUI, Compose and the web alike, where the plain SwiftUI style dimmed by its own
-  amount and Compose showed nothing.
+- **One pressed look and one disabled look on every target.** A control dims to six tenths
+  while pressed and eases back, and sits at four tenths while it cannot be acted on, on SwiftUI,
+  Compose and the web alike; the plain SwiftUI style dimmed by its own amount, Compose showed
+  nothing, and a disabled control looked enabled on two of the three.
 - **One curve per turn on every target.** A turn that goes once settles like SwiftUI's spring
   on Compose and the web too; one that comes back eases in and out on the bézier CSS and SwiftUI
   both call ease-in-out; one that goes round is even. An eased change is ease-in-out and a moving

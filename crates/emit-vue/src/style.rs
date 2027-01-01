@@ -175,6 +175,14 @@ fn controls(w: &mut Writer) {
     w.indented(|w| w.line("opacity: 0.6;"));
     w.line("}");
     w.blank();
+    // A control that cannot be acted on sits at four tenths on every target.
+    w.line(".weft-button:disabled, .weft-button[aria-disabled=\"true\"] {");
+    w.indented(|w| {
+        w.line("opacity: 0.4;");
+        w.line("cursor: default;");
+    });
+    w.line("}");
+    w.blank();
     w.line("@media (hover: hover) {");
     w.indented(|w| {
         w.line(".weft-button:hover {");
