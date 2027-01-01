@@ -941,6 +941,11 @@ fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
             truth(selected)
         ));
     }
+    // Where this falls in the order a reader walks the screen: higher is met first, which is this
+    // platform's own scale and the one Weft carries.
+    if let Some(order) = &a11y.order {
+        out.push(format!(".accessibilitySortPriority({})", counted(order)));
+    }
     // What a screen reader is told is text, so a value that may be absent falls back to nothing
     // rather than refusing to compile.
     if let Some(label) = &a11y.label {
@@ -953,6 +958,14 @@ fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
         out.push(format!(".accessibilityHint({})", spoken(hint, optionals)));
     }
     out
+}
+
+/// A number a screen reader's order is given, which this platform takes as a double.
+fn counted(value: &Value) -> String {
+    match value {
+        Value::Expr { expr } => expr::write(expr),
+        other => value_text(other),
+    }
 }
 
 /// A value a screen reader is given, which is always text.

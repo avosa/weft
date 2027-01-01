@@ -1659,6 +1659,12 @@ fn aria(a11y: &Accessibility, interactive: bool, text: &dyn Fn(&Value) -> String
         out.push(Written::plain("role", "heading"));
         out.push(Written::plain("aria-level", "2"));
     }
+    // A browser walks the page in the order the page is written, and no attribute moves a reader
+    // without moving the keyboard with it. What the order says is still said, as the data
+    // attribute a page can order its own regions by, so nothing is silently dropped.
+    if let Some(order) = &a11y.order {
+        out.push(written_text("data-weft-order", order, text));
+    }
     // The chosen one of its kind: a control says it is pressed, anything else that it is
     // selected, which is how the browser's readers hear each.
     if let Some(selected) = &a11y.selected {

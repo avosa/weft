@@ -1091,6 +1091,12 @@ fn semantics_imports(component: &Component) -> Vec<&'static str> {
     if selects_anything(component) {
         out.push("androidx.compose.ui.semantics.selected");
     }
+    // Where a thing falls in the order a reader walks the screen, which Compose says as an index
+    // read inside a group.
+    if orders_anything(component) {
+        out.push("androidx.compose.ui.semantics.isTraversalGroup");
+        out.push("androidx.compose.ui.semantics.traversalIndex");
+    }
     // A hint says what activating the element does, which Compose carries as the label on the
     // click action rather than as a property of its own.
     if hints_anything(component) {
@@ -1101,6 +1107,19 @@ fn semantics_imports(component: &Component) -> Vec<&'static str> {
         out.push("androidx.compose.ui.semantics.stateDescription");
     }
     out
+}
+
+/// Whether anything says where it falls in the order a reader walks the screen.
+fn orders_anything(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.a11y.order.is_some()
+        {
+            found = true;
+        }
+    });
+    found
 }
 
 /// Whether anything says what it reads as right now, which Compose spells as a state description.

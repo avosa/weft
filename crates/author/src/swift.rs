@@ -508,6 +508,15 @@ fn modifiers(element: &Element) -> Vec<String> {
     }
     out.retain(|modifier| !modifier.is_empty());
     out.extend(told(element));
+    out.extend(announced(element));
+    out
+}
+
+/// What the element tells assistive technology beyond the words it is given: whether it is read
+/// as one thing, whether it is a heading, whether it is the chosen one, and where in the order a
+/// reader meets it.
+fn announced(element: &Element) -> Vec<String> {
+    let mut out = Vec::new();
     if element.a11y.merge_children {
         out.push(".accessibilityElement(children: .combine)".to_owned());
     }
@@ -519,6 +528,9 @@ fn modifiers(element: &Element) -> Vec<String> {
             ".accessibilityAddTraits({} ? .isSelected : [])",
             value_text(selected)
         ));
+    }
+    if let Some(order) = &element.a11y.order {
+        out.push(format!(".accessibilitySortPriority({})", value_text(order)));
     }
     out
 }

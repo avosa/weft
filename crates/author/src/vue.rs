@@ -373,6 +373,9 @@ fn a11y(element: &Element) -> Vec<(String, String)> {
     if let Some(selected) = &element.a11y.selected {
         out.push((":a11y-selected".to_owned(), value_text(selected)));
     }
+    if let Some(order) = &element.a11y.order {
+        out.push((":a11y-order".to_owned(), value_text(order)));
+    }
     if element.a11y.merge_children {
         out.push(("a11y-merge".to_owned(), "true".to_owned()));
     }

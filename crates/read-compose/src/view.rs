@@ -1295,6 +1295,8 @@ impl View<'_> {
                 "value"
             } else if said.starts_with("selected") {
                 "selected"
+            } else if said.starts_with("traversalIndex") {
+                "order"
             } else {
                 continue;
             };
@@ -1303,6 +1305,7 @@ impl View<'_> {
                 match field {
                     "label" => element.a11y.label = Some(read),
                     "value" => element.a11y.value = Some(read),
+                    "order" => element.a11y.order = Some(read),
                     _ => element.a11y.selected = Some(read),
                 }
             }

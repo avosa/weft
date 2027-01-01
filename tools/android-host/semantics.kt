@@ -50,3 +50,13 @@ fun SemanticsPropertyReceiver.heading(): Unit = Unit
 var SemanticsPropertyReceiver.selected: Boolean
     get() = false
     set(value) {}
+
+/** Whether what is inside this is walked as one region, which an index is read inside. */
+var SemanticsPropertyReceiver.isTraversalGroup: Boolean
+    get() = false
+    set(value) {}
+
+/** Where this falls in the order a reader walks its group: higher is met first. */
+var SemanticsPropertyReceiver.traversalIndex: Float
+    get() = 0f
+    set(value) {}

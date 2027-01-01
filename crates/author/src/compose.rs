@@ -699,27 +699,7 @@ fn modifier_chain(element: &Element) -> Vec<String> {
         out.retain(|modifier| !modifier.is_empty());
         return out;
     }
-    let mut body: Vec<String> = Vec::new();
-    if let Some(label) = &element.a11y.label {
-        body.push(format!("contentDescription = {}", value_text(label)));
-    }
-    // What it reads as right now, which Compose says with a state rather than a description.
-    if let Some(value) = &element.a11y.value {
-        body.push(format!("stateDescription = {}", value_text(value)));
-    }
-    // A hint is what activating the element does, which TalkBack reads from the action's label.
-    if let Some(hint) = &element.a11y.hint {
-        body.push(format!(
-            "onClick(label = {}, action = null)",
-            value_text(hint)
-        ));
-    }
-    if element.a11y.heading {
-        body.push("heading()".to_owned());
-    }
-    if let Some(selected) = &element.a11y.selected {
-        body.push(format!("selected = {}", value_text(selected)));
-    }
+    let body = announced(element);
     let inside = if body.is_empty() {
         String::new()
     } else {
@@ -751,6 +731,38 @@ fn written(value: &Responsive<Value>) -> String {
 ///
 /// Compose's own edge is solid, so a dashed one is the drawn edge the support file holds, and it
 /// takes the corner it follows as well.
+/// What the element tells assistive technology, as the assignments inside a semantics block.
+fn announced(element: &Element) -> Vec<String> {
+    let mut body: Vec<String> = Vec::new();
+    if let Some(label) = &element.a11y.label {
+        body.push(format!("contentDescription = {}", value_text(label)));
+    }
+    // What it reads as right now, which Compose says with a state rather than a description.
+    if let Some(value) = &element.a11y.value {
+        body.push(format!("stateDescription = {}", value_text(value)));
+    }
+    // A hint is what activating the element does, which TalkBack reads from the action's label.
+    if let Some(hint) = &element.a11y.hint {
+        body.push(format!(
+            "onClick(label = {}, action = null)",
+            value_text(hint)
+        ));
+    }
+    if element.a11y.heading {
+        body.push("heading()".to_owned());
+    }
+    if let Some(selected) = &element.a11y.selected {
+        body.push(format!("selected = {}", value_text(selected)));
+    }
+    // Where this falls in the order a reader walks the screen: an index is read inside a group,
+    // so the element saying one is one.
+    if let Some(order) = &element.a11y.order {
+        body.push("isTraversalGroup = true".to_owned());
+        body.push(format!("traversalIndex = {}f", value_text(order)));
+    }
+    body
+}
+
 fn bordered(element: &Element, colour: &str) -> String {
     let width = border_width(element);
     match element.attribute("border-dash") {

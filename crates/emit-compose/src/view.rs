@@ -1894,6 +1894,14 @@ fn action_body(action: &Action) -> String {
 /// A hint says what activating the element does, which `TalkBack` reads from the label on the
 /// click action: "double tap to open". Dropping it would lose the one sentence a screen reader
 /// user needs most.
+/// A number written as Kotlin, which is the expression itself or the figure it holds.
+fn truth_free(value: &Value) -> String {
+    match value {
+        Value::Expr { expr } => expr::write(expr),
+        other => format!("{other:?}"),
+    }
+}
+
 fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<String> {
     let mut parts = Vec::new();
     if a11y.hidden {
@@ -1915,6 +1923,12 @@ fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<Strin
     }
     if let Some(selected) = &a11y.selected {
         body.push(format!("selected = {}", truth(selected)));
+    }
+    // Where this falls in the order a reader walks the screen: higher is met first, as it is on
+    // the other targets. An index is read inside a group, so the element saying one is one.
+    if let Some(order) = &a11y.order {
+        body.push("isTraversalGroup = true".to_owned());
+        body.push(format!("traversalIndex = {}f", truth_free(order)));
     }
     let inside = if body.is_empty() {
         String::new()

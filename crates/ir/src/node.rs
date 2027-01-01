@@ -367,6 +367,11 @@ pub struct Accessibility {
     /// Whether the element is the chosen one of its kind right now, as a reader is told it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selected: Option<Value>,
+    /// Where the element falls in the order a screen reader walks the screen, where that order is
+    /// not the order it is written in. Higher is read first, so the one thing a reader should
+    /// meet before the rest carries the larger number.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub order: Option<Value>,
 }
 
 impl Accessibility {
@@ -379,6 +384,7 @@ impl Accessibility {
             && !self.merge_children
             && !self.heading
             && self.selected.is_none()
+            && self.order.is_none()
     }
 }
 
