@@ -68,11 +68,28 @@ public struct WeftTextStyle: Sendable {
     /// The font this style asks for at a size, which is its own size scaled to the reader's
     /// type setting: a font asked for by points alone never follows Dynamic Type, so the points
     /// are scaled the way the body style is before the font is made.
-    public func font(at size: CGFloat) -> Font {
+    public func font(at size: CGFloat, bolder: Bool = false) -> Font {
+        let asked = bolder ? WeftTextStyle.bolder(weight) : weight
         if let family {
-            return .custom(family, size: size).weight(weight)
+            return .custom(family, size: size).weight(asked)
         }
-        return .system(size: size, weight: weight)
+        return .system(size: size, weight: asked)
+    }
+
+    /// One step heavier, for a reader who asked for bold text: every weight moves up the scale
+    /// rather than to black, so the difference a design draws between a name and the line under
+    /// it survives the setting.
+    static func bolder(_ weight: Font.Weight) -> Font.Weight {
+        switch weight {
+            case .ultraLight: return .light
+            case .thin: return .regular
+            case .light: return .medium
+            case .regular: return .semibold
+            case .medium: return .semibold
+            case .semibold: return .bold
+            case .bold: return .heavy
+            default: return .black
+        }
     }
 
     /// The style's size as the reader's type setting scales it, body for body.
@@ -261,12 +278,13 @@ private struct WeftShare: ViewModifier {
 private struct WeftTyped: ViewModifier {
     let style: WeftTextStyle
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.legibilityWeight) private var legibility
 
     func body(content: Content) -> some View {
         let size = style.scaledSize
         let scale = style.size > 0 ? size / style.size : 1
         content
-            .font(style.font(at: size))
+            .font(style.font(at: size, bolder: legibility == .bold))
             .tracking((style.tracking ?? 0) * scale)
             .lineSpacing(((style.lineHeight ?? style.size) - style.size) * scale)
     }
