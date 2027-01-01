@@ -223,6 +223,9 @@ baseline for every target and refuses a leak by line.
   cannot be acted on: a button style on SwiftUI, an alpha read off the tap's own interaction
   source on Compose, `:active` and `:disabled` on the web. Hover stays the web's, because only a
   pointer hovers.
+- **A named curve is the design's.** A `curve` token is four numbers — a cubic bézier — and an
+  element that moves follows the one it is given: `timingCurve` on SwiftUI, `CubicBezierEasing` on
+  Compose, `cubic-bezier` on the web. Without one a change eases in and out.
 - **One curve per turn on every target.** A turn that goes round is even, one that comes back
   eases in and out on the cubic bézier CSS and SwiftUI both call ease-in-out, one that goes once
   settles like SwiftUI's spring at a damping fraction of 0.58; the web solves the same curves in

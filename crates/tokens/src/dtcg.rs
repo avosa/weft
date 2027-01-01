@@ -232,12 +232,28 @@ pub fn interpret(
                      [{ \"color\": \"#6c5ce7\", \"position\": 0 }, \
                      { \"color\": \"#ff6b5e\", \"position\": 1 }] }")
             }),
+        TokenKind::Curve => curve(&token.value)
+            .map(|points| TokenValue::Curve { points })
+            .ok_or_else(|| bad("a cubic bézier such as [0.42, 0, 0.58, 1]")),
         TokenKind::Typography => typography(&token.value)
             .map(|typography| TokenValue::Typography {
                 typography: Box::new(typography),
             })
             .ok_or_else(|| bad("a text style with at least a `fontSize`")),
     }
+}
+
+/// A cubic bézier: the four numbers of its two control points, as DTCG writes them.
+fn curve(value: &Value) -> Option<[f64; 4]> {
+    let array = value.as_array()?;
+    if array.len() != 4 {
+        return None;
+    }
+    let mut points = [0.0; 4];
+    for (at, number) in array.iter().enumerate() {
+        points[at] = number.as_f64()?;
+    }
+    Some(points)
 }
 
 /// A fill that runs between colours: which way it runs, and the colours it runs between.

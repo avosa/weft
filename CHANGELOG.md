@@ -24,6 +24,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A curve a design names.** A `cubicBezier` token group joins the others: `WeftCurve.brisk` is
+  one bézier written once and drawn as `timingCurve` on SwiftUI, `CubicBezierEasing` on Compose
+  and `cubic-bezier` on the web. An element that moves follows the curve it is given and eases in
+  and out without one, so the motion section of the contract is now tokens end to end — how long,
+  and along what.
 - **A row that wraps, on every target.** `Flow` lays its children across and breaks onto the next
   line at its edge, like words in a paragraph: a `Layout` Weft writes on SwiftUI, Compose's own
   wrapping row behind the one opt-in the support file takes, and `flex-wrap` on the web. The

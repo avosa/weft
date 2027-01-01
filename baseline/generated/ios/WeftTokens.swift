@@ -110,3 +110,30 @@ public enum WeftGradient {
     )
 }
 
+/// A curve a design names, as the two control points of a cubic bézier. The same four numbers
+/// reach Compose as an easing and the browser as `cubic-bezier`, so a change follows one curve
+/// on every target.
+public struct WeftBezier: Sendable {
+    public let x1: Double
+    public let y1: Double
+    public let x2: Double
+    public let y2: Double
+
+    public init(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {
+        self.x1 = x1
+        self.y1 = y1
+        self.x2 = x2
+        self.y2 = y2
+    }
+
+    /// This curve over a length of time, which is the seconds a duration token carries.
+    public func over(_ seconds: Double) -> Animation {
+        .timingCurve(x1, y1, x2, y2, duration: seconds)
+    }
+}
+
+public enum WeftCurve {
+    /// The curve a card follows when it changes
+    public static let brisk: WeftBezier = WeftBezier(0.2, 0, 0, 1)
+}
+

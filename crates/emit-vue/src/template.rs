@@ -850,7 +850,8 @@ impl Template<'_> {
                 (
                     _,
                     "slot" | "key" | "index" | "border-width" | "border-dash" | "motion-value"
-                    | "shadow-radius" | "shadow-cast",
+                    // A curve rides with the motion it belongs to, said once in the transition.
+                    | "curve" | "shadow-radius" | "shadow-cast",
                 )
                 | (true, "axis" | "anchor") => {}
 
@@ -886,7 +887,7 @@ impl Template<'_> {
                 // What moves when something changes: the browser moves every drawn property of
                 // its own accord once it is told how long to take. The value the motion follows
                 // is the natives' to key on; here the change itself is what the browser sees.
-                (_, "motion") => style.push(self.moving(attribute)),
+                (_, "motion") => style.push(self.moving(attribute, element)),
                 (true, "line-limit") => style.push(self.line_limit(attribute)),
                 (_, "digits") => style.push(Self::LINED_DIGITS.to_owned()),
                 // How big anything draws is the layout around it, and for a component Vue hands
@@ -1226,16 +1227,24 @@ impl Template<'_> {
     /// A token names one length, and the transition is then one string. A length that depends on
     /// something — whether the person asked for less movement, most of all — is worked out as the
     /// page draws, so the string is built around it rather than written whole.
-    fn moving(&self, attribute: &Attribute) -> String {
+    fn moving(&self, attribute: &Attribute, element: &Element) -> String {
         let held = self.length(attribute);
+        // A curve a design names is the one the change follows; without one a change eases in and
+        // out, as it does on every target.
+        let eased = element
+            .attribute("curve")
+            .map_or_else(|| "'ease-in-out'".to_owned(), |curve| self.length(curve));
         if held.starts_with('\'') && held.ends_with('\'') && !held[1..held.len() - 1].contains('\'')
         {
+            if let Some(word) = eased.strip_prefix('\'').and_then(|w| w.strip_suffix('\'')) {
+                return format!("'transition': 'all {} {word}'", held.trim_matches('\''));
+            }
             return format!(
-                "'transition': 'all {} ease-in-out'",
+                "'transition': `all {} ${{{eased}}}`",
                 held.trim_matches('\'')
             );
         }
-        format!("'transition': `all ${{{held}}} ease-in-out`")
+        format!("'transition': `all ${{{held}}} ${{{eased}}}`")
     }
 
     /// How far apart a paragraph's lines sit, or its letters, as the one CSS property each is.

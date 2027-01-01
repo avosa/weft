@@ -17,7 +17,7 @@ const weftStillPreferred = useWeftStillPreferred()
 <template>
   <div
     class="weft-stillness weft-vstack"
-    :style="{ 'transition': `all ${weftStillPreferred ? 'var(--weft-duration-quick)' : 'var(--weft-duration-settle)'} ease-in-out` }"
+    :style="{ 'transition': `all ${weftStillPreferred ? 'var(--weft-duration-quick)' : 'var(--weft-duration-settle)'} ${'ease-in-out'}` }"
   >
     <span
       class="weft-text"

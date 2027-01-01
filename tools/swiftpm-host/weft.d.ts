@@ -16,6 +16,8 @@ declare global {
   type WeftType = { readonly weft: 'type' }
   /** A corner radius from the design tokens. */
   type WeftRadius = number
+  /** The curve a change follows, from the design tokens. */
+  type WeftCurve = { readonly weft: 'curve' }
 
   const color: {
     readonly 'ink': Colour

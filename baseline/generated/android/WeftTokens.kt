@@ -4,6 +4,8 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -81,6 +83,11 @@ object WeftDuration {
     val liquid: Int = 280
     val quick: Int = 150
     val settle: Int = 280
+}
+
+object WeftCurve {
+    /** The curve a card follows when it changes */
+    val brisk: Easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 }
 
 /**

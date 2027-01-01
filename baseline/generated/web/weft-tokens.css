@@ -41,6 +41,8 @@
   --weft-number-pressedOpacity: 0.6;
   /* gradient */
   --weft-gradient-money: linear-gradient(180deg, #6c5ce7 0%, #ff6b5e 100%);
+  /* curve */
+  --weft-curve-brisk: cubic-bezier(0.2, 0, 0, 1);
   --weft-safe-top: env(safe-area-inset-top, 0px);
   --weft-safe-bottom: env(safe-area-inset-bottom, 0px);
 }

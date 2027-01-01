@@ -457,13 +457,18 @@ fn modifiers(element: &Element) -> Vec<String> {
             "background" => format!(".background({written})"),
             "foreground" => format!(".foregroundStyle({written})"),
             "type" => format!(".weftType({written})"),
-            // What moves when something changes, and the value whose change starts it, are one
-            // modifier: the value rides with it.
+            // What moves when something changes, the value whose change starts it and the curve
+            // it follows are one modifier: both ride with it.
             "motion" => format!(
-                ".weftMotion({written}, value: {})",
+                ".weftMotion({written}, value: {}{})",
                 element
                     .attribute("motion-value")
-                    .map_or_else(String::new, |value| self::written(&value.value))
+                    .map_or_else(String::new, |value| self::written(&value.value)),
+                element
+                    .attribute("curve")
+                    .map_or_else(String::new, |curve| {
+                        format!(", curve: {}", self::written(&curve.value))
+                    })
             ),
             "weight" => format!(".fontWeight({written})"),
             // Digits held to one width, which this language says with nothing in the brackets.
@@ -496,9 +501,8 @@ fn modifiers(element: &Element) -> Vec<String> {
             // The width rides with the colour it draws, and the value a motion follows rides
             // with the motion itself.
             // Each of these rides with the attribute it belongs to, so none is written twice.
-            "border-width" | "border-dash" | "motion-value" | "shadow-radius" | "nudge-y" => {
-                String::new()
-            }
+            "border-width" | "border-dash" | "motion-value" | "curve" | "shadow-radius"
+            | "nudge-y" => String::new(),
             other => format!(".{}({written})", emit::lower_camel(other)),
         });
     }

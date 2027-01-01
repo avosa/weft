@@ -53,7 +53,11 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     // A fill that runs between colours needs the brush and the two corners it runs between.
     let has_gradient = set.in_group(TokenKind::Gradient).next().is_some();
+    // A curve a design names is an easing, made of the same four numbers on every target.
+    let has_curve = set.in_group(TokenKind::Curve).next().is_some();
     for import in [
+        "androidx.compose.animation.core.CubicBezierEasing",
+        "androidx.compose.animation.core.Easing",
         "androidx.compose.runtime.Composable",
         "androidx.compose.ui.geometry.Offset",
         "androidx.compose.ui.graphics.Brush",
@@ -68,6 +72,9 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
         if !has_gradient && (import.contains("Brush") || import.contains("Offset")) {
             continue;
         }
+        if !has_curve && import.contains("animation.core") {
+            continue;
+        }
         w.line(format!("import {import}"));
     }
     w.blank();
@@ -78,6 +85,7 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     dimensions(&mut w, set, TokenKind::Radius);
     numbers(&mut w, set);
     durations(&mut w, set);
+    curves(&mut w, set);
     typography(&mut w, set);
     gradients(&mut w, set);
 
@@ -258,6 +266,37 @@ fn numbers(w: &mut Writer, set: &TokenSet) {
                     Some(tokens::TokenValue::Number { value }) => {
                         Some(format!("{}f", number(*value)))
                     }
+                    _ => None,
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// Durations, in milliseconds, which is the unit Compose animates in.
+fn curves(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Curve).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    w.block(
+        format!("object {} {{", TokenNames::group(TokenKind::Curve)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "Easing", None, &|class| match set.get(
+                    token,
+                    class,
+                    Theme::Light,
+                ) {
+                    Some(tokens::TokenValue::Curve { points }) => Some(format!(
+                        "CubicBezierEasing({}f, {}f, {}f, {}f)",
+                        number(points[0]),
+                        number(points[1]),
+                        number(points[2]),
+                        number(points[3])
+                    )),
                     _ => None,
                 });
             }

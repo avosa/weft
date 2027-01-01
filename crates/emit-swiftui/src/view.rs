@@ -615,7 +615,7 @@ impl View<'_> {
                 // The frame's alignment is said with the width above, never on its own.
                 "spacing" | "align" | "frame-align" | "url" | "name" | "fit" | "axis"
                 | "anchor" | "key" | "slot" | "index" | "columns" | "border-width"
-                | "border-dash" | "motion-value" | "shadow-radius" | "shadow-cast" => {}
+                | "border-dash" | "motion-value" | "curve" | "shadow-radius" | "shadow-cast" => {}
                 "padding" => out.push(format!(".padding({})", self.value(attribute))),
                 // One side, or a pair of them, each named as `SwiftUI` names it.
                 "padding-top" | "padding-bottom" | "padding-leading" | "padding-trailing"
@@ -671,10 +671,13 @@ impl View<'_> {
                     let moved = element
                         .attribute("motion-value")
                         .map_or_else(String::new, |value| self.value(value));
-                    out.push(format!(
-                        ".animation(.easeInOut(duration: {}), value: {moved})",
-                        self.value(attribute)
-                    ));
+                    // A curve a design names is the one the change follows; without one a
+                    // change eases in and out, as it does on every target.
+                    let eased = element.attribute("curve").map_or_else(
+                        || format!(".easeInOut(duration: {})", self.value(attribute)),
+                        |curve| format!("{}.over({})", self.value(curve), self.value(attribute)),
+                    );
+                    out.push(format!(".animation({eased}, value: {moved})"));
                 }
                 // One word heavier than its line. The weight names are `SwiftUI`'s own, which is
                 // the vocabulary a Weft source is written in.
