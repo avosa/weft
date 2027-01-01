@@ -60,6 +60,10 @@ pub struct Config {
     /// arrangement in that vocabulary instead. A project with none needs none of this.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub vocabulary: BTreeMap<String, Vocabulary>,
+    /// The viewports every component is drawn and pinned at. Empty means the four a preview
+    /// covers, which is what a project that says nothing gets.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub viewports: Vec<Viewport>,
 }
 
 /// One target written in a project's own primitive components rather than a framework's elements.
@@ -214,6 +218,43 @@ impl Default for Design {
     }
 }
 
+/// One cell of the matrix a component is verified against: a size somebody holds in their hand,
+/// on their desk or unfolded, named so a pin and a report can say which one moved.
+///
+/// A project that says nothing is held to the four a preview covers — a phone, a tablet upright,
+/// a tablet on its side and a laptop. One that draws for a fold, a landscape phone or an
+/// ultrawide names those here, and every one of them is pinned from then on.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Viewport {
+    /// What it is called, which is what a pin and a finding name.
+    pub name: String,
+    /// How wide, in density-independent units.
+    pub width: f64,
+    /// How tall.
+    pub height: f64,
+}
+
+impl Viewport {
+    /// The cells a project is held to when it names none: the four width classes a preview
+    /// covers, named by their width so a pin written before this keeps its name.
+    pub fn preview() -> Vec<Self> {
+        [
+            (390.0, 844.0),
+            (744.0, 1133.0),
+            (1024.0, 1366.0),
+            (1366.0, 1024.0),
+        ]
+        .into_iter()
+        .map(|(width, height)| Self {
+            name: format!("{width:.0}"),
+            width,
+            height,
+        })
+        .collect()
+    }
+}
+
 /// One token file beyond the base, and what it describes.
 ///
 /// Declaring a dark file and a per-width file here keeps the base file the one place a token is
@@ -331,6 +372,13 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_that_names_no_viewport_is_held_to_the_four_a_preview_covers() {
+        let named: Vec<String> = Viewport::preview().into_iter().map(|v| v.name).collect();
+        assert_eq!(named, ["390", "744", "1024", "1366"]);
+        assert!(Config::default().viewports.is_empty(), "none until named");
+    }
 
     #[test]
     fn defaults_cover_the_three_targets_weft_ships() {

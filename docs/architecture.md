@@ -50,6 +50,13 @@ Crates are named for what they do, with no prefix: the repository is already cal
 
 Each crate does a single job, and a reader never knows about an emitter: they meet at the IR.
 
+## The cells a component is verified at
+
+Every component is drawn and pinned at each viewport the project names under `[[viewports]]` — a
+name, a width and a height — and at the four a preview covers where it names none: a phone, a
+tablet upright, a tablet on its side and a laptop. `weft doctor` lists them, and `weft compare`
+holds every component to every one of them.
+
 ## Width classes
 
 One set of five on all three platforms, measured in density-independent units, with no gap

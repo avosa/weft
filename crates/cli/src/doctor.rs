@@ -51,6 +51,7 @@ pub fn run(root: &Path, color: Color) -> ExitCode {
     }
 
     report_tokens(&project, &mut diagnostics);
+    report_viewports(&project);
     report_binary(&project);
 
     let failed = report::print(&diagnostics, color);
@@ -99,6 +100,33 @@ fn report_binary(project: &config::Project) {
 }
 
 /// Read the project's tokens and say how many there are, in both appearances.
+/// The cells every component is drawn and pinned at: the project's own where it names them, and
+/// the four a preview covers where it names none.
+fn report_viewports(project: &config::Project) {
+    let named = !project.config.viewports.is_empty();
+    let cells = if named {
+        project.config.viewports.clone()
+    } else {
+        config::Viewport::preview()
+    };
+    report::done(&format!(
+        "  {:<16} {} {}",
+        "viewports",
+        cells.len(),
+        if named {
+            "named here"
+        } else {
+            "a preview covers"
+        }
+    ));
+    for cell in &cells {
+        report::done(&format!(
+            "    {:<14} {:.0}x{:.0}",
+            cell.name, cell.width, cell.height
+        ));
+    }
+}
+
 fn report_tokens(project: &config::Project, diagnostics: &mut Report) {
     let layers: Vec<Layer> = project
         .config

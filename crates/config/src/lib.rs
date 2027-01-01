@@ -12,7 +12,7 @@ mod version;
 
 pub use config::{
     CONFIG_FILE, Config, Design, Extension, LOCK_FILE, Models, Output, Project as ProjectPaths,
-    Targets, TokenLayer,
+    Targets, TokenLayer, Viewport,
 };
 pub use load::{
     Project, check_reference, check_versions, detect_catalog, detect_package, detect_swift,
