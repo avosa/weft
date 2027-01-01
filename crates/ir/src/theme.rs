@@ -16,17 +16,49 @@ pub enum Theme {
     Light,
     /// The dark appearance.
     Dark,
+    /// The light appearance for a reader who asked for more contrast; a colour with no value
+    /// here keeps its light one.
+    #[serde(rename = "light-contrast")]
+    LightContrast,
+    /// The dark appearance for a reader who asked for more contrast; a colour with no value here
+    /// keeps its dark one.
+    #[serde(rename = "dark-contrast")]
+    DarkContrast,
 }
 
 impl Theme {
-    /// Both, in the order documentation lists them.
+    /// Both, in the order documentation lists them: the two appearances every colour is
+    /// reasoned about in.
     pub const BOTH: [Theme; 2] = [Theme::Light, Theme::Dark];
+    /// Every appearance, the two and their higher-contrast forms.
+    pub const ALL: [Theme; 4] = [
+        Theme::Light,
+        Theme::Dark,
+        Theme::LightContrast,
+        Theme::DarkContrast,
+    ];
+
+    /// The appearance this one falls back to: itself for light and dark, the base for a
+    /// contrast form.
+    pub const fn base(self) -> Self {
+        match self {
+            Self::Light | Self::LightContrast => Self::Light,
+            Self::Dark | Self::DarkContrast => Self::Dark,
+        }
+    }
+
+    /// Whether this is a higher-contrast form.
+    pub const fn is_contrast(self) -> bool {
+        matches!(self, Self::LightContrast | Self::DarkContrast)
+    }
 
     /// The name used in configuration and in generated file names.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Light => "light",
             Self::Dark => "dark",
+            Self::LightContrast => "light-contrast",
+            Self::DarkContrast => "dark-contrast",
         }
     }
 
@@ -35,6 +67,8 @@ impl Theme {
         match self {
             Self::Light => Self::Dark,
             Self::Dark => Self::Light,
+            Self::LightContrast => Self::DarkContrast,
+            Self::DarkContrast => Self::LightContrast,
         }
     }
 }
@@ -51,17 +85,39 @@ pub struct UnknownTheme(pub String);
 
 impl fmt::Display for UnknownTheme {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "`{}` is not light or dark", self.0)
+        write!(
+            f,
+            "`{}` is not light, dark, light-contrast or dark-contrast",
+            self.0
+        )
     }
 }
 
 impl std::error::Error for UnknownTheme {}
 
+#[cfg(test)]
+mod contrast_tests {
+    use super::*;
+
+    #[test]
+    fn a_contrast_form_falls_back_to_its_base() {
+        let mut themed = Themed::new(1, 2);
+        assert_eq!(*themed.at(Theme::LightContrast), 1);
+        assert_eq!(*themed.at(Theme::DarkContrast), 2);
+        themed.set(Theme::DarkContrast, 3);
+        assert_eq!(*themed.at(Theme::DarkContrast), 3);
+        assert_eq!(themed.given(Theme::LightContrast), None);
+        assert!(themed.has_contrast());
+        assert_eq!("dark-contrast".parse::<Theme>(), Ok(Theme::DarkContrast));
+        assert_eq!(Theme::DarkContrast.base(), Theme::Dark);
+    }
+}
+
 impl FromStr for Theme {
     type Err = UnknownTheme;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Self::BOTH
+        Self::ALL
             .into_iter()
             .find(|t| t.as_str().eq_ignore_ascii_case(s))
             .ok_or_else(|| UnknownTheme(s.to_owned()))
@@ -79,6 +135,12 @@ pub struct Themed<T> {
     /// The dark value, when it differs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dark: Option<T>,
+    /// The light value for a reader who asked for more contrast, when one was given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light_contrast: Option<T>,
+    /// The dark value for a reader who asked for more contrast, when one was given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark_contrast: Option<T>,
 }
 
 impl<T> Themed<T> {
@@ -87,6 +149,8 @@ impl<T> Themed<T> {
         Self {
             light: value,
             dark: None,
+            light_contrast: None,
+            dark_contrast: None,
         }
     }
 
@@ -95,6 +159,8 @@ impl<T> Themed<T> {
         Self {
             light,
             dark: Some(dark),
+            light_contrast: None,
+            dark_contrast: None,
         }
     }
 
@@ -103,7 +169,27 @@ impl<T> Themed<T> {
         match theme {
             Theme::Light => &self.light,
             Theme::Dark => self.dark.as_ref().unwrap_or(&self.light),
+            Theme::LightContrast => self.light_contrast.as_ref().unwrap_or(&self.light),
+            Theme::DarkContrast => self
+                .dark_contrast
+                .as_ref()
+                .unwrap_or_else(|| self.at(Theme::Dark)),
         }
+    }
+
+    /// The value given for `theme` itself, with no falling back.
+    pub fn given(&self, theme: Theme) -> Option<&T> {
+        match theme {
+            Theme::Light => Some(&self.light),
+            Theme::Dark => self.dark.as_ref(),
+            Theme::LightContrast => self.light_contrast.as_ref(),
+            Theme::DarkContrast => self.dark_contrast.as_ref(),
+        }
+    }
+
+    /// Whether either higher-contrast form was given.
+    pub fn has_contrast(&self) -> bool {
+        self.light_contrast.is_some() || self.dark_contrast.is_some()
     }
 
     /// Whether the same value is used in both appearances.
@@ -116,6 +202,8 @@ impl<T> Themed<T> {
         match theme {
             Theme::Light => self.light = value,
             Theme::Dark => self.dark = Some(value),
+            Theme::LightContrast => self.light_contrast = Some(value),
+            Theme::DarkContrast => self.dark_contrast = Some(value),
         }
     }
 
@@ -123,7 +211,9 @@ impl<T> Themed<T> {
     pub fn map<U>(self, mut f: impl FnMut(T) -> U) -> Themed<U> {
         Themed {
             light: f(self.light),
-            dark: self.dark.map(f),
+            dark: self.dark.map(&mut f),
+            light_contrast: self.light_contrast.map(&mut f),
+            dark_contrast: self.dark_contrast.map(f),
         }
     }
 }

@@ -18,6 +18,22 @@ public extension Color {
         self = light
         #endif
     }
+
+    /// The same, with the forms a reader who asked for more contrast is shown: the system reads
+    /// that setting with the appearance, so both follow a change while the app is running.
+    init(light: Color, dark: Color, lightContrast: Color, darkContrast: Color) {
+        #if canImport(UIKit)
+        self.init(UIColor { traits in
+            let more = traits.accessibilityContrast == .high
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(more ? darkContrast : dark)
+            }
+            return UIColor(more ? lightContrast : light)
+        })
+        #else
+        self = light
+        #endif
+    }
 }
 
 /// A text style from the design tokens.

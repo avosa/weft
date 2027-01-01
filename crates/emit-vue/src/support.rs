@@ -60,6 +60,36 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     w.indented(|w| colors_only(w, set, WidthClass::Compact, Theme::Light));
     w.line("}");
     w.blank();
+    // A reader who asked for more contrast: only the colours given a higher-contrast form
+    // move, under the same three doors the appearance itself comes through.
+    let light_more = has_forms(set, Theme::LightContrast);
+    let dark_more = has_forms(set, Theme::DarkContrast);
+    if light_more || dark_more {
+        w.line("@media (prefers-contrast: more) {");
+        w.indented(|w| {
+            if light_more {
+                w.line(":root, [data-weft-theme='light'] {");
+                w.indented(|w| contrast_only(w, set, WidthClass::Compact, Theme::LightContrast));
+                w.line("}");
+            }
+            if dark_more {
+                w.line("[data-weft-theme='dark'] {");
+                w.indented(|w| contrast_only(w, set, WidthClass::Compact, Theme::DarkContrast));
+                w.line("}");
+            }
+        });
+        w.line("}");
+        if dark_more {
+            w.line("@media (prefers-contrast: more) and (prefers-color-scheme: dark) {");
+            w.indented(|w| {
+                w.line(":root:not([data-weft-theme='light']) {");
+                w.indented(|w| contrast_only(w, set, WidthClass::Compact, Theme::DarkContrast));
+                w.line("}");
+            });
+            w.line("}");
+        }
+        w.blank();
+    }
 
     // A token that varies by width class changes behind the same property, so a component reads
     // the property and never the class.
@@ -117,6 +147,25 @@ fn colors_only(w: &mut Writer, set: &TokenSet, class: WidthClass, theme: Theme) 
     for token in set.in_group(TokenKind::Color) {
         if let Some(value) = literal(set, token, class, theme) {
             w.line(format!("{}: {value};", TokenNames::custom_property(token)));
+        }
+    }
+}
+
+/// Whether any colour was given a form for `theme` itself.
+fn has_forms(set: &TokenSet, theme: Theme) -> bool {
+    set.in_group(TokenKind::Color)
+        .any(|token| set.given(token, WidthClass::Compact, theme).is_some())
+}
+
+/// The colours given a form for `theme` itself, which is a higher-contrast one.
+fn contrast_only(w: &mut Writer, set: &TokenSet, class: WidthClass, theme: Theme) {
+    for token in set.in_group(TokenKind::Color) {
+        if let Some(tokens::TokenValue::Color { color }) = set.given(token, class, theme) {
+            w.line(format!(
+                "{}: {};",
+                TokenNames::custom_property(token),
+                css_color(*color)
+            ));
         }
     }
 }

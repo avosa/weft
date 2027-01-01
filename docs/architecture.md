@@ -91,6 +91,14 @@ width = "expanded"
 A colour that is the same in light and dark is reported, because it almost always means the dark
 layer was forgotten. `examples/tokens` is a working set.
 
+### More contrast
+
+A layer with `theme = "light-contrast"` or `"dark-contrast"` gives a colour the form a reader who
+asked for more contrast is shown; a colour with none keeps its base. SwiftUI reads the setting
+with the appearance and follows it live; the web takes it under `prefers-contrast: more` through
+the same doors the appearance comes through; Compose has no such setting to read and draws the
+base forms.
+
 ## Targets and languages are open
 
 A target is a short identifier: `ios`, `android`, `web`, and anything else a team needs, such as

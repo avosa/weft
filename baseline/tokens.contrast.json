@@ -1,0 +1,11 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": {
+      "$value": "#000000"
+    },
+    "surfaceRaised": {
+      "$value": "#ffffff"
+    }
+  }
+}

@@ -125,6 +125,18 @@ fn colors(w: &mut Writer, set: &TokenSet) {
             for token in &names {
                 member(w, set, token, "Color", &|class| {
                     let (light, dark) = emit::color_pair(set, token, class)?;
+                    // A colour given higher-contrast forms carries them; the platform picks
+                    // by the reader's setting, and a missing form keeps its base.
+                    let (light_more, dark_more) = emit::color_contrast(set, token, class);
+                    if light_more.is_some() || dark_more.is_some() {
+                        return Some(format!(
+                            "Color(light: {}, dark: {}, lightContrast: {}, darkContrast: {})",
+                            swift_color(light),
+                            swift_color(dark),
+                            swift_color(light_more.unwrap_or(light)),
+                            swift_color(dark_more.unwrap_or(dark))
+                        ));
+                    }
                     Some(format!(
                         "Color(light: {}, dark: {})",
                         swift_color(light),
@@ -617,6 +629,30 @@ fn color_extension(w: &mut Writer) {
             w.line("self = light");
             w.line("#endif");
         });
+        w.blank();
+        w.comment(
+            "/// ",
+            "The same, with the forms a reader who asked for more contrast is shown: the \
+             system reads that setting with the appearance, so both follow a change while the \
+             app is running.",
+        );
+        w.block(
+            "init(light: Color, dark: Color, lightContrast: Color, darkContrast: Color) {",
+            "}",
+            |w| {
+                w.line("#if canImport(UIKit)");
+                w.block("self.init(UIColor { traits in", "})", |w| {
+                    w.line("let more = traits.accessibilityContrast == .high");
+                    w.line("if traits.userInterfaceStyle == .dark {");
+                    w.indented(|w| w.line("return UIColor(more ? darkContrast : dark)"));
+                    w.line("}");
+                    w.line("return UIColor(more ? lightContrast : light)");
+                });
+                w.line("#else");
+                w.line("self = light");
+                w.line("#endif");
+            },
+        );
     });
 }
 

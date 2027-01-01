@@ -95,6 +95,21 @@ pub fn color_pair(
     Some((light, dark))
 }
 
+/// The higher-contrast forms a colour was given, light and dark, each only where the token
+/// names one: a colour with none keeps its base, which the platform falls back to itself.
+pub fn color_contrast(
+    tokens: &TokenSet,
+    token: &TokenRef,
+    class: WidthClass,
+) -> (Option<Color>, Option<Color>) {
+    let form = |theme| {
+        tokens
+            .given(token, class, theme)
+            .and_then(TokenValue::color)
+    };
+    (form(Theme::LightContrast), form(Theme::DarkContrast))
+}
+
 /// A length at one width class, in density-independent units.
 pub fn dimension_at(tokens: &TokenSet, token: &TokenRef, class: WidthClass) -> Option<f64> {
     match tokens.get(token, class, Theme::Light)? {
