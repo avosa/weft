@@ -67,6 +67,77 @@ fn every_component_reads_the_same_in_every_language() {
     }
 }
 
+/// Every primitive the dialect draws, and everything a component can tell assistive technology,
+/// is exercised by at least one component here. A field nothing draws is a field no reader, no
+/// author and no emitter is held to: the three could disagree about it and this suite would say
+/// they agree, because nothing ever asks.
+#[test]
+fn nothing_the_dialect_draws_goes_unpinned() {
+    let registry = registry::build();
+    let mut drawn: std::collections::BTreeSet<&'static str> = std::collections::BTreeSet::new();
+    let mut told: std::collections::BTreeSet<&'static str> = std::collections::BTreeSet::new();
+    for (directory, name) in components() {
+        let suite = Suite::load(&directory, &name, &registry)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let read = suite
+            .read(&registry)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        for component in &read {
+            component.body.visit(&mut |node| {
+                let ir::Node::Element { element } = node else {
+                    return;
+                };
+                if let Some(primitive) = element.kind.primitive() {
+                    drawn.insert(primitive.name());
+                }
+                let a11y = &element.a11y;
+                for (said, set) in [
+                    ("a11y-label", a11y.label.is_some()),
+                    ("a11y-hint", a11y.hint.is_some()),
+                    ("a11y-value", a11y.value.is_some()),
+                    ("a11y-hidden", a11y.hidden),
+                    ("a11y-merge", a11y.merge_children),
+                    ("a11y-heading", a11y.heading),
+                    ("a11y-selected", a11y.selected.is_some()),
+                    ("a11y-order", a11y.order.is_some()),
+                ] {
+                    if set {
+                        told.insert(said);
+                    }
+                }
+            });
+        }
+    }
+    let missing: Vec<&str> = ir::Primitive::ALL
+        .into_iter()
+        .map(ir::Primitive::name)
+        .filter(|name| !drawn.contains(name))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "no component here draws {}; write one, or the three languages are free to disagree",
+        missing.join(", ")
+    );
+    let unsaid: Vec<&str> = [
+        "a11y-label",
+        "a11y-hint",
+        "a11y-value",
+        "a11y-hidden",
+        "a11y-merge",
+        "a11y-heading",
+        "a11y-selected",
+        "a11y-order",
+    ]
+    .into_iter()
+    .filter(|said| !told.contains(said))
+    .collect();
+    assert!(
+        unsaid.is_empty(),
+        "no component here says {}; write one, or the three languages are free to disagree",
+        unsaid.join(", ")
+    );
+}
+
 /// Write each language's normalised IR to the scratch directory, to compare whole.
 #[test]
 #[ignore = "a reading aid, not a check"]

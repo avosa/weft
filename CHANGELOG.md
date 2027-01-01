@@ -24,6 +24,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **Nothing the dialect draws goes unpinned.** The conformance suite refuses a primitive or an
+  accessibility field no component exercises: what nothing draws is what no reader, author or
+  emitter is held to, and the three could disagree about it while the suite said they agree. It
+  found two on its first run — what a thing reads as right now, and a group read as one thing —
+  and both are written three ways now.
 - **More contrast reaches Android too.** A colour given a higher-contrast form is drawn in it
   when the reader has asked for more contrast, on all three targets now: Android keeps the
   setting as a secure one rather than a configuration, so it is read where the colour is, and a

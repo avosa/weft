@@ -43,6 +43,11 @@ var SemanticsPropertyReceiver.role: Int
     get() = 0
     set(value) {}
 
+/** What this reads as right now, which a reader announces every time it changes. */
+var SemanticsPropertyReceiver.stateDescription: String
+    get() = ""
+    set(value) {}
+
 /** Whether this is the thing a reader should be taken to, and whether it is a heading. */
 fun SemanticsPropertyReceiver.heading(): Unit = Unit
 
