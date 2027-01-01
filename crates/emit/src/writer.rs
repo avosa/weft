@@ -193,13 +193,14 @@ pub fn quoted(text: &str) -> String {
     out
 }
 
-/// A number as a literal, written whole when it is whole.
+/// A number as a literal, written whole when it is whole, and otherwise to the thousandth: a
+/// line height worked out from a size and a factor carries a binary tail no platform can draw.
 pub fn number(value: f64) -> String {
     if value.fract() == 0.0 && value.abs() < 1e15 {
         format!("{value:.0}")
     } else {
-        let text = format!("{value}");
-        text
+        let text = format!("{value:.3}");
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
     }
 }
 

@@ -184,6 +184,25 @@ and each is held by the baseline, the conformance suite or a snapshot, so it can
   a slot keeps the names it was written with; a stack given a measure along its own axis centres
   its children in it; a child layered in a box is placed, never flowed.
 
+## What the emitters promise about styling
+
+Every colour, length, corner, type style and duration a generated component draws comes from the
+project's tokens, and nothing is left to the device. `tools/verify-styling.sh` reads the regression
+baseline for every target and refuses a leak by line.
+
+- **No platform theme.** Compose never reads `MaterialTheme`, dynamic colour or the content
+  colour a parent set; SwiftUI never reads the accent colour or the semantic primary and
+  secondary; the web never leaves a colour or a font to inherit inside a component.
+- **No system control.** A button is styled plain on SwiftUI and carries no indication on
+  Compose; the web draws no browser-native control and no user-agent focus ring in place of the
+  contract's.
+- **No literal.** A spacing, padding, radius, colour or duration written as a number or a hex
+  value is refused at build (`E0406`); a colour that the dark layer never names is refused too
+  (`E0405`).
+- **The type family is the token's.** A typography token that names no family draws the
+  platform's own face on every target, which is the one deliberate native difference; one that
+  names a family is drawn in it everywhere.
+
 ## Surfaces
 
 | Surface | What it is |
