@@ -4,9 +4,12 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,17 +95,18 @@ fun Gallery(
                     modifier = Modifier.clearAndSetSemantics {},
                 )
                 Spacer(Modifier.weight(1f))
+                run {
+                    val pressSource = remember { MutableInteractionSource() }
+                    val pressed by pressSource.collectIsPressedAsState()
                 Box(
                     modifier = Modifier
                         .semantics { contentDescription = "Pick"; onClick(label = "Shows the detail", action = null) }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onPick() },
-                        ),
+                        .clickable(interactionSource = pressSource, indication = null, onClick = { onPick() })
+                        .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("Pick", style = WeftType.body, color = WeftColor.accent)
+                }
                 }
             }
             HorizontalDivider()

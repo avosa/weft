@@ -19,7 +19,7 @@ struct Catalogue: View {
                         .weftType(WeftType.body)
                         .foregroundStyle(WeftColor.ink)
                 })
-                    .buttonStyle(.plain)
+                    .buttonStyle(WeftPress())
                     .accessibilityLabel(name)
                     .weftTarget()
             }

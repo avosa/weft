@@ -38,7 +38,7 @@ struct Gallery: View {
                             .weftType(WeftType.body)
                             .foregroundStyle(WeftColor.accent)
                     })
-                        .buttonStyle(.plain)
+                        .buttonStyle(WeftPress())
                         .accessibilityLabel("Pick")
                         .accessibilityHint("Shows the detail")
                         .weftTarget()

@@ -20,7 +20,7 @@ struct Payload: View {
                         .weftType(WeftType.body)
                         .foregroundStyle(WeftColor.accent)
                 })
-                    .buttonStyle(.plain)
+                    .buttonStyle(WeftPress())
                     .accessibilityLabel("Leave and clear")
                     .weftTarget()
                 Button(action: { onLeave(false) }, label: {
@@ -28,7 +28,7 @@ struct Payload: View {
                         .weftType(WeftType.body)
                         .foregroundStyle(WeftColor.inkMuted)
                 })
-                    .buttonStyle(.plain)
+                    .buttonStyle(WeftPress())
                     .accessibilityLabel("Leave")
                     .weftTarget()
             }

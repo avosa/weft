@@ -710,6 +710,8 @@ fn text_style(w: &mut Writer) {
     w.blank();
     finger(w);
     w.blank();
+    press(w);
+    w.blank();
     turning_modifier(w);
     w.blank();
     share_modifier(w);
@@ -761,6 +763,31 @@ fn turning_modifier(w: &mut Writer) {
             w.line("let round = (run / period).truncatingRemainder(dividingBy: 1)");
             w.line("return back ? (round < 0.5 ? round * 2 : 2 - round * 2) : round");
         });
+    });
+}
+
+/// The one pressed look, written once: the label dims while the finger is down, eased.
+fn press(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "What a control looks like while it is pressed, the same on every target: the label dims \
+         to six tenths and eases back, over a short ease-in-out. The platform's own plain style \
+         dimmed by its own amount here and nothing dimmed on Compose, which was two looks.",
+    );
+    w.block("struct WeftPress: ButtonStyle {", "}", |w| {
+        w.block(
+            "func makeBody(configuration: Configuration) -> some View {",
+            "}",
+            |w| {
+                w.line("configuration.label");
+                w.indented(|w| {
+                    w.line(".opacity(configuration.isPressed ? 0.6 : 1)");
+                    w.line(
+                        ".animation(.easeInOut(duration: 0.12), value: configuration.isPressed)",
+                    );
+                });
+            },
+        );
     });
 }
 

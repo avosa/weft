@@ -42,3 +42,6 @@ fun CompositionLocalProvider(vararg values: Pair<*, *>, content: @Composable () 
 @Composable
 fun LaunchedEffect(key: Any?, block: suspend () -> Unit) {
 }
+
+/** A read-only state read through `by`, the way a press or a turn is. */
+operator fun <T> androidx.compose.animation.core.State<T>.getValue(thisRef: Any?, property: Any?): T = value

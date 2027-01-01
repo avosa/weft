@@ -44,7 +44,7 @@ struct Signature: View {
                     .weftType(WeftType.body)
                     .foregroundStyle(WeftColor.accent)
             })
-                .buttonStyle(.plain)
+                .buttonStyle(WeftPress())
                 .accessibilityLabel("Toggle")
                 .weftTarget()
             Button(action: { onClose() }, label: {
@@ -52,7 +52,7 @@ struct Signature: View {
                     .weftType(WeftType.body)
                     .foregroundStyle(WeftColor.accent)
             })
-                .buttonStyle(.plain)
+                .buttonStyle(WeftPress())
                 .accessibilityLabel("Close")
                 .weftTarget()
         }

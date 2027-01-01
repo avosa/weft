@@ -165,7 +165,14 @@ fn controls(w: &mut Writer) {
         w.line("font: inherit;");
         w.line("color: inherit;");
         w.line("cursor: pointer;");
+        w.line("transition: opacity 120ms ease-in-out;");
     });
+    w.line("}");
+    w.blank();
+    // The one pressed look on every target: the control dims to six tenths while the pointer is
+    // down and eases back.
+    w.line(".weft-button:active {");
+    w.indented(|w| w.line("opacity: 0.6;"));
     w.line("}");
     w.blank();
     w.line("@media (hover: hover) {");

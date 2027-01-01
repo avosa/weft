@@ -4,8 +4,11 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,29 +57,35 @@ fun Signature(
         } else {
             Text(note ?: "", style = WeftType.body, color = WeftColor.inkMuted)
         }
+        run {
+            val pressSource = remember { MutableInteractionSource() }
+            val pressed by pressSource.collectIsPressedAsState()
         Box(
             modifier = Modifier
                 .semantics { contentDescription = "Toggle" }
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = pressSource,
                     indication = null,
                     onClick = { expanded = !expanded },
-                ),
+                )
+                .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
             contentAlignment = Alignment.Center,
         ) {
             Text("More", style = WeftType.body, color = WeftColor.accent)
         }
+        }
+        run {
+            val pressSource = remember { MutableInteractionSource() }
+            val pressed by pressSource.collectIsPressedAsState()
         Box(
             modifier = Modifier
                 .semantics { contentDescription = "Close" }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { onClose() },
-                ),
+                .clickable(interactionSource = pressSource, indication = null, onClick = { onClose() })
+                .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
             contentAlignment = Alignment.Center,
         ) {
             Text("Close", style = WeftType.body, color = WeftColor.accent)
+        }
         }
     }
 }

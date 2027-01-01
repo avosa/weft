@@ -30,7 +30,7 @@ struct EmptyChat: View {
                         .weftType(WeftType.headline)
                         .foregroundStyle(WeftColor.onAccent)
                 })
-                    .buttonStyle(.plain)
+                    .buttonStyle(WeftPress())
                     .accessibilityLabel(action)
                     .weftTarget()
                 Spacer()

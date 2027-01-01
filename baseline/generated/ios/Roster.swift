@@ -28,7 +28,7 @@ struct Roster: View {
                             .weftType(WeftType.body)
                             .foregroundStyle(WeftColor.ink)
                     })
-                        .buttonStyle(.plain)
+                        .buttonStyle(WeftPress())
                         .accessibilityLabel(name)
                         .weftTarget()
                 }
@@ -38,7 +38,7 @@ struct Roster: View {
                     .weftType(WeftType.body)
                     .foregroundStyle(WeftColor.accent)
             })
-                .buttonStyle(.plain)
+                .buttonStyle(WeftPress())
                 .accessibilityLabel("Toggle")
                 .weftTarget()
         }
