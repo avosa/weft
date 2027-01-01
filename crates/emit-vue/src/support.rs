@@ -60,6 +60,28 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     w.indented(|w| colors_only(w, set, WidthClass::Compact, Theme::Light));
     w.line("}");
     w.blank();
+    // A reader who asked for more contrast: only the colours given a higher-contrast form
+    // move, under the same three doors the appearance itself comes through.
+    if set.has_contrast() {
+        w.line("@media (prefers-contrast: more) {");
+        w.indented(|w| {
+            w.line(":root, [data-weft-theme='light'] {");
+            w.indented(|w| contrast_only(w, set, WidthClass::Compact, Theme::LightContrast));
+            w.line("}");
+            w.line("[data-weft-theme='dark'] {");
+            w.indented(|w| contrast_only(w, set, WidthClass::Compact, Theme::DarkContrast));
+            w.line("}");
+        });
+        w.line("}");
+        w.line("@media (prefers-contrast: more) and (prefers-color-scheme: dark) {");
+        w.indented(|w| {
+            w.line(":root:not([data-weft-theme='light']) {");
+            w.indented(|w| contrast_only(w, set, WidthClass::Compact, Theme::DarkContrast));
+            w.line("}");
+        });
+        w.line("}");
+        w.blank();
+    }
 
     // A token that varies by width class changes behind the same property, so a component reads
     // the property and never the class.
@@ -117,6 +139,19 @@ fn colors_only(w: &mut Writer, set: &TokenSet, class: WidthClass, theme: Theme) 
     for token in set.in_group(TokenKind::Color) {
         if let Some(value) = literal(set, token, class, theme) {
             w.line(format!("{}: {value};", TokenNames::custom_property(token)));
+        }
+    }
+}
+
+/// The colours given a form for `theme` itself, which is a higher-contrast one.
+fn contrast_only(w: &mut Writer, set: &TokenSet, class: WidthClass, theme: Theme) {
+    for token in set.in_group(TokenKind::Color) {
+        if let Some(tokens::TokenValue::Color { color }) = set.given(token, class, theme) {
+            w.line(format!(
+                "{}: {};",
+                TokenNames::custom_property(token),
+                css_color(*color)
+            ));
         }
     }
 }

@@ -36,12 +36,16 @@ public enum WeftColor {
     /// Behind everything
     public static let surface: Color = Color(
         light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),
-        dark: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
+        dark: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1),
+        lightContrast: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1),
+        darkContrast: Color(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
     )
     /// Cards and rows
     public static let surfaceRaised: Color = Color(
         light: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.969, opacity: 1),
-        dark: Color(.sRGB, red: 0.11, green: 0.11, blue: 0.118, opacity: 1)
+        dark: Color(.sRGB, red: 0.11, green: 0.11, blue: 0.118, opacity: 1),
+        lightContrast: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),
+        darkContrast: Color(.sRGB, red: 0.11, green: 0.11, blue: 0.118, opacity: 1)
     )
     public static let unread: Color = Color(
         light: Color(.sRGB, red: 0.039, green: 0.518, blue: 1, opacity: 1),

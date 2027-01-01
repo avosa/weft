@@ -83,6 +83,19 @@
   --weft-color-unread: #0a84ff;
 }
 
+@media (prefers-contrast: more) {
+  :root, [data-weft-theme='light'] {
+    --weft-color-surface: #000000;
+    --weft-color-surfaceRaised: #ffffff;
+  }
+  [data-weft-theme='dark'] {
+  }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-weft-theme='light']) {
+  }
+}
+
 @container (min-width: 600px) {
   :root, :host {
     --weft-space-lg: 20px;

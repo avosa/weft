@@ -105,6 +105,22 @@ impl TokenSet {
             .map(|t| t.at(theme))
     }
 
+    /// The value given for `theme` itself at one width class, with no falling back: the
+    /// higher-contrast forms are read this way, since a colour with none keeps its base.
+    pub fn given(&self, token: &TokenRef, class: WidthClass, theme: Theme) -> Option<&TokenValue> {
+        self.values
+            .get(token)
+            .and_then(|r| r.at(class))
+            .and_then(|t| t.given(theme))
+    }
+
+    /// Whether any token carries a higher-contrast form.
+    pub fn has_contrast(&self) -> bool {
+        self.values
+            .values()
+            .any(|r| r.entries().any(|(_, themed)| themed.has_contrast()))
+    }
+
     /// The value of a token at the compact class in the light appearance, which is the base.
     pub fn base(&self, token: &TokenRef) -> Option<&TokenValue> {
         self.get(token, WidthClass::Compact, Theme::Light)
