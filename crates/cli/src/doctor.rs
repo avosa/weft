@@ -151,5 +151,22 @@ fn report_tokens(project: &config::Project, diagnostics: &mut Report) {
         "themes",
         tokens.len()
     ));
+    // The forms a reader who asked for more contrast is shown, where the design gave any.
+    let more = tokens
+        .in_group(ir::TokenKind::Color)
+        .filter(|token| {
+            tokens
+                .given(token, ir::WidthClass::Compact, ir::Theme::LightContrast)
+                .is_some()
+                || tokens
+                    .given(token, ir::WidthClass::Compact, ir::Theme::DarkContrast)
+                    .is_some()
+        })
+        .count();
+    let colours = tokens.in_group(ir::TokenKind::Color).count();
+    report::done(&format!(
+        "    {:<14} {more} of {colours} carry a higher-contrast form",
+        "contrast"
+    ));
     diagnostics.extend(tokens.report_missing_dark_forms(&base));
 }
