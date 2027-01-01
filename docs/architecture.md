@@ -163,7 +163,9 @@ and each is held by the baseline, the conformance suite or a snapshot, so it can
   across it a plain fraction of the fill.
 - **A fill reaches up.** A stack holding something that fills is as wide as the room it is given;
   so is a stack holding a slot where it is layered, and a row or a column holding a spacer, which
-  is greedy on every platform.
+  is greedy on every platform. On Compose the greed reaches up through the stacks above it: a
+  column of rows that hold spacers takes a row's leftover room as a weight and a column's width as
+  a fill, so what stands after it is still given its own size rather than drawn over.
 - **A component call is an element.** What stands around a component on Compose is the same
   modifier chain an element carries: its weight, its nudge, its share, its ground, its padding,
   its shadow and its turn.

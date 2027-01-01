@@ -1033,7 +1033,72 @@ impl View<'_> {
     /// The weight a row's child takes for filling across, where it fills: its own width, or
     /// the width of the label a button holds. A weight is measured after the siblings that
     /// have a size of their own, which is the order the dialect lays a row out in.
+    /// Whether a stack is greedy across, which is to say as wide as it is offered: a row holding
+    /// a spacer is, and so is a stack holding such a row, because a spacer is greedy on every
+    /// platform and a stack is as wide as its widest child. Nothing sized by hand is read.
+    fn greedy_across(element: &Element) -> bool {
+        Self::greedy(element, true)
+    }
+
+    /// The same, down: a column holding a spacer is as tall as it is offered, and so is a stack
+    /// holding such a column.
+    fn greedy_along(element: &Element) -> bool {
+        Self::greedy(element, false)
+    }
+
+    fn greedy(element: &Element, across: bool) -> bool {
+        let (sized, shared) = if across {
+            ("width", "width-share")
+        } else {
+            ("height", "height-share")
+        };
+        if element.attribute(sized).is_some() || element.attribute(shared).is_some() {
+            return false;
+        }
+        let own = if across {
+            Primitive::HStack
+        } else {
+            Primitive::VStack
+        };
+        let stack = matches!(
+            element.kind.primitive(),
+            Some(Primitive::HStack | Primitive::VStack | Primitive::ZStack)
+        );
+        stack
+            && element.children.iter().any(|child| {
+                Self::greedy_node(child, across, element.kind.primitive() == Some(own))
+            })
+    }
+
+    /// Whether a child makes its stack greedy: a spacer along the stack's own axis, or a stack
+    /// that is greedy itself, looked for through a choice and a loop as well.
+    fn greedy_node(node: &Node, across: bool, along_own: bool) -> bool {
+        match node {
+            Node::Element { element } => {
+                (along_own && element.kind.primitive() == Some(Primitive::Spacer))
+                    || Self::greedy(element, across)
+            }
+            Node::Conditional {
+                branches, fallback, ..
+            } => {
+                branches
+                    .iter()
+                    .any(|branch| Self::greedy_node(&branch.body, across, along_own))
+                    || fallback
+                        .as_deref()
+                        .is_some_and(|node| Self::greedy_node(node, across, along_own))
+            }
+            Node::Each { body, .. } => Self::greedy_node(body, across, along_own),
+            _ => false,
+        }
+    }
+
     fn row_weight(element: &Element) -> Vec<String> {
+        // A stack that is greedy across takes the room a row leaves, the way the reference
+        // measures it, so what comes after it in the row is still given its own size.
+        if element.attribute("width").is_none() && Self::greedy_across(element) {
+            return vec![".weight(1f)".to_owned()];
+        }
         let filling = element.attribute("width").or_else(|| {
             if element.kind.primitive() != Some(Primitive::Button) {
                 return None;
@@ -1058,6 +1123,9 @@ impl View<'_> {
     /// A fill down a column is a weight, as a fill along a row is: Compose measures a child told
     /// to fill the height before the siblings after it, and two told to fill left the second none.
     fn column_weight(element: &Element) -> Vec<String> {
+        if element.attribute("height").is_none() && Self::greedy_along(element) {
+            return vec![".weight(1f)".to_owned()];
+        }
         match element
             .attribute("height")
             .and_then(|attribute| attribute.value.base())
@@ -1078,9 +1146,15 @@ impl View<'_> {
 
         if self.in_row() && !self.root {
             parts.extend(Self::row_weight(element));
+            if element.attribute("height").is_none() && Self::greedy_along(element) {
+                parts.push(".fillMaxHeight()".to_owned());
+            }
         }
         if self.in_column() && !self.root {
             parts.extend(Self::column_weight(element));
+            if element.attribute("width").is_none() && Self::greedy_across(element) {
+                parts.push(".fillMaxWidth()".to_owned());
+            }
         }
         // Each modifier wraps what came before it on the reference, and Compose applies one to
         // what comes after it, so the chain is the reference's read backwards: the last word
