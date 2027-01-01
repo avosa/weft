@@ -5,6 +5,7 @@
 //! the schema lets another team write an emitter without touching the compiler.
 
 mod component;
+mod contract;
 mod expr;
 mod node;
 mod schema;
@@ -14,6 +15,10 @@ mod ty;
 mod width;
 
 pub use component::{Component, Computed, Event, Import, Param, Prop, State};
+pub use contract::{
+    Accessibility as ContractAccessibility, Colour, Contract, Edges, Geometry, Holding,
+    Interaction, Motion, Spacing, State as ContractState,
+};
 pub use expr::{BinaryOp, Binding, Builtin, Expr, Turning, UnaryOp};
 pub use node::{
     Accessibility, Action, Attribute, Branch, Element, ElementKind, Handler, Node, Overlay,

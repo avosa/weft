@@ -4,6 +4,7 @@ mod audit;
 mod build;
 mod check;
 mod compare;
+mod contract;
 mod describe;
 mod dev;
 mod dialect;
@@ -164,6 +165,16 @@ enum Command {
         #[arg(long, value_name = "DIR")]
         out: Option<PathBuf>,
     },
+    /// Write what a component promises — its geometry, spacing, colours, states, motion,
+    /// interaction, accessibility and the widths it adapts at — as JSON.
+    Contract {
+        /// The component's name. Every component when it is left out.
+        component: Option<String>,
+
+        /// Where to write it; standard output otherwise.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
     /// Write one component as the development preview resolves and places it, as JSON.
     Inspect {
         /// The component's name.
@@ -318,6 +329,9 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             bless,
             out,
         } => compare::run(root, color, component.as_deref(), bless, out.as_deref()),
+        Command::Contract { component, out } => {
+            contract::run(root, color, component.as_deref(), out.as_deref())
+        }
         Command::Inspect {
             component,
             width,
@@ -425,9 +439,10 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
         Command::Add { path, dry_run } => pack::add(root, color, &path, dry_run),
         Command::Remove { component } => pack::remove(root, color, &component),
         Command::Fmt { check } => manage::fmt(root, color, check),
-        Command::Compare { .. } | Command::Inspect { .. } | Command::Render { .. } => {
-            look(command, root, color)
-        }
+        Command::Compare { .. }
+        | Command::Contract { .. }
+        | Command::Inspect { .. }
+        | Command::Render { .. } => look(command, root, color),
     }
 }
 
