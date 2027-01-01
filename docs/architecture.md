@@ -199,7 +199,8 @@ baseline for every target and refuses a leak by line.
   Compose; the web draws no browser-native control and no user-agent focus ring in place of the
   contract's.
 - **A word is read on its ground.** Text whose foreground and nearest named ground are tokens
-  stands at least 4.5 to 1 apart in the light and in the dark (3 to 1 for a large or bold word),
+  stands at least 4.5 to 1 apart in the light and in the dark (3 to 1 for a large or bold word,
+  and for an icon's tint),
   or the build says so (`E0407`) with the ratio it reached. A translucent ground is not judged:
   what lies under it is the picture's, not Weft's.
 - **No literal.** A spacing, padding, radius, colour or duration written as a number or a hex

@@ -16,7 +16,7 @@ cut, which happens when the first application adopts Weft.
 
 - **A word is read on its ground.** Text whose foreground and nearest named ground are both
   tokens is checked at 4.5 to 1 in the light and in the dark, 3 to 1 where the word is large or
-  bold, and a word standing closer is said with the ratio it reached (`E0407`). A translucent
+  bold and for an icon's tint, and a word standing closer is said with the ratio it reached (`E0407`). A translucent
   ground is not judged.
 - **One pressed look and one disabled look on every target.** A control dims to six tenths
   while pressed and eases back, and sits at four tenths while it cannot be acted on, on SwiftUI,
