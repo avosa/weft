@@ -5,7 +5,8 @@
 import SwiftUI
 
 /// A row that says something is on its way: the waiting mark in the accent beside the word for
-/// it, a second mark at its own size and in the ink it falls back to, and a rule under the row.
+/// it, a second mark at its own size and in the ink it falls back to, a rule under the row in
+/// the separator it falls back to, and another in the colour it is given.
 struct Waiting: View {
     let word: String
 
@@ -14,7 +15,6 @@ struct Waiting: View {
             HStack(spacing: WeftSpace.sm) {
                 WeftProgress()
                     .frame(width: 20, height: 20)
-                    .foregroundStyle(WeftColor.accent)
                 Text(word)
                     .weftType(WeftType.body)
                     .foregroundStyle(WeftColor.ink)
@@ -24,6 +24,7 @@ struct Waiting: View {
                 .frame(width: 16)
                 .frame(height: 16)
             Divider().overlay(WeftColor.separator)
+            Divider().overlay(WeftColor.accent)
         }
     }
 }

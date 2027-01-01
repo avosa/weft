@@ -25,6 +25,10 @@ cut, which happens when the first application adopts Weft.
   sized, in its foreground or in `color.ink`: `WeftProgress` on SwiftUI and Compose, an inline
   arc on the web. Each platform's indicator had its own shape, size and colour, and an app that
   waits in thirty places waited thirty ways.
+- **A rule and a waiting mark take the colour they are given.** Either falls back to a token —
+  `color.separator` and `color.ink` — only where the element names no foreground of its own, so a
+  project whose hairline has another name says it on the element instead. SwiftUI colours a rule
+  by drawing the colour over it, which the Swift reader now reads back as that foreground.
 - **A rule is drawn in `color.separator` on every target.** SwiftUI's own separator, Material's
   outline variant and the browser's `currentColor` were three greys; a project whose tokens name
   neither that colour nor the ink a waiting mark falls back to is refused with `E0408`.

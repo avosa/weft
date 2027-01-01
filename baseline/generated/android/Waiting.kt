@@ -20,7 +20,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A row that says something is on its way: the waiting mark in the accent beside the word for
- * it, a second mark at its own size and in the ink it falls back to, and a rule under the row.
+ * it, a second mark at its own size and in the ink it falls back to, a rule under the row in
+ * the separator it falls back to, and another in the colour it is given.
  */
 @Composable
 fun Waiting(
@@ -41,6 +42,7 @@ fun Waiting(
         }
         WeftProgress(color = WeftColor.ink, modifier = Modifier.width(16.dp).height(16.dp))
         HorizontalDivider(color = WeftColor.separator, thickness = 1.dp)
+        HorizontalDivider(color = WeftColor.accent, thickness = 1.dp)
     }
 }
 

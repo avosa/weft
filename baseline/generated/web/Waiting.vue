@@ -33,5 +33,6 @@ const props = defineProps<{
       <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="47.1 15.7" vector-effect="non-scaling-stroke" />
     </svg>
     <hr class="weft-divider" />
+    <hr class="weft-divider" :style="{ 'border-top-color': 'var(--weft-color-accent)' }" />
   </div>
 </template>
