@@ -12,26 +12,26 @@ public typealias WeftFill = LinearGradient
 public enum WeftColor {
     /// Links and primary actions
     public static let accent: Color = Color(
-        light: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1),
-        dark: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1)
+        light: Color(.sRGB, red: 0.039, green: 0.518, blue: 1, opacity: 1),
+        dark: Color(.sRGB, red: 0.039, green: 0.518, blue: 1, opacity: 1)
     )
     /// Body text
     public static let ink: Color = Color(
-        light: Color(.sRGB, red: 0.1098, green: 0.1098, blue: 0.1176, opacity: 1),
-        dark: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.9686, opacity: 1)
+        light: Color(.sRGB, red: 0.11, green: 0.11, blue: 0.118, opacity: 1),
+        dark: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.969, opacity: 1)
     )
     /// Timestamps and captions
     public static let inkMuted: Color = Color(
-        light: Color(.sRGB, red: 0.4235, green: 0.4235, blue: 0.4392, opacity: 1),
-        dark: Color(.sRGB, red: 0.5961, green: 0.5961, blue: 0.6235, opacity: 1)
+        light: Color(.sRGB, red: 0.423, green: 0.423, blue: 0.439, opacity: 1),
+        dark: Color(.sRGB, red: 0.596, green: 0.596, blue: 0.624, opacity: 1)
     )
     public static let onAccent: Color = Color(
         light: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1),
         dark: Color(.sRGB, red: 1, green: 1, blue: 1, opacity: 1)
     )
     public static let separator: Color = Color(
-        light: Color(.sRGB, red: 0.2353, green: 0.2353, blue: 0.2627, opacity: 0.251),
-        dark: Color(.sRGB, red: 0.3294, green: 0.3294, blue: 0.3451, opacity: 0.6)
+        light: Color(.sRGB, red: 0.235, green: 0.235, blue: 0.263, opacity: 0.251),
+        dark: Color(.sRGB, red: 0.329, green: 0.329, blue: 0.345, opacity: 0.6)
     )
     /// Behind everything
     public static let surface: Color = Color(
@@ -40,12 +40,12 @@ public enum WeftColor {
     )
     /// Cards and rows
     public static let surfaceRaised: Color = Color(
-        light: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.9686, opacity: 1),
-        dark: Color(.sRGB, red: 0.1098, green: 0.1098, blue: 0.1176, opacity: 1)
+        light: Color(.sRGB, red: 0.949, green: 0.949, blue: 0.969, opacity: 1),
+        dark: Color(.sRGB, red: 0.11, green: 0.11, blue: 0.118, opacity: 1)
     )
     public static let unread: Color = Color(
-        light: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1),
-        dark: Color(.sRGB, red: 0.0392, green: 0.5176, blue: 1, opacity: 1)
+        light: Color(.sRGB, red: 0.039, green: 0.518, blue: 1, opacity: 1),
+        dark: Color(.sRGB, red: 0.039, green: 0.518, blue: 1, opacity: 1)
     )
 }
 
@@ -80,7 +80,7 @@ public enum WeftDuration {
 /// Text styles. The family is left to the platform wherever a token does not name one, which is
 /// what keeps type native.
 public enum WeftType {
-    public static let body: WeftTextStyle = WeftTextStyle(size: 17, weight: .regular, lineHeight: 23.799999999999997)
+    public static let body: WeftTextStyle = WeftTextStyle(size: 17, weight: .regular, lineHeight: 23.8)
     public static let footnote: WeftTextStyle = WeftTextStyle(size: 13, weight: .regular, lineHeight: 17.55)
     public static let headline: WeftTextStyle = WeftTextStyle(size: 17, weight: .semibold, lineHeight: 22.1)
     public static func largeTitle(_ weftWidth: WeftWidthClass) -> WeftTextStyle {

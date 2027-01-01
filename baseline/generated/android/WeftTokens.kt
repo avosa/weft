@@ -88,7 +88,7 @@ object WeftDuration {
  * what keeps type native.
  */
 object WeftType {
-    val body: TextStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Normal, lineHeight = 23.799999999999997.sp)
+    val body: TextStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Normal, lineHeight = 23.8.sp)
     val footnote: TextStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 17.55.sp)
     val headline: TextStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.1.sp)
     fun largeTitle(weftWidth: WeftWidthClass): TextStyle =

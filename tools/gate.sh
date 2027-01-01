@@ -50,6 +50,9 @@ run "generated example" cargo run --quiet --bin weft -- --root examples/chat bui
 # target and pinned. A change in a reader, a pass or an emitter shows up here as a diff a
 # reviewer reads rather than as a surprise in somebody's application.
 run "regression baseline" cargo run --quiet --bin weft -- --root baseline build --check
+# What the baseline lets the platform decide must be nothing: no theme, dynamic colour, system
+# appearance or browser default reaches a generated component.
+run "generated styling is the tokens'" sh tools/verify-styling.sh
 run "generated iOS compiles" sh tools/verify-ios.sh
 run "generated Android compiles" sh tools/verify-android.sh
 run "generated web compiles" sh tools/verify-web.sh
