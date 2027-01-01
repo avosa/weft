@@ -51,8 +51,10 @@ type. Data loading, navigation and business logic stay in a native view model.
 ## The template
 
 Primitives: `VStack`, `HStack`, `ZStack`, `Text`, `Image`, `Button`, `List`, `Grid`, `Spacer`,
-`Scroll`, `Divider`. A `Grid` takes a `columns` count and lays its children out in that many equal
-columns. Anything else is a component you register as an adapter. A raw HTML tag is an error
+`Scroll`, `Divider`, `Progress`. A `Grid` takes a `columns` count and lays its children out in that
+many equal columns. A `Divider` is drawn in `color.separator`; a `Progress` is the waiting mark,
+twenty points across unless given a `width` and `height`, drawn in its `foreground` or, without
+one, in `color.ink`. Both tokens have to exist, or the build stops (`E0408`). Anything else is a component you register as an adapter. A raw HTML tag is an error
 that names the primitive to use instead.
 
 Directives: `v-if`, `v-else-if`, `v-else`, `v-for`, `v-show`, `v-bind` with its `:` shorthand,

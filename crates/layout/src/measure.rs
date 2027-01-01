@@ -8,6 +8,9 @@ use preview::scene::{Measure, Piece, PieceKind, Style, Way};
 
 use crate::{Room, Size};
 
+/// The waiting mark's side, the same on every target.
+const MARK: f64 = 20.0;
+
 /// How large a piece wants to be, and whether that answer is this solver's to give.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measured {
@@ -93,6 +96,8 @@ fn inside(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
             ))
         }
         PieceKind::Rule => Measured::own(Size::new(room.width.unwrap_or(0.0), 1.0)),
+        // A waiting mark is twenty points square unless the element sized it.
+        PieceKind::Mark => Measured::own(Size::new(MARK, MARK)),
         // Room pushes its neighbours apart and wants nothing of its own; what it ends up with is
         // whatever a stack has left over.
         PieceKind::Room => Measured::own(Size::none()),

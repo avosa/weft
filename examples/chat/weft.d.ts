@@ -81,6 +81,7 @@ declare global {
   const Image: unknown
   const List: unknown
   const Overlay: unknown
+  const Progress: unknown
   const Scroll: unknown
   const Shape: unknown
   const Slot: unknown

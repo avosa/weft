@@ -293,6 +293,7 @@ fn view(out: &mut Writer, element: &Element) {
             Primitive::List => "LazyColumn",
             Primitive::Grid => "LazyVerticalGrid",
             Primitive::Divider => "HorizontalDivider",
+            Primitive::Progress => "CircularProgressIndicator",
             Primitive::Image => "WeftImage",
             other => other.name(),
         }

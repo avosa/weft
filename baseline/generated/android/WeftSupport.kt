@@ -4,6 +4,12 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -12,8 +18,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -82,6 +91,35 @@ fun WeftImage(
             contentDescription = contentDescription,
             contentScale = scale,
             modifier = modifier,
+        )
+    }
+}
+
+/**
+ * A mark that something is being waited on, the same on every target: three quarters of a ring,
+ * two points wide with round ends, going round once every 800 milliseconds in the colour it is
+ * given. It keeps turning when animations are scaled away, because a wait that stood still
+ * would read as a stall.
+ */
+@Composable
+fun WeftProgress(color: Color, modifier: Modifier = Modifier) {
+    val turning = rememberInfiniteTransition(label = "weftProgress")
+    val angle = turning.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),
+        label = "angle",
+    )
+    Canvas(modifier) {
+        val stroke = 2.dp.toPx()
+        drawArc(
+            color = color,
+            startAngle = angle.value,
+            sweepAngle = 270f,
+            useCenter = false,
+            topLeft = Offset(stroke / 2, stroke / 2),
+            size = Size(size.width - stroke, size.height - stroke),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
     }
 }

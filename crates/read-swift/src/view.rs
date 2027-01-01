@@ -344,6 +344,9 @@ impl View<'_> {
                 "LazyVGrid" => ElementKind::Primitive {
                     primitive: Primitive::Grid,
                 },
+                "ProgressView" => ElementKind::Primitive {
+                    primitive: Primitive::Progress,
+                },
                 _ => ElementKind::Component { name: name.clone() },
             },
         };

@@ -841,6 +841,11 @@ fn imports(component: &Component, context: &Context<'_>) -> Vec<String> {
     }
     if holds(component, Primitive::Divider) {
         add("androidx.compose.material3.HorizontalDivider");
+        add("androidx.compose.ui.unit.dp");
+    }
+    if holds(component, Primitive::Progress) {
+        add("androidx.compose.foundation.layout.size");
+        add("androidx.compose.ui.unit.dp");
     }
     for name in lazy_imports(component) {
         add(name);

@@ -19,6 +19,15 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **One waiting mark on every target.** `Progress` (`ProgressView()` in Swift,
+  `CircularProgressIndicator()` in Kotlin) is Weft's own ring, three quarters of a circle two
+  points wide with round ends going round every 800 milliseconds, twenty points across unless
+  sized, in its foreground or in `color.ink`: `WeftProgress` on SwiftUI and Compose, an inline
+  arc on the web. Each platform's indicator had its own shape, size and colour, and an app that
+  waits in thirty places waited thirty ways.
+- **A rule is drawn in `color.separator` on every target.** SwiftUI's own separator, Material's
+  outline variant and the browser's `currentColor` were three greys; a project whose tokens name
+  neither that colour nor the ink a waiting mark falls back to is refused with `E0408`.
 - **Two more appearances, for a reader who asked for more contrast.** A token layer with
   `theme = "light-contrast"` or `"dark-contrast"` gives a colour its higher-contrast form; a
   colour with none keeps its base. SwiftUI reads the setting with the appearance and follows it

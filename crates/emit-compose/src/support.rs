@@ -630,6 +630,12 @@ fn window_width_reader(w: &mut Writer) {
 
 /// What the views a target needs import, in the order Kotlin reads them back.
 const VIEW_IMPORTS: &[&str] = &[
+    "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.animation.core.animateFloat",
+    "androidx.compose.animation.core.infiniteRepeatable",
+    "androidx.compose.animation.core.rememberInfiniteTransition",
+    "androidx.compose.animation.core.tween",
+    "androidx.compose.foundation.Canvas",
     "androidx.compose.foundation.Image",
     "androidx.compose.foundation.isSystemInDarkTheme",
     "androidx.compose.runtime.Composable",
@@ -638,8 +644,11 @@ const VIEW_IMPORTS: &[&str] = &[
     "androidx.compose.ui.Modifier",
     "androidx.compose.ui.draw.drawBehind",
     "androidx.compose.ui.geometry.CornerRadius",
+    "androidx.compose.ui.geometry.Offset",
+    "androidx.compose.ui.geometry.Size",
     "androidx.compose.ui.graphics.Color",
     "androidx.compose.ui.graphics.PathEffect",
+    "androidx.compose.ui.graphics.StrokeCap",
     "androidx.compose.ui.graphics.drawscope.Stroke",
     "androidx.compose.ui.layout.ContentScale",
     "androidx.compose.ui.res.painterResource",
@@ -738,8 +747,53 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
         w.line("}");
     });
     w.line("}");
+    w.blank();
+    progress(&mut w);
 
     w.finish()
+}
+
+/// The waiting mark, the same on every target.
+fn progress(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "A mark that something is being waited on, the same on every target: three quarters of a \
+         ring, two points wide with round ends, going round once every 800 milliseconds in the \
+         colour it is given. It keeps turning when animations are scaled away, because a wait that \
+         stood still would read as a stall.",
+    );
+    w.line("@Composable");
+    w.block(
+        "fun WeftProgress(color: Color, modifier: Modifier = Modifier) {",
+        "}",
+        |w| {
+            w.line("val turning = rememberInfiniteTransition(label = \"weftProgress\")");
+            w.line("val angle = turning.animateFloat(");
+            w.indented(|w| {
+                w.line("initialValue = 0f,");
+                w.line("targetValue = 360f,");
+                w.line("animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)),");
+                w.line("label = \"angle\",");
+            });
+            w.line(")");
+            w.block("Canvas(modifier) {", "}", |w| {
+                w.line("val stroke = 2.dp.toPx()");
+                w.line("drawArc(");
+                w.indented(|w| {
+                    w.line("color = color,");
+                    w.line("startAngle = angle.value,");
+                    w.line("sweepAngle = 270f,");
+                    w.line("useCenter = false,");
+                    w.line("topLeft = Offset(stroke / 2, stroke / 2),");
+                    w.line("size = Size(size.width - stroke, size.height - stroke),");
+                    w.line("style = Stroke(width = stroke, cap = StrokeCap.Round),");
+                });
+                w.line(")");
+            });
+        },
+    );
 }
 
 /// The header every support file carries.

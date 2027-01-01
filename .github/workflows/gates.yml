@@ -49,5 +49,9 @@ jobs:
             brew install shellcheck
           fi
 
+      # The width snapshots render through Vue's own compiler under bun; without it the step
+      # would skip, and a skipped check is one nobody can tell from a passed one.
+      - uses: oven-sh/setup-bun@v2
+
       - name: gate
         run: sh tools/gate.sh

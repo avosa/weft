@@ -11,6 +11,9 @@
     "ink": {
       "$value": "#f2f2f7"
     },
+    "separator": {
+      "$value": "#38383a"
+    },
     "inkMuted": {
       "$value": "#98989f"
     },

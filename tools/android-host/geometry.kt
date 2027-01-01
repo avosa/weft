@@ -10,5 +10,8 @@ data class Offset(val x: Float, val y: Float) {
     }
 }
 
+/** A width and a height, which a drawn arc is fitted into. */
+data class Size(val width: Float, val height: Float)
+
 /** How round a drawn corner is. */
 class CornerRadius(val x: Float = 0f, val y: Float = x)

@@ -115,7 +115,7 @@ fun Gallery(
                 }
                 }
             }
-            HorizontalDivider()
+            HorizontalDivider(color = WeftColor.separator, thickness = 1.dp)
             Box(modifier = Modifier.width(120.dp), contentAlignment = Alignment.Center) {
                 if (shown) {
                     Text("shown", style = WeftType.body, color = WeftColor.ink)

@@ -1,7 +1,7 @@
 //! The resolve pass: every token named in a component exists, and fits where it is used.
 
 use diag::{Code, Diagnostic, Span};
-use ir::{Component, Expr, Node, TextPart, TokenKind, TokenRef, Value};
+use ir::{Component, Expr, Node, Primitive, TextPart, TokenKind, TokenRef, Value};
 use tokens::{TokenSet, TokenValue};
 
 /// Which token group an attribute takes, so a colour never lands on a spacing property.
@@ -245,6 +245,7 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
     });
 
     diagnostics.extend(literals);
+    diagnostics.extend(drawn_without(component, tokens));
 
     // A component that names no token at all is drawing with the platform's own defaults, which
     // is right for a leaf and wrong for a card, so it is worth saying once.
@@ -261,6 +262,45 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
 }
 
 /// Whether a component names any token at all.
+/// A rule is drawn in `color.separator` and a waiting mark with no foreground in `color.ink`,
+/// the same on every target; a project whose tokens name neither would be handed the device's
+/// grey on each, which is three greys.
+fn drawn_without(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
+    let path = component.source.as_path();
+    let mut out = Vec::new();
+    component.body.visit(&mut |node| {
+        let Node::Element { element } = node else {
+            return;
+        };
+        let needed = match element.kind.primitive() {
+            Some(Primitive::Divider) => "separator",
+            Some(Primitive::Progress)
+                if element.attribute("foreground").is_none()
+                    && element.attribute("color").is_none() =>
+            {
+                "ink"
+            }
+            _ => return,
+        };
+        let token = TokenRef::new(TokenKind::Color, needed);
+        if tokens.contains(&token) {
+            return;
+        }
+        out.push(
+            Diagnostic::error(Code::DrawnWithoutToken)
+                .message(format!(
+                    "this `{}` is drawn in `color.{needed}`, which the tokens do not name",
+                    element.kind.primitive().map_or("element", Primitive::name)
+                ))
+                .at(path, element.span, "drawn here")
+                .help(format!(
+                    "add `{needed}` to the colour tokens, in the light and in the dark"
+                )),
+        );
+    });
+    out
+}
+
 fn mentions_token(component: &Component) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {

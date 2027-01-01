@@ -225,10 +225,28 @@ fn leaves(w: &mut Writer) {
     w.indented(|w| {
         w.line("box-sizing: border-box;");
         w.line("border: 0;");
-        w.line("border-top: 1px solid var(--weft-color-separator, currentColor);");
+        w.line("border-top: 1px solid var(--weft-color-separator);");
         w.line("margin: 0;");
         w.line("align-self: stretch;");
     });
+    w.line("}");
+    w.blank();
+
+    // The waiting mark: twenty points unless sized, inked like a word unless coloured, going
+    // round once every 800 milliseconds.
+    w.line(".weft-progress {");
+    w.indented(|w| {
+        w.line("box-sizing: border-box;");
+        w.line("flex: none;");
+        w.line("width: 20px;");
+        w.line("height: 20px;");
+        w.line("color: var(--weft-color-ink);");
+        w.line("animation: weft-progress 800ms linear infinite;");
+    });
+    w.line("}");
+    w.blank();
+    w.line("@keyframes weft-progress {");
+    w.indented(|w| w.line("to { transform: rotate(1turn); }"));
     w.line("}");
     w.blank();
 }
@@ -269,6 +287,11 @@ fn motion(w: &mut Writer) {
             w.line("animation-duration: 0.01ms !important;");
             w.line("transition-duration: 0.01ms !important;");
         });
+        w.line("}");
+        // A wait that stood still would read as a stall, so the mark keeps going, as it does on
+        // the phones.
+        w.line(".weft-progress {");
+        w.indented(|w| w.line("animation-duration: 800ms !important;"));
         w.line("}");
     });
     w.line("}");

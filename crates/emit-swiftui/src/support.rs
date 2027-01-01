@@ -609,7 +609,40 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     w.blank();
     image_view(&mut w);
+    w.blank();
+    progress_view(&mut w);
     w.finish()
+}
+
+/// The waiting mark, the same on every target.
+fn progress_view(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "A mark that something is being waited on, the same on every target: three quarters of a \
+         ring, two points wide with round ends, going round once every 800 milliseconds in the \
+         foreground it is given. It keeps turning under Reduce Motion, because a wait that stood \
+         still would read as a stall.",
+    );
+    w.block("struct WeftProgress: View {", "}", |w| {
+        w.line("@State private var turned = false");
+        w.blank();
+        w.block("var body: some View {", "}", |w| {
+            w.line("Circle()");
+            w.indented(|w| {
+                w.line(".trim(from: 0, to: 0.75)");
+                w.line(".stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))");
+                w.line(".padding(1)");
+                w.line(".rotationEffect(.degrees(turned ? 360 : 0))");
+                w.block(".onAppear {", "}", |w| {
+                    w.block(
+                        "withAnimation(.linear(duration: 0.8).repeatForever(autoreverses: false)) {",
+                        "}",
+                        |w| w.line("turned = true"),
+                    );
+                });
+            });
+        });
+    });
 }
 
 /// A colour with a value for each appearance.

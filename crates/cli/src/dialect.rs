@@ -90,7 +90,7 @@ pub fn declarations(set: &TokenSet, adapters: &[String], components: &[String]) 
 /// What the dialect draws with, before a project adds anything of its own.
 const PRIMITIVES: &[&str] = &[
     "HStack", "VStack", "ZStack", "Text", "Image", "Spacer", "Button", "Field", "Toggle", "Scroll",
-    "List", "Grid", "Flow", "Divider", "Slot", "Overlay", "Each", "Shape",
+    "List", "Grid", "Flow", "Divider", "Progress", "Slot", "Overlay", "Each", "Shape",
 ];
 
 /// Where the declarations are written, beside the components they describe.

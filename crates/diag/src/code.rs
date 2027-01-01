@@ -253,6 +253,12 @@ codes! {
          above it, so some readers will not make it out.\n\nPick a foreground and a ground that \
          stand further apart in the appearance named, or give the word its own ground. A ground \
          nobody named is not judged.";
+    DrawnWithoutToken = 408, "this draws with a token the project does not name",
+        "A rule is drawn in `color.separator` and a waiting mark in `color.ink` on every target, \
+         so the three platforms agree on a grey the device would otherwise choose. This project's \
+         tokens do not name the one this element draws with.\n\nAdd the colour to the tokens, in \
+         the light and in the dark, or give the element a `foreground` of its own where it takes \
+         one.";
 
     // Adaptive layout.
     FixedWidthAboveCompact = 500, "a fixed width wider than compact cannot adapt",
