@@ -150,12 +150,45 @@ three platforms would disagree, Weft says no and names the thing to write instea
 operating system without an availability check, and never writes syntax the declared language
 version cannot compile.
 
+## What the emitters promise about layout
+
+Each of these was found as one client drawing a shared component differently from the other two,
+and each is held by the baseline, the conformance suite or a snapshot, so it cannot come back.
+
+- **A fill along a stack is a weight.** A child told to fill across a row, or down a column, takes
+  the room the others leave: `weight` on Compose, `flex: 1 1 0%` with the minimum size zeroed on
+  the web, the layout's own share on SwiftUI. Two children both told to fill split the room.
+- **A share along a stack is a weighted layout.** `width-share` and `height-share` are a fraction
+  of the parent: along the stack's own axis a weight that eases over half a second on every target,
+  across it a plain fraction of the fill.
+- **A fill reaches up.** A stack holding something that fills is as wide as the room it is given;
+  so is a stack holding a slot where it is layered, and a row or a column holding a spacer, which
+  is greedy on every platform.
+- **A component call is an element.** What stands around a component on Compose is the same
+  modifier chain an element carries: its weight, its nudge, its share, its ground, its padding,
+  its shadow and its turn.
+- **A grid child is a cell, and a choice is not.** On Compose each view written into a grid rides
+  in an `item` of its own; an `if` stands outside the cells it chooses between, so an arm that
+  draws nothing takes no cell and two views under one arm take two.
+- **A turn that runs once starts at nought.** A nudge or an opacity keyed on a once-turn is gated
+  by the turn's trigger, so a view sits where it belongs outside the moment it animates in.
+- **A double tap is a handler.** `double-tap` on a button is answered on every target, emitted
+  before the single tap on SwiftUI, through one gesture detector on Compose, and on a beat the
+  web waits out.
+- **Tokens are checked everywhere they are written.** A duration, a colour or a space named in a
+  turn, a state's first value or a prop's default resolves against the project's tokens, and an
+  unknown name is refused at build rather than failing in a client.
+- **A root with no modifiers still takes the caller's.** The outermost element of a component
+  always carries the modifier the call site hands it, even when its own source asks for nothing.
+- **A slot is scoped, a measured stack centres, a layered child is positioned.** Content handed to
+  a slot keeps the names it was written with; a stack given a measure along its own axis centres
+  its children in it; a child layered in a box is placed, never flowed.
+
 ## Surfaces
 
 | Surface | What it is |
 | --- | --- |
 | `weft` | The command line: init, check, build, dev, audit, import, eject, transfer, fmt |
-| `playground` | The core as `WebAssembly`; it reads the Vue subset, the command line reads all three |
 | `weft lsp` | One language server for Xcode, Android Studio, VS Code and `WebStorm` |
 | `plugins/swiftpm` | A build-tool plugin that runs the binary before the Swift compiler |
 | `plugins/gradle` | A cacheable task that runs it before anything compiles Kotlin |
