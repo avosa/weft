@@ -24,6 +24,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **The order a reader walks a screen.** `a11y-order` says which element a screen reader should
+  meet before the rest, whatever order the markup takes: `accessibilitySortPriority` on SwiftUI
+  and a traversal index inside its own group on Compose. A browser walks the page in the order the
+  page is written and no attribute moves a reader without moving the keyboard with it, so the web
+  carries the number as a data attribute and leaves the walk to the document — the one deliberate
+  difference, said rather than silently dropped.
 - **A curve a design names.** A `cubicBezier` token group joins the others: `WeftCurve.brisk` is
   one bézier written once and drawn as `timingCurve` on SwiftUI, `CubicBezierEasing` on Compose
   and `cubic-bezier` on the web. An element that moves follows the curve it is given and eases in

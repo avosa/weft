@@ -231,6 +231,10 @@ baseline for every target and refuses a leak by line.
   settles like SwiftUI's spring at a damping fraction of 0.58; the web solves the same curves in
   script and Compose carries them as `WeftEase`. An eased change is ease-in-out and a moving share
   ease-out everywhere.
+- **The order a reader walks a screen is the design's.** `a11y-order` is a sort priority on
+  SwiftUI and a traversal index on Compose, higher met first on both. A browser reads the page in
+  the order it is written, so there the number is carried as `data-weft-order` and the document's
+  own order stands.
 - **Bold text is followed where a platform has it.** A reader who asked for bold text gets every
   weight one step up the scale on iOS, which Compose does itself when it resolves a font. A
   browser has no such setting, which is the one deliberate difference here.

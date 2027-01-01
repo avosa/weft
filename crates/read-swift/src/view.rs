@@ -637,6 +637,8 @@ impl View<'_> {
             "onTapGesture" => self.double_tap(element, modifier)?,
             "multilineTextAlignment" => Self::text_alignment(element, modifier),
             "accessibilityHidden" => element.a11y.hidden = true,
+            // Where this falls in the order a reader walks the screen.
+            "accessibilitySortPriority" => element.a11y.order = Some(single(self)?),
             "accessibilityElement" => element.a11y.merge_children = true,
             // The traits Weft carries: a heading, which a reader lists and jumps between, and
             // the chosen one of its kind, said as a condition on `.isSelected`.

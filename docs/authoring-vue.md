@@ -50,6 +50,9 @@ type. Data loading, navigation and business logic stay in a native view model.
 
 ## The template
 
+`a11y-order` says which element a screen reader meets first where that is not the order the
+markup takes; higher is met first.
+
 A `:curve="curve.brisk"` beside a `:motion` says which curve the change follows; without one it
 eases in and out.
 

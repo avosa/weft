@@ -1030,6 +1030,22 @@ impl<'a> Parser<'a> {
                 a11y.merge_children = attribute.value.as_deref() != Some("false");
             }
             "heading" => a11y.heading = attribute.value.as_deref() != Some("false"),
+            // Where this falls in the order a reader walks the screen.
+            "order" => {
+                if let Some(expr) = match attribute.kind {
+                    AttrKind::Static => attribute
+                        .value
+                        .as_deref()
+                        .and_then(|said| said.trim().parse::<f64>().ok())
+                        .map(|value| Expr::Number {
+                            value,
+                            span: attribute.value_span,
+                        }),
+                    _ => self.value_expr(attribute),
+                } {
+                    a11y.order = Some(Value::Expr { expr });
+                }
+            }
             "selected" => {
                 a11y.selected = Some(match attribute.kind {
                     AttrKind::Static => Value::Expr {
@@ -1049,7 +1065,7 @@ impl<'a> Parser<'a> {
                     .message(format!("`a11y-{other}` is not an accessibility attribute"))
                     .at(self.path, attribute.span, "here")
                     .help("the attributes are `a11y-label`, `a11y-hint`, `a11y-value`, `a11y-hidden`, \
-                      `a11y-merge`, `a11y-heading` and `a11y-selected`"),
+                      `a11y-merge`, `a11y-heading`, `a11y-selected` and `a11y-order`"),
             ),
         }
     }
