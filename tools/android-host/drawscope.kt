@@ -6,4 +6,5 @@ package androidx.compose.ui.graphics.drawscope
 class Stroke(
     val width: Float = 0f,
     val pathEffect: androidx.compose.ui.graphics.PathEffect? = null,
+    val cap: androidx.compose.ui.graphics.StrokeCap = androidx.compose.ui.graphics.StrokeCap.Butt,
 )

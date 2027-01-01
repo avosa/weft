@@ -4,6 +4,9 @@ package androidx.compose.ui.graphics
 
 data class Color(val argb: Long)
 
+/** How a stroke ends. The waiting mark's arc ends round. */
+enum class StrokeCap { Butt, Round, Square }
+
 /**
  * A gradient. Weft writes one for a token whose value is a gradient, so the stand-in carries the
  * two constructors the emitter uses and nothing more.

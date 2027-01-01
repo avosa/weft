@@ -9,6 +9,10 @@ import androidx.compose.ui.unit.Dp
 
 fun Modifier.background(color: Color): Modifier = this
 
+/** What the waiting mark is drawn on: a box whose drawing is the block. */
+@Composable
+fun Canvas(modifier: Modifier, onDraw: androidx.compose.ui.draw.DrawScope.() -> Unit) = Unit
+
 // A token whose value is a gradient reaches Compose as a Brush rather than a Color.
 fun Modifier.background(brush: androidx.compose.ui.graphics.Brush): Modifier = this
 

@@ -449,6 +449,7 @@ impl View<'_> {
             | Primitive::Image
             | Primitive::Spacer
             | Primitive::Divider
+            | Primitive::Progress
             | Primitive::Slot => {
                 self.leaf(w, element, primitive, &modifier);
             }
@@ -596,6 +597,19 @@ impl View<'_> {
         Self::call(w, "Text", &arguments);
     }
 
+    /// The modifier chain with a twenty-point size innermost, where the element names no size of
+    /// its own: the waiting mark's default, the same on every target.
+    fn sized_twenty(element: &Element, modifier: &[String]) -> Vec<String> {
+        if element.attribute("width").is_some() || element.attribute("height").is_some() {
+            return modifier.to_vec();
+        }
+        match modifier {
+            [] => vec!["modifier = Modifier.size(20.dp)".to_owned()],
+            [chain] => vec![format!("{chain}.size(20.dp)")],
+            many => many.to_vec(),
+        }
+    }
+
     fn leaf(&self, w: &mut Writer, element: &Element, primitive: Primitive, modifier: &[String]) {
         match primitive {
             Primitive::Text => self.text(w, element, modifier),
@@ -653,7 +667,25 @@ impl View<'_> {
                     w.line("}");
                 }
             }
-            Primitive::Divider => Self::call(w, "HorizontalDivider", modifier),
+            // A rule is drawn in the separator token on every target; Material's default was
+            // the device theme's outline, a third grey beside SwiftUI's and the web's.
+            Primitive::Divider => {
+                let mut arguments = vec![
+                    "color = WeftColor.separator".to_owned(),
+                    "thickness = 1.dp".to_owned(),
+                ];
+                arguments.extend(modifier.to_vec());
+                Self::call(w, "HorizontalDivider", &arguments);
+            }
+            Primitive::Progress => {
+                let color = element
+                    .attribute("foreground")
+                    .or(element.attribute("color"))
+                    .map_or_else(|| "WeftColor.ink".to_owned(), |color| self.value(color));
+                let mut arguments = vec![format!("color = {color}")];
+                arguments.extend(Self::sized_twenty(element, modifier));
+                Self::call(w, "WeftProgress", &arguments);
+            }
             // Only a leaf reaches here; the containers are written above.
             _ => {}
         }

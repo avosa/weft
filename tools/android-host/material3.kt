@@ -29,5 +29,9 @@ fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composa
 }
 
 @Composable
-fun HorizontalDivider(modifier: Modifier = Modifier) {
+fun HorizontalDivider(
+    modifier: Modifier = Modifier,
+    thickness: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(1f),
+    color: Color = Color(0),
+) {
 }

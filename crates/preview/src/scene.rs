@@ -92,6 +92,8 @@ pub enum PieceKind {
     Control,
     /// A line across.
     Rule,
+    /// A mark that something is being waited on.
+    Mark,
     /// Room taken to push its neighbours apart.
     Room,
     /// A scrolling region.

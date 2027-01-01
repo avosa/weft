@@ -51,6 +51,7 @@ by `tools/diagnostics.sh`; edit the registry in `crates/diag/src/code.rs`.
 | `E0405` | this colour has no dark form |
 | `E0406` | a length, colour or time here is a token, not a literal |
 | `E0407` | this text or glyph may not be readable on its ground |
+| `E0408` | this draws with a token the project does not name |
 | `E0500` | a fixed width wider than compact cannot adapt |
 | `E0501` | this is not one of the five width classes |
 | `E0502` | an Adaptive element needs at least one class |

@@ -34,6 +34,8 @@ pub enum Primitive {
     Scroll,
     /// A thin rule between sections.
     Divider,
+    /// A mark that something is being waited on: a ring that goes round, drawn in its foreground.
+    Progress,
     /// Where the children a caller passes are drawn. A component with one takes content the way a
     /// platform's own container does, which is how a row with a switch at its end stays one row.
     Slot,
@@ -41,7 +43,7 @@ pub enum Primitive {
 
 impl Primitive {
     /// Every primitive, in the order documentation lists them.
-    pub const ALL: [Primitive; 12] = [
+    pub const ALL: [Primitive; 13] = [
         Primitive::VStack,
         Primitive::HStack,
         Primitive::ZStack,
@@ -53,6 +55,7 @@ impl Primitive {
         Primitive::Spacer,
         Primitive::Scroll,
         Primitive::Divider,
+        Primitive::Progress,
         Primitive::Slot,
     ];
 
@@ -70,6 +73,7 @@ impl Primitive {
             Self::Spacer => "Spacer",
             Self::Scroll => "Scroll",
             Self::Divider => "Divider",
+            Self::Progress => "Progress",
             Self::Slot => "Slot",
         }
     }
@@ -83,7 +87,7 @@ impl Primitive {
     pub const fn takes_children(self) -> bool {
         !matches!(
             self,
-            Self::Image | Self::Spacer | Self::Divider | Self::Slot
+            Self::Image | Self::Spacer | Self::Divider | Self::Progress | Self::Slot
         )
     }
 

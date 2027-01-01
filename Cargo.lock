@@ -177,17 +177,21 @@ dependencies = [
  "emit-vue",
  "extension",
  "ir",
+ "layout",
  "pass",
  "plugin",
+ "preview",
  "read-compose",
  "read-swift",
  "read-vue",
  "registry",
+ "render",
  "serde",
  "serde_json",
  "session",
  "tokens",
  "toml",
+ "verify",
 ]
 
 [[package]]

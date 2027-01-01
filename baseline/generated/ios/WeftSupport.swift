@@ -301,3 +301,24 @@ public struct WeftImage: View {
         fit == .fill ? .fill : .fit
     }
 }
+
+/// A mark that something is being waited on, the same on every target: three quarters of a
+/// ring, two points wide with round ends, going round once every 800 milliseconds in the
+/// foreground it is given. It keeps turning under Reduce Motion, because a wait that stood
+/// still would read as a stall.
+struct WeftProgress: View {
+    @State private var turned = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0, to: 0.75)
+            .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .padding(1)
+            .rotationEffect(.degrees(turned ? 360 : 0))
+            .onAppear {
+                withAnimation(.linear(duration: 0.8).repeatForever(autoreverses: false)) {
+                    turned = true
+                }
+            }
+    }
+}

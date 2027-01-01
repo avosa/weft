@@ -322,6 +322,7 @@ impl Hand<'_> {
             },
             Primitive::Button => PieceKind::Control,
             Primitive::Divider => PieceKind::Rule,
+            Primitive::Progress => PieceKind::Mark,
             Primitive::Spacer => PieceKind::Room,
             Primitive::Scroll => PieceKind::Scroll {
                 way: Self::scroll_way(element),
@@ -420,6 +421,19 @@ impl Hand<'_> {
             && let Some(set) = style.type_style.as_mut()
         {
             set.weight = weight;
+        }
+        // A rule is drawn in the separator token and a waiting mark in the ink, on every target,
+        // so the scene carries the same colour the emitters write.
+        let drawn_in = match element.kind.primitive() {
+            Some(Primitive::Divider) => Some("separator"),
+            Some(Primitive::Progress) if style.ink.is_none() => Some("ink"),
+            _ => None,
+        };
+        if let Some(name) = drawn_in
+            && let Some(TokenValue::Color { color }) =
+                self.token(&ir::TokenRef::new(ir::TokenKind::Color, name))
+        {
+            style.ink = Some(Colour::new(color.red, color.green, color.blue, color.alpha));
         }
         style
     }

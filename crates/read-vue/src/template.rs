@@ -660,7 +660,8 @@ impl<'a> Parser<'a> {
                 Some(name) => diagnostic.help(format!("did you mean `{name}`?")),
                 None => diagnostic.help(
                     "use `VStack`, `HStack`, `ZStack`, `Text`, `Image`, `Button`, `List`, \
-                     `Spacer`, `Scroll` or `Divider`, or register one of your own components",
+                     `Spacer`, `Scroll`, `Divider` or `Progress`, or register one of your own \
+                     components",
                 ),
             };
             self.diagnostics.push(diagnostic);

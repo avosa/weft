@@ -130,9 +130,22 @@
 .weft-divider {
   box-sizing: border-box;
   border: 0;
-  border-top: 1px solid var(--weft-color-separator, currentColor);
+  border-top: 1px solid var(--weft-color-separator);
   margin: 0;
   align-self: stretch;
+}
+
+.weft-progress {
+  box-sizing: border-box;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--weft-color-ink);
+  animation: weft-progress 800ms linear infinite;
+}
+
+@keyframes weft-progress {
+  to { transform: rotate(1turn); }
 }
 
 /* The width classes, off the window, in the same units every platform uses. */
@@ -157,5 +170,8 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .weft-progress {
+    animation-duration: 800ms !important;
   }
 }

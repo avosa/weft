@@ -29,7 +29,21 @@ fun Modifier.rotate(degrees: Float): Modifier = this
 
 /** What a dashed edge is drawn inside: the scope a modifier draws behind an element with. */
 class DrawScope {
+    val size: androidx.compose.ui.geometry.Size = androidx.compose.ui.geometry.Size(0f, 0f)
+
     fun Dp.toPx(): Float = 0f
+
+    fun drawArc(
+        color: Color,
+        startAngle: Float,
+        sweepAngle: Float,
+        useCenter: Boolean,
+        topLeft: androidx.compose.ui.geometry.Offset = androidx.compose.ui.geometry.Offset.Zero,
+        size: androidx.compose.ui.geometry.Size = this.size,
+        style: androidx.compose.ui.graphics.drawscope.Stroke =
+            androidx.compose.ui.graphics.drawscope.Stroke(),
+    ) {
+    }
 
     fun drawRoundRect(
         color: Color,

@@ -89,6 +89,19 @@ impl Painter for Blocks {
                     scale,
                 );
             }
+            // A waiting mark is a disc in its ink, at the same tint as words: enough to see where
+            // the wait is drawn and how big.
+            PieceKind::Mark => {
+                let ink = piece.style.ink.unwrap_or(Colour::new(0, 0, 0, 255));
+                let set = Colour::new(ink.red, ink.green, ink.blue, WORDS);
+                fill(
+                    image,
+                    at,
+                    at.width.min(at.height) / 2.0,
+                    faded(set, opacity),
+                    scale,
+                );
+            }
             // Words are a block the height of their line and the width they measured, in the ink
             // they are set in: enough to see where the type sits and never enough to read.
             PieceKind::Words { said } if !said.is_empty() => {

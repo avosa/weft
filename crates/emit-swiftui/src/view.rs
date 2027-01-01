@@ -248,8 +248,33 @@ impl View<'_> {
                 self.leaf(w, element, &call, modifiers);
             }
             Primitive::Spacer => self.leaf(w, element, "Spacer()", modifiers),
-            Primitive::Divider => self.leaf(w, element, "Divider()", modifiers),
+            // A rule is drawn in the separator token on every target; the platform's own
+            // separator colour was a third grey beside Compose's and the web's.
+            Primitive::Divider => {
+                self.leaf(
+                    w,
+                    element,
+                    "Divider().overlay(WeftColor.separator)",
+                    modifiers,
+                );
+            }
+            Primitive::Progress => self.progress(w, element, modifiers),
         }
+    }
+
+    /// A waiting mark: Weft's own ring, twenty points across and inked like a word unless the
+    /// element says otherwise. Its own frame and ink come first so the element's modifiers wrap
+    /// them, as they wrap every other leaf.
+    fn progress(&self, w: &mut Writer, element: &Element, modifiers: &[String]) {
+        let mut own = Vec::new();
+        if element.attribute("width").is_none() && element.attribute("height").is_none() {
+            own.push(".frame(width: 20, height: 20)".to_owned());
+        }
+        if element.attribute("foreground").is_none() && element.attribute("color").is_none() {
+            own.push(".foregroundStyle(WeftColor.ink)".to_owned());
+        }
+        own.extend(modifiers.iter().cloned());
+        self.leaf(w, element, "WeftProgress()", &own);
     }
 
     /// One of the three ways something is placed where the layout did not put it, or given depth.

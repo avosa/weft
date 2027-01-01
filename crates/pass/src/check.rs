@@ -803,6 +803,9 @@ impl Checker<'_> {
                     .help(match primitive {
                         Primitive::Image => "put a label on it with `a11y-label`",
                         Primitive::Spacer => "a spacer is empty space; put the content beside it",
+                        Primitive::Progress => {
+                            "a waiting mark draws itself; put the content beside it"
+                        }
                         _ => "a divider is a rule; put the content beside it",
                     }),
             );

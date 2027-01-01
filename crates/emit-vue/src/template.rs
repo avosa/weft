@@ -305,35 +305,43 @@ impl Template<'_> {
     }
 
     /// The element with nothing drawn over it.
+    /// A `<slot>` is a place, not a box: it takes no style of its own, so anything said about
+    /// how the children sit is said by a box around it, standing where the slot stood.
+    fn boxed_slot(&self, element: &Element, within: Within) -> Option<Element> {
+        if element.kind.primitive() != Some(Primitive::Slot) {
+            return None;
+        }
+        let (styles, _) = self.styled(element, within);
+        if styles.is_empty() {
+            return None;
+        }
+        let mut inner = element.clone();
+        inner
+            .attributes
+            .retain(|a| a.name == "index" || a.name == "slot" || a.name == "name");
+        let mut box_element = Element::new(element.kind.clone(), element.span);
+        box_element.kind = ir::ElementKind::Primitive {
+            primitive: Primitive::VStack,
+        };
+        // The slot keeps its own name; the box around it has none to say.
+        box_element.attributes = element
+            .attributes
+            .iter()
+            .filter(|a| a.name != "index" && a.name != "slot" && a.name != "name")
+            .cloned()
+            .collect();
+        box_element.children = vec![Node::Element {
+            element: Box::new(inner),
+        }];
+        Some(box_element)
+    }
+
     fn bare(&self, w: &mut Writer, element: &Element, extra: &[Written], within: Within) {
-        // A `<slot>` is a place, not a box: it takes no style of its own, so anything said about
-        // how the children sit is said by a box around it.
-        if element.kind.primitive() == Some(Primitive::Slot) {
-            let (styles, _) = self.styled(element, within);
-            if !styles.is_empty() {
-                let mut inner = element.clone();
-                inner
-                    .attributes
-                    .retain(|a| a.name == "index" || a.name == "slot" || a.name == "name");
-                let mut box_element = Element::new(element.kind.clone(), element.span);
-                box_element.kind = ir::ElementKind::Primitive {
-                    primitive: Primitive::VStack,
-                };
-                // The slot keeps its own name; the box around it has none to say.
-                box_element.attributes = element
-                    .attributes
-                    .iter()
-                    .filter(|a| a.name != "index" && a.name != "slot" && a.name != "name")
-                    .cloned()
-                    .collect();
-                box_element.children = vec![Node::Element {
-                    element: Box::new(inner),
-                }];
-                // The box stands where the slot stood, so a fill along the row it sits in is a
-                // weight, as it is for every other child of that row.
-                self.element(w, &box_element, extra, within);
-                return;
-            }
+        // The box stands where the slot stood, so a fill along the row it sits in is a weight,
+        // as it is for every other child of that row.
+        if let Some(boxed) = self.boxed_slot(element, within) {
+            self.element(w, &boxed, extra, within);
+            return;
         }
         let (tag, own) = self.open(element, within);
         // A directive reads first, as Vue's own style guide has it. An element can be handed a
@@ -390,6 +398,14 @@ impl Template<'_> {
             format!("<{tag} {}", attributes.join(" "))
         };
 
+        // The waiting mark carries its own arc: three quarters of a ring, two points wide with
+        // round ends, on the same geometry every target draws.
+        if element.kind.primitive() == Some(Primitive::Progress) {
+            open_tag(w, &tag, &attributes, ">");
+            w.indented(|w| w.line(PROGRESS_ARC));
+            w.line(format!("</{tag}>"));
+            return;
+        }
         if children.is_empty() && content.is_empty() {
             open_tag(w, &tag, &attributes, " />");
             return;
@@ -456,6 +472,10 @@ impl Template<'_> {
                 && let Some(name) = element.slot_name()
             {
                 attributes.push(Written::plain("name", name));
+            }
+            if primitive == Primitive::Progress {
+                attributes.push(Written::plain("viewBox", "0 0 24 24"));
+                attributes.push(Written::plain("role", "progressbar"));
             }
             if primitive == Primitive::Button {
                 attributes.push(Written::plain("type", "button"));
@@ -1374,6 +1394,12 @@ const WIDE: usize = 120;
 
 /// An opening tag on one line where it reads on one, and one attribute to a line where it does not,
 /// with what closes it on a line of its own — which is how the same tag is written by hand.
+/// The waiting mark's arc: a ring of radius ten inside a box of twenty-four, three quarters drawn,
+/// stroked two points wide whatever the box is scaled to.
+const PROGRESS_ARC: &str = "<circle cx=\"12\" cy=\"12\" r=\"10\" fill=\"none\" stroke=\"currentColor\" \
+                            stroke-width=\"2\" stroke-linecap=\"round\" stroke-dasharray=\"47.1 15.7\" \
+                            vector-effect=\"non-scaling-stroke\" />";
+
 fn open_tag(w: &mut Writer, tag: &str, attributes: &[String], close: &str) {
     let one = if attributes.is_empty() {
         format!("<{tag}{close}")
@@ -1462,6 +1488,8 @@ fn element_of(primitive: Primitive) -> &'static str {
         Primitive::Image => "img",
         Primitive::Button => "button",
         Primitive::Divider => "hr",
+        // The waiting mark is drawn, not styled: an arc a stylesheet cannot write.
+        Primitive::Progress => "svg",
         // The children a caller passed, which a template writes as the slot it is.
         Primitive::Slot => "slot",
         // Every stack, and both scrolling containers, are a div the stylesheet styles by class.

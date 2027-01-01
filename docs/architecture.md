@@ -232,6 +232,12 @@ baseline for every target and refuses a leak by line.
   (body for body), is `sp` on Compose, and is `rem` on the web, so the text size a person chose
   on their device or in their browser reaches every word; a font asked for by points alone on
   SwiftUI never followed it.
+- **One rule and one waiting mark on every target.** A `Divider` is drawn in `color.separator`
+  on all three, where SwiftUI's own separator, Material's outline and the browser's `currentColor`
+  were three greys; a `Progress` is Weft's own ring, three quarters of a circle two points wide
+  with round ends going round every 800 milliseconds, in its foreground or in `color.ink`, where
+  each platform's indicator had its own shape, size and colour. A project whose tokens name
+  neither colour is refused (`E0408`) rather than handed the device's grey.
 - **The type family is the token's.** A typography token that names no family draws the
   platform's own face on every target, which is the one deliberate native difference; one that
   names a family is drawn in it everywhere.

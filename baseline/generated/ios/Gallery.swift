@@ -43,7 +43,7 @@ struct Gallery: View {
                         .accessibilityHint("Shows the detail")
                         .weftTarget()
                 }
-                Divider()
+                Divider().overlay(WeftColor.separator)
                 ZStack(alignment: .center) {
                     if shown {
                         Text("shown")
