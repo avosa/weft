@@ -881,6 +881,9 @@ fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
     if a11y.merge_children {
         out.push(".accessibilityElement(children: .combine)".to_owned());
     }
+    if a11y.heading {
+        out.push(".accessibilityAddTraits(.isHeader)".to_owned());
+    }
     // What a screen reader is told is text, so a value that may be absent falls back to nothing
     // rather than refusing to compile.
     if let Some(label) = &a11y.label {

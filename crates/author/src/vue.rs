@@ -367,6 +367,9 @@ fn a11y(element: &Element) -> Vec<(String, String)> {
     if element.a11y.hidden {
         out.push(("a11y-hidden".to_owned(), "true".to_owned()));
     }
+    if element.a11y.heading {
+        out.push(("a11y-heading".to_owned(), "true".to_owned()));
+    }
     if element.a11y.merge_children {
         out.push(("a11y-merge".to_owned(), "true".to_owned()));
     }

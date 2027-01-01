@@ -505,6 +505,9 @@ fn modifiers(element: &Element) -> Vec<String> {
     if element.a11y.merge_children {
         out.push(".accessibilityElement(children: .combine)".to_owned());
     }
+    if element.a11y.heading {
+        out.push(".accessibilityAddTraits(.isHeader)".to_owned());
+    }
     out
 }
 

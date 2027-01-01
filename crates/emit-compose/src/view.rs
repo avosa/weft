@@ -1849,6 +1849,9 @@ fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<Strin
     if let Some(hint) = a11y.hint.as_ref().map(text) {
         body.push(format!("onClick(label = {hint}, action = null)"));
     }
+    if a11y.heading {
+        body.push("heading()".to_owned());
+    }
     let inside = if body.is_empty() {
         String::new()
     } else {

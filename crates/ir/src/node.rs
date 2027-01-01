@@ -353,6 +353,9 @@ pub struct Accessibility {
     /// Whether the element and its children read as one thing.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub merge_children: bool,
+    /// Whether the element is a heading, which a reader lists and jumps between.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub heading: bool,
 }
 
 impl Accessibility {
@@ -363,6 +366,7 @@ impl Accessibility {
             && self.value.is_none()
             && !self.hidden
             && !self.merge_children
+            && !self.heading
     }
 }
 

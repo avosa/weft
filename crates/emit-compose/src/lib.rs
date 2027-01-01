@@ -1080,6 +1080,9 @@ fn semantics_imports(component: &Component) -> Vec<&'static str> {
     if hides_anything(component) {
         out.push("androidx.compose.ui.semantics.clearAndSetSemantics");
     }
+    if heads_anything(component) {
+        out.push("androidx.compose.ui.semantics.heading");
+    }
     // A hint says what activating the element does, which Compose carries as the label on the
     // click action rather than as a property of its own.
     if hints_anything(component) {
@@ -1133,6 +1136,19 @@ fn labels_anything(component: &Component) -> bool {
 }
 
 /// Whether anything is marked decorative.
+/// Whether any element is a heading, which is its own import on Compose.
+fn heads_anything(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.a11y.heading
+        {
+            found = true;
+        }
+    });
+    found
+}
+
 fn hides_anything(component: &Component) -> bool {
     let mut found = false;
     component.body.visit(&mut |node| {

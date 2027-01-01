@@ -1028,12 +1028,13 @@ impl<'a> Parser<'a> {
             "merge" | "merge-children" => {
                 a11y.merge_children = attribute.value.as_deref() != Some("false");
             }
+            "heading" => a11y.heading = attribute.value.as_deref() != Some("false"),
             other => self.diagnostics.push(
                 Diagnostic::error(Code::UnknownDirective)
                     .message(format!("`a11y-{other}` is not an accessibility attribute"))
                     .at(self.path, attribute.span, "here")
-                    .help("the attributes are `a11y-label`, `a11y-hint`, `a11y-value`, `a11y-hidden` and \
-                      `a11y-merge`"),
+                    .help("the attributes are `a11y-label`, `a11y-hint`, `a11y-value`, `a11y-hidden`, \
+                      `a11y-merge` and `a11y-heading`"),
             ),
         }
     }
