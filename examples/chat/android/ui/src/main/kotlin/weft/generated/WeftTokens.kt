@@ -38,11 +38,11 @@ object WeftColor {
     /** Behind everything */
     @get:Composable
     val surface: Color
-        get() = if (weftIsDark()) Color(0xFF000000) else Color(0xFFFFFFFF)
+        get() = if (weftIsDark()) { if (weftMoreContrast) Color(0xFF000000) else Color(0xFF000000) } else { if (weftMoreContrast) Color(0xFF000000) else Color(0xFFFFFFFF) }
     /** Cards and rows */
     @get:Composable
     val surfaceRaised: Color
-        get() = if (weftIsDark()) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)
+        get() = if (weftIsDark()) { if (weftMoreContrast) Color(0xFF1C1C1E) else Color(0xFF1C1C1E) } else { if (weftMoreContrast) Color(0xFFFFFFFF) else Color(0xFFF2F2F7) }
     @get:Composable
     val unread: Color
         get() = if (weftIsDark()) Color(0xFF0A84FF) else Color(0xFF0A84FF)

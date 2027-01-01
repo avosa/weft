@@ -103,8 +103,8 @@ layer was forgotten. `examples/tokens` is a working set.
 A layer with `theme = "light-contrast"` or `"dark-contrast"` gives a colour the form a reader who
 asked for more contrast is shown; a colour with none keeps its base. SwiftUI reads the setting
 with the appearance and follows it live; the web takes it under `prefers-contrast: more` through
-the same doors the appearance comes through; Compose has no such setting to read and draws the
-base forms.
+the same doors the appearance comes through; Compose reads the device's own high-contrast setting
+where the colour is read, so a change takes on the next drawing.
 
 ## Targets and languages are open
 

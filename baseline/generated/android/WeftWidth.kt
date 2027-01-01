@@ -105,6 +105,17 @@ val weftStillPreferred: Boolean
             1f,
         ) == 0f
     }
+/**
+ * Whether the person using this device asked for more contrast between what is written and what
+ * it is written on. Android keeps it as a secure setting rather than a configuration the layout
+ * is given, which is why it is read rather than observed; a change takes on the next drawing,
+ * as it does for every other setting read here.
+ */
+val weftMoreContrast: Boolean
+    @Composable get() {
+        val resolver = LocalContext.current.contentResolver
+        return Settings.Secure.getInt(resolver, "high_text_contrast_enabled", 0) == 1
+    }
 
 /**
  * The curves every Weft target draws: the cubic béziers CSS and SwiftUI call ease-in-out and

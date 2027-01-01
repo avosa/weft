@@ -219,9 +219,23 @@ fn colors(w: &mut Writer, set: &TokenSet) {
             for token in &names {
                 member(w, set, token, "Color", Some("@Composable"), &|class| {
                     let (light, dark) = emit::color_pair(set, token, class)?;
+                    // A colour given higher-contrast forms carries them, and the device's own
+                    // setting picks between the two. A colour given none keeps what it has.
+                    let (light_more, dark_more) = emit::color_contrast(set, token, class);
+                    let Some(light_more) = light_more.or(dark_more.map(|_| light)) else {
+                        return Some(format!(
+                            "if (weftIsDark()) {} else {}",
+                            kotlin_color(dark),
+                            kotlin_color(light)
+                        ));
+                    };
+                    let dark_more = dark_more.unwrap_or(dark);
                     Some(format!(
-                        "if (weftIsDark()) {} else {}",
+                        "if (weftIsDark()) {{ if (weftMoreContrast) {} else {} }} else {{ if \
+                         (weftMoreContrast) {} else {} }}",
+                        kotlin_color(dark_more),
                         kotlin_color(dark),
+                        kotlin_color(light_more),
                         kotlin_color(light)
                     ))
                 });
@@ -416,6 +430,7 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     safe_area(&mut w);
     w.blank();
     still_preferred(&mut w);
+    more_contrast(&mut w);
     w.blank();
     ease(&mut w);
     w.blank();
@@ -468,6 +483,30 @@ fn ease(w: &mut Writer) {
             w.line("val seconds = millis.coerceAtLeast(1) / 1000f");
             w.line("return spring(dampingRatio = 0.58f, stiffness = (2f * PI.toFloat() / seconds).pow(2))");
         });
+    });
+}
+
+/// Whether the person using the device asked for more contrast between a word and its ground.
+fn more_contrast(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "Whether the person using this device asked for more contrast between what is written \
+         and what it is written on. Android keeps it as a secure setting rather than a \
+         configuration the layout is given, which is why it is read rather than observed; a \
+         change takes on the next drawing, as it does for every other setting read here.",
+    );
+    w.line("val weftMoreContrast: Boolean");
+    w.indented(|w| {
+        w.line("@Composable get() {");
+        w.indented(|w| {
+            w.line("val resolver = LocalContext.current.contentResolver");
+            w.line(
+                "return Settings.Secure.getInt(resolver, \"high_text_contrast_enabled\", 0) == 1",
+            );
+        });
+        w.line("}");
     });
 }
 

@@ -24,6 +24,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **More contrast reaches Android too.** A colour given a higher-contrast form is drawn in it
+  when the reader has asked for more contrast, on all three targets now: Android keeps the
+  setting as a secure one rather than a configuration, so it is read where the colour is, and a
+  change takes on the next drawing. A colour given no such form keeps what it has.
 - **The browser draws no control of its own.** A generated control turns the user agent's own
   button off, so it wears the contract's shape on every browser rather than grey and rounded on
   one and square on another under the very tokens that said what it should look like. The styling
