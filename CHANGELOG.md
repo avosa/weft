@@ -7,6 +7,9 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A share of nought along a Compose row no longer throws.** A `width-share` along a row is a
+  weight on Compose, and Compose refuses a weight of nought where SwiftUI and the web draw a
+  stretch of no width; the weight now floors a hair above nought, which is nothing to the eye.
 - **A stack holding a spacer fills along its own axis on the web.** A spacer is greedy on SwiftUI
   and Compose, so a row with a title, a spacer and a close puts the close at the far edge; the
   browser's flex item hugged unless told, and the close sat beside the title. The emitter now

@@ -1094,9 +1094,12 @@ impl View<'_> {
                 // Along the stack the weight moves to its new value rather than jumping, the
                 // way the browser transitions a flex and SwiftUI eases a layout. Half a second
                 // is Weft's own, since a project's durations are its own to name.
+                // Compose refuses a weight of nought, and a share of nought is a stretch the design
+                // draws at no width (a side on no points against one on four thousand), so the
+                // weight floors a hair above it: the stretch is still nothing to the eye.
                 let written = if along {
                     format!(
-                        ".weight(animateFloatAsState({}, tween(500), label = \"share\").value)",
+                        ".weight(maxOf(1e-4f, animateFloatAsState({}, tween(500), label = \"share\").value))",
                         self.fraction(share)
                     )
                 } else {
