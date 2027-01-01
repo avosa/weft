@@ -79,12 +79,6 @@
     --weft-color-surface: #000000;
     --weft-color-surfaceRaised: #ffffff;
   }
-  [data-weft-theme='dark'] {
-  }
-}
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root:not([data-weft-theme='light']) {
-  }
 }
 
 @container (min-width: 600px) {
