@@ -35,7 +35,7 @@ fun Banded(
         Row(
             modifier = Modifier
                 .background(WeftColor.ink)
-                .weight(animateFloatAsState((share).toFloat(), tween(500), label = "share").value)
+                .weight(maxOf(1e-4f, animateFloatAsState((share).toFloat(), tween(500), label = "share").value))
                 .height(8.dp),
             horizontalArrangement = Arrangement.spacedBy(WeftSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
@@ -45,7 +45,7 @@ fun Banded(
         Row(
             modifier = Modifier
                 .background(WeftColor.border)
-                .weight(animateFloatAsState((1.0 - share).toFloat(), tween(500), label = "share").value)
+                .weight(maxOf(1e-4f, animateFloatAsState((1.0 - share).toFloat(), tween(500), label = "share").value))
                 .height(8.dp),
             horizontalArrangement = Arrangement.spacedBy(WeftSpace.xs),
             verticalAlignment = Alignment.CenterVertically,
