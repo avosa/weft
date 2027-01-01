@@ -488,9 +488,10 @@ impl View<'_> {
         Ok(())
     }
 
-    /// `.weftMotion(duration, value:)`: how long a change takes, and what changing starts it.
+    /// `.weftMotion(duration, value:, curve:)`: how long a change takes, what changing starts it,
+    /// and the curve it follows where the design names one.
     fn motion(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
-        for (at, name) in ["motion", "motion-value"].into_iter().enumerate() {
+        for (at, name) in ["motion", "motion-value", "curve"].into_iter().enumerate() {
             let Some(argument) = modifier.arguments.get(at) else {
                 continue;
             };

@@ -264,8 +264,13 @@ impl View<'_> {
             let moved = element
                 .attribute("motion-value")
                 .map_or_else(|| "Unit".to_owned(), |value| self.value(value));
+            // A curve a design names is the one the change follows; without one a change eases
+            // in and out, as it does on every target.
+            let eased = element
+                .attribute("curve")
+                .map_or_else(|| "WeftEase.inOut".to_owned(), |curve| self.value(curve));
             let spec = format!(
-                "tween(({}).toInt(), easing = WeftEase.inOut)",
+                "tween(({}).toInt(), easing = {eased})",
                 self.value(duration)
             );
             let between = format!("fadeIn({spec}) togetherWith fadeOut({spec})");

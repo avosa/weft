@@ -41,8 +41,80 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
     durations(&mut w, set);
     typography(&mut w, set);
     gradients(&mut w, set);
+    curves(&mut w, set);
 
     w.finish()
+}
+
+/// The curves a design names, each as the four numbers of its bézier.
+fn curves(w: &mut Writer, set: &TokenSet) {
+    let names: Vec<_> = set.in_group(TokenKind::Curve).cloned().collect();
+    if names.is_empty() {
+        return;
+    }
+    bezier(w);
+    w.block(
+        format!("public enum {} {{", TokenNames::group(TokenKind::Curve)),
+        "}",
+        |w| {
+            for token in &names {
+                member(w, set, token, "WeftBezier", &|class| match set.get(
+                    token,
+                    class,
+                    Theme::Light,
+                ) {
+                    Some(tokens::TokenValue::Curve { points }) => Some(format!(
+                        "WeftBezier({}, {}, {}, {})",
+                        number(points[0]),
+                        number(points[1]),
+                        number(points[2]),
+                        number(points[3])
+                    )),
+                    _ => None,
+                });
+            }
+        },
+    );
+    w.blank();
+}
+
+/// The four numbers of a curve, and the animation they make at a length of time.
+fn bezier(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "A curve a design names, as the two control points of a cubic bézier. The same four \
+         numbers reach Compose as an easing and the browser as `cubic-bezier`, so a change \
+         follows one curve on every target.",
+    );
+    w.block("public struct WeftBezier: Sendable {", "}", |w| {
+        w.line("public let x1: Double");
+        w.line("public let y1: Double");
+        w.line("public let x2: Double");
+        w.line("public let y2: Double");
+        w.blank();
+        w.block(
+            "public init(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {",
+            "}",
+            |w| {
+                for name in ["x1", "y1", "x2", "y2"] {
+                    w.line(format!("self.{name} = {name}"));
+                }
+            },
+        );
+        w.blank();
+        w.comment(
+            "/// ",
+            "This curve over a length of time, which is the seconds a duration token carries.",
+        );
+        w.block(
+            "public func over(_ seconds: Double) -> Animation {",
+            "}",
+            |w| {
+                w.line(".timingCurve(x1, y1, x2, y2, duration: seconds)");
+            },
+        );
+    });
+    w.blank();
 }
 
 /// A name for each token kind a prop can be declared as. A measurement and a fill are a

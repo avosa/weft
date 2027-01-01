@@ -205,6 +205,14 @@ fn literal(
         tokens::TokenValue::Duration { milliseconds } => {
             format!("{}ms", number(*milliseconds))
         }
+        // The curve a change follows, as CSS names one.
+        tokens::TokenValue::Curve { points } => format!(
+            "cubic-bezier({}, {}, {}, {})",
+            number(points[0]),
+            number(points[1]),
+            number(points[2]),
+            number(points[3])
+        ),
         tokens::TokenValue::Typography { typography } => {
             // The shorthand, so one property carries a whole style.
             let family = if typography.families.is_empty() {

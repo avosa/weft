@@ -278,6 +278,11 @@ pub enum TokenValue {
         #[serde(flatten)]
         gradient: Box<Gradient>,
     },
+    /// The curve a change follows, as the four numbers of a cubic bézier.
+    Curve {
+        /// The two control points, in the order a bézier is written: x1, y1, x2, y2.
+        points: [f64; 4],
+    },
 }
 
 impl TokenValue {
@@ -290,6 +295,7 @@ impl TokenValue {
             Self::Duration { .. } => TokenKind::Duration,
             Self::Number { .. } => TokenKind::Number,
             Self::Gradient { .. } => TokenKind::Gradient,
+            Self::Curve { .. } => TokenKind::Curve,
         }
     }
 

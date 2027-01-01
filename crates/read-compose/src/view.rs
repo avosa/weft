@@ -433,12 +433,20 @@ impl View<'_> {
                     value: self.responsive(*argument)?,
                     span: node.span(),
                 }),
-                // How long it takes is stated in the spec, as the one value inside the tween.
+                // How long it takes is stated in the spec, as the one value inside the tween,
+                // and the curve it follows is the easing beside it.
                 "transitionSpec" => {
                     if let Some(duration) = self.tween_duration(value, *argument)? {
                         element.attributes.push(Attribute {
                             name: "motion".to_owned(),
                             value: Responsive::uniform(duration),
+                            span: node.span(),
+                        });
+                    }
+                    if let Some(curve) = tween_curve(value) {
+                        element.attributes.push(Attribute {
+                            name: "curve".to_owned(),
+                            value: Responsive::uniform(curve),
                             span: node.span(),
                         });
                     }
@@ -457,7 +465,8 @@ impl View<'_> {
         let Some(written) = inside_tween(spec) else {
             return Ok(None);
         };
-        if let Some(token) = token_named(written) {
+        // How long it takes is the tween's first argument; the curve beside it is read apart.
+        if let Some(token) = token_named(first_argument(written)) {
             return Ok(Some(token));
         }
         // The spec is one argument's text, so the expression inside it is found by reading the
@@ -1931,6 +1940,31 @@ fn unwrapped(written: &str) -> &str {
 }
 
 /// A design token written as `WeftDuration.settle`, where that is the whole of it.
+/// The first of a call's arguments, where a call carries more than one.
+fn first_argument(written: &str) -> &str {
+    let mut depth = 0usize;
+    for (at, held) in written.char_indices() {
+        match held {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => return written[..at].trim(),
+            _ => {}
+        }
+    }
+    written.trim()
+}
+
+/// The curve a tween follows, where it names one of the design's own: `easing = WeftCurve.brisk`.
+/// The one set every target carries (`WeftEase`) is not a token, so it reads as no curve at all
+/// and every target writes its own name for it.
+fn tween_curve(spec: &str) -> Option<Value> {
+    let inside = inside_tween(spec)?;
+    let at = inside.find("easing")?;
+    let written = inside[at..].split_once('=')?.1;
+    let named = written.split([',', ')']).next()?.trim();
+    token_named(named)
+}
+
 fn token_named(written: &str) -> Option<Value> {
     let (group, name) = written.split_once('.')?;
     if name.contains(['.', ' ', '(']) {

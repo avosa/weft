@@ -26,6 +26,8 @@ pub enum TokenKind {
     Number,
     /// A fill that runs between colours.
     Gradient,
+    /// The curve a change follows, as the four numbers of a cubic bézier.
+    Curve,
 }
 
 impl TokenKind {
@@ -44,6 +46,7 @@ impl TokenKind {
             Self::Duration => "Duration",
             Self::Number => "number",
             Self::Gradient => "Gradient",
+            Self::Curve => "Curve",
         }
     }
 
@@ -62,6 +65,7 @@ impl TokenKind {
             Self::Radius => "WeftCorner",
             Self::Duration => "WeftSeconds",
             Self::Gradient => "WeftFill",
+            Self::Curve => "WeftBezier",
             Self::Number => "Double",
         }
     }
@@ -75,6 +79,7 @@ impl TokenKind {
             Self::Radius => "WeftCorner",
             Self::Duration => "WeftMillis",
             Self::Gradient => "WeftFill",
+            Self::Curve => "Easing",
             Self::Number => "Double",
         }
     }
@@ -89,13 +94,14 @@ impl TokenKind {
             Self::Color => Some("androidx.compose.ui.graphics.Color"),
             Self::Typography => Some("androidx.compose.ui.text.TextStyle"),
             Self::Dimension => Some("androidx.compose.ui.unit.Dp"),
+            Self::Curve => Some("androidx.compose.animation.core.Easing"),
             // A corner, a length of time and a fill are Weft's own, written beside the component.
             Self::Radius | Self::Duration | Self::Gradient | Self::Number => None,
         }
     }
 
     /// Every group, in the order documentation lists them.
-    pub const ALL: [TokenKind; 7] = [
+    pub const ALL: [TokenKind; 8] = [
         TokenKind::Color,
         TokenKind::Dimension,
         TokenKind::Typography,
@@ -103,6 +109,7 @@ impl TokenKind {
         TokenKind::Duration,
         TokenKind::Number,
         TokenKind::Gradient,
+        TokenKind::Curve,
     ];
 
     /// The prefix a token of this group is written with, such as `space` in `space.md`.
@@ -115,6 +122,7 @@ impl TokenKind {
             Self::Duration => "duration",
             Self::Number => "number",
             Self::Gradient => "gradient",
+            Self::Curve => "curve",
         }
     }
 
@@ -127,6 +135,7 @@ impl TokenKind {
             Self::Duration => "duration",
             Self::Number => "number",
             Self::Gradient => "gradient",
+            Self::Curve => "cubicBezier",
         }
     }
 

@@ -36,7 +36,9 @@ pub fn declarations(set: &TokenSet, adapters: &[String], components: &[String]) 
          /** A text style from the design tokens. */\n  \
          type WeftType = { readonly weft: 'type' }\n  \
          /** A corner radius from the design tokens. */\n  \
-         type WeftRadius = number\n\n",
+         type WeftRadius = number\n  \
+         /** The curve a change follows, from the design tokens. */\n  \
+         type WeftCurve = { readonly weft: 'curve' }\n\n",
     );
     for (group, name, ty) in [
         (TokenKind::Color, "color", "Colour"),
@@ -46,6 +48,7 @@ pub fn declarations(set: &TokenSet, adapters: &[String], components: &[String]) 
         (TokenKind::Duration, "duration", "WeftSeconds"),
         (TokenKind::Typography, "type", "WeftType"),
         (TokenKind::Number, "number", "number"),
+        (TokenKind::Curve, "curve", "WeftCurve"),
     ] {
         let mut names: Vec<&str> = set
             .in_group(group)

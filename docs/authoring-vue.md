@@ -50,6 +50,9 @@ type. Data loading, navigation and business logic stay in a native view model.
 
 ## The template
 
+A `:curve="curve.brisk"` beside a `:motion` says which curve the change follows; without one it
+eases in and out.
+
 Primitives: `VStack`, `HStack`, `ZStack`, `Text`, `Image`, `Button`, `List`, `Grid`, `Spacer`,
 `Scroll`, `Divider`, `Progress`, `Flow`. A `Flow` is a row whose children wrap at its edge, with
 one `spacing` between them along both axes. A `Grid` takes a `columns` count and lays its children out in that
