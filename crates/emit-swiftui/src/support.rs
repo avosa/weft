@@ -824,13 +824,16 @@ fn typed(w: &mut Writer) {
     w.block("private struct WeftTyped: ViewModifier {", "}", |w| {
         w.line("let style: WeftTextStyle");
         w.line("@Environment(\\.dynamicTypeSize) private var typeSize");
+        // A reader who asked for bold text asked for every word, and a weight written by name
+        // ignores the setting the way a size written in points ignored Dynamic Type.
+        w.line("@Environment(\\.legibilityWeight) private var legibility");
         w.blank();
         w.block("func body(content: Content) -> some View {", "}", |w| {
             w.line("let size = style.scaledSize");
             w.line("let scale = style.size > 0 ? size / style.size : 1");
             w.line("content");
             w.indented(|w| {
-                w.line(".font(style.font(at: size))");
+                w.line(".font(style.font(at: size, bolder: legibility == .bold))");
                 w.line(".tracking((style.tracking ?? 0) * scale)");
                 w.line(".lineSpacing(((style.lineHeight ?? style.size) - style.size) * scale)");
             });
@@ -847,12 +850,40 @@ fn fonts(w: &mut Writer) {
          type setting: a font asked for by points alone never follows Dynamic Type, so the \
          points are scaled the way the body style is before the font is made.",
     );
-    w.block("public func font(at size: CGFloat) -> Font {", "}", |w| {
-        w.line("if let family {");
-        w.indented(|w| w.line("return .custom(family, size: size).weight(weight)"));
-        w.line("}");
-        w.line("return .system(size: size, weight: weight)");
-    });
+    w.block(
+        "public func font(at size: CGFloat, bolder: Bool = false) -> Font {",
+        "}",
+        |w| {
+            w.line("let asked = bolder ? WeftTextStyle.bolder(weight) : weight");
+            w.line("if let family {");
+            w.indented(|w| w.line("return .custom(family, size: size).weight(asked)"));
+            w.line("}");
+            w.line("return .system(size: size, weight: asked)");
+        },
+    );
+    w.blank();
+    w.comment(
+        "/// ",
+        "One step heavier, for a reader who asked for bold text: every weight moves up the scale \
+         rather than to black, so the difference a design draws between a name and the line under \
+         it survives the setting.",
+    );
+    w.block(
+        "static func bolder(_ weight: Font.Weight) -> Font.Weight {",
+        "}",
+        |w| {
+            w.block("switch weight {", "}", |w| {
+                w.line("case .ultraLight: return .light");
+                w.line("case .thin: return .regular");
+                w.line("case .light: return .medium");
+                w.line("case .regular: return .semibold");
+                w.line("case .medium: return .semibold");
+                w.line("case .semibold: return .bold");
+                w.line("case .bold: return .heavy");
+                w.line("default: return .black");
+            });
+        },
+    );
     w.blank();
     w.comment(
         "/// ",

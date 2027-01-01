@@ -7,6 +7,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **Bold text reaches every word on iOS.** A weight written by name ignored the reader's Bold
+  Text setting the way a size in points ignored Dynamic Type; every weight now moves one step up
+  the scale when it is asked for, so the difference a design draws between a name and the line
+  under it survives the setting. Compose applies the same adjustment itself when it resolves a
+  font; a browser has no such setting.
 - **Text follows the reader's type setting on every target.** SwiftUI's `Font.system(size:)`
   never followed Dynamic Type, so every word Weft drew on iOS ignored the size a person chose;
   a style's points are now scaled the way the body style is, and re-read when the setting

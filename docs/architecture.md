@@ -228,6 +228,9 @@ baseline for every target and refuses a leak by line.
   settles like SwiftUI's spring at a damping fraction of 0.58; the web solves the same curves in
   script and Compose carries them as `WeftEase`. An eased change is ease-in-out and a moving share
   ease-out everywhere.
+- **Bold text is followed where a platform has it.** A reader who asked for bold text gets every
+  weight one step up the scale on iOS, which Compose does itself when it resolves a font. A
+  browser has no such setting, which is the one deliberate difference here.
 - **Type follows the reader's setting.** A style's size is scaled by Dynamic Type on SwiftUI
   (body for body), is `sp` on Compose, and is `rem` on the web, so the text size a person chose
   on their device or in their browser reaches every word; a font asked for by points alone on
