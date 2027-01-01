@@ -351,6 +351,12 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
         "androidx.compose.foundation.layout.WindowInsets",
         "androidx.compose.foundation.layout.asPaddingValues",
         "androidx.compose.foundation.layout.safeDrawing",
+        "androidx.compose.animation.core.CubicBezierEasing",
+        "androidx.compose.animation.core.Easing",
+        "androidx.compose.animation.core.SpringSpec",
+        "androidx.compose.animation.core.spring",
+        "kotlin.math.PI",
+        "kotlin.math.pow",
         "android.provider.Settings",
         "androidx.compose.runtime.Composable",
         "androidx.compose.ui.platform.LocalConfiguration",
@@ -370,7 +376,32 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     safe_area(&mut w);
     w.blank();
     still_preferred(&mut w);
+    w.blank();
+    ease(&mut w);
     w.finish()
+}
+
+/// The curves every target draws, so a turn eases the same on a phone of either kind and in a
+/// browser: ease-in-out and ease-out as the same cubic béziers CSS and `SwiftUI` name, and the
+/// spring `SwiftUI` settles a once-turn with, its response the turn's length.
+fn ease(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "The curves every Weft target draws: the cubic béziers CSS and SwiftUI call ease-in-out \
+         and ease-out, and the spring a turn that goes once settles with.",
+    );
+    w.block("object WeftEase {", "}", |w| {
+        w.line("val inOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)");
+        w.line("val out: Easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)");
+        w.blank();
+        w.line("/** A spring with a damping fraction of 0.58 whose response is `millis`. */");
+        w.block("fun settle(millis: Int): SpringSpec<Float> {", "}", |w| {
+            w.line("val seconds = millis.coerceAtLeast(1) / 1000f");
+            w.line("return spring(dampingRatio = 0.58f, stiffness = (2f * PI.toFloat() / seconds).pow(2))");
+        });
+    });
 }
 
 /// Whether the person using the device asked for less movement. Weft carries motion, so it

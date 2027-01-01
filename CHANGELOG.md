@@ -7,6 +7,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Changed
 
+- **One curve per turn on every target.** A turn that goes once settles like SwiftUI's spring
+  on Compose and the web too; one that comes back eases in and out on the bézier CSS and SwiftUI
+  both call ease-in-out; one that goes round is even. An eased change is ease-in-out and a moving
+  share ease-out on every target, where Compose drew its own fast-out-slow-in and the web its
+  default ease.
 - **A spacing, padding, radius, colour or duration is a token, never a literal.** A number or a
   hex value written in one of those positions is refused with `E0406`, and the message names the
   token that holds the same value where one exists. A width or a height may stay a number: a

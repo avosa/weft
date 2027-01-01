@@ -4,10 +4,11 @@
 
 package weft.generated
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.tooling.preview.Preview
@@ -22,11 +23,14 @@ fun Arriving(
     said: String,
     modifier: Modifier = Modifier,
 ) {
-    val landed = animateFloatAsState(
-        targetValue = if (weftStillPreferred) 0f else 1f,
-        animationSpec = tween((WeftDuration.quick).toInt()),
-        label = "turn",
-    ).value.toDouble()
+    val landedBeat = remember { Animatable(0f) }
+    val landedStill = weftStillPreferred
+    LaunchedEffect(Unit) {
+        if (!landedStill) {
+            landedBeat.animateTo(1f, WeftEase.settle((WeftDuration.quick).toInt()))
+        }
+    }
+    val landed = landedBeat.value.toDouble()
 
     Text(
         said,

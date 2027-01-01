@@ -22,7 +22,7 @@ fun Moved(
     chosen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedContent(modifier = modifier, targetState = chosen, transitionSpec = { fadeIn(tween((WeftDuration.liquid).toInt())) togetherWith fadeOut(tween((WeftDuration.liquid).toInt())) }, label = "motion") { _ ->
+    AnimatedContent(modifier = modifier, targetState = chosen, transitionSpec = { fadeIn(tween((WeftDuration.liquid).toInt(), easing = WeftEase.inOut)) togetherWith fadeOut(tween((WeftDuration.liquid).toInt(), easing = WeftEase.inOut)) }, label = "motion") { _ ->
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 said,

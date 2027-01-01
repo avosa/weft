@@ -276,7 +276,9 @@ impl Compose {
         w.block(format!("LaunchedEffect({said}) {{"), "}", |w| {
             w.block(format!("if ({said} && !{was} && !{still}) {{"), "}", |w| {
                 w.line(format!("{beat}.snapTo(0f)"));
-                w.line(format!("{beat}.animateTo(1f, tween(({span}).toInt()))"));
+                w.line(format!(
+                    "{beat}.animateTo(1f, WeftEase.settle(({span}).toInt()))"
+                ));
             });
             w.line(format!("{was} = {said}"));
         });
@@ -311,26 +313,30 @@ impl Compose {
                     Self::beat_on(w, &state.name, &expr::write(on), &span);
                     continue;
                 }
+                // A turn that goes once settles like a spring, the curve SwiftUI draws for it; a
+                // wait before it is a delay in the same effect, since a spring takes no delay.
                 if *turning == ir::Turning::Once {
-                    w.line(format!("val {} = animateFloatAsState(", state.name));
-                    w.indented(|w| {
-                        w.line("targetValue = if (weftStillPreferred) 0f else 1f,");
-                        w.line(match &waited {
-                            Some(after) => format!(
-                                "animationSpec = tween(({span}).toInt(), delayMillis = \
-                                 ({after}).toInt()),"
-                            ),
-                            None => format!("animationSpec = tween(({span}).toInt()),"),
+                    let beat = format!("{}Beat", state.name);
+                    let still = format!("{}Still", state.name);
+                    w.line(format!("val {beat} = remember {{ Animatable(0f) }}"));
+                    w.line(format!("val {still} = weftStillPreferred"));
+                    w.block("LaunchedEffect(Unit) {", "}", |w| {
+                        w.block(format!("if (!{still}) {{"), "}", |w| {
+                            if let Some(after) = &waited {
+                                w.line(format!("delay(({after}).toLong())"));
+                            }
+                            w.line(format!(
+                                "{beat}.animateTo(1f, WeftEase.settle(({span}).toInt()))"
+                            ));
                         });
-                        w.line("label = \"turn\",");
                     });
-                    w.line(").value.toDouble()");
+                    w.line(format!("val {} = {beat}.value.toDouble()", state.name));
                     continue;
                 }
-                let mode = if *turning == ir::Turning::Back {
-                    "Reverse"
+                let (mode, easing) = if *turning == ir::Turning::Back {
+                    ("Reverse", "WeftEase.inOut")
                 } else {
-                    "Restart"
+                    ("Restart", "LinearEasing")
                 };
                 w.line(format!(
                     "val {} = if (weftStillPreferred) 0.0 else",
@@ -343,12 +349,13 @@ impl Compose {
                         w.line("targetValue = 1f,");
                         w.line(match &waited {
                             Some(after) => format!(
-                                "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
-                                 RepeatMode.{mode}, StartOffset(({after}).toInt())),"
+                                "animationSpec = infiniteRepeatable(tween(({span}).toInt(), \
+                                 easing = {easing}), RepeatMode.{mode}, \
+                                 StartOffset(({after}).toInt())),"
                             ),
                             None => format!(
-                                "animationSpec = infiniteRepeatable(tween(({span}).toInt()), \
-                                 RepeatMode.{mode}),"
+                                "animationSpec = infiniteRepeatable(tween(({span}).toInt(), \
+                                 easing = {easing}), RepeatMode.{mode}),"
                             ),
                         });
                         w.line("label = \"turn\",");
@@ -748,16 +755,39 @@ fn turning_imports(component: &Component) -> Vec<&'static str> {
     let mut out = Vec::new();
     if waits {
         out.push("androidx.compose.animation.core.Animatable");
-        out.push("androidx.compose.animation.core.tween");
         out.push("androidx.compose.runtime.LaunchedEffect");
         out.push("androidx.compose.runtime.getValue");
         out.push("androidx.compose.runtime.mutableStateOf");
         out.push("androidx.compose.runtime.remember");
         out.push("androidx.compose.runtime.setValue");
     }
-    if ways.contains(&ir::Turning::Once) {
-        out.push("androidx.compose.animation.core.animateFloatAsState");
-        out.push("androidx.compose.animation.core.tween");
+    let once_plain = component.state.iter().any(|state| {
+        matches!(
+            &state.initial,
+            ir::Expr::Turn {
+                turning: ir::Turning::Once,
+                on: None,
+                ..
+            }
+        )
+    });
+    if once_plain {
+        out.push("androidx.compose.animation.core.Animatable");
+        out.push("androidx.compose.runtime.LaunchedEffect");
+        out.push("androidx.compose.runtime.remember");
+    }
+    let once_waits = component.state.iter().any(|state| {
+        matches!(
+            &state.initial,
+            ir::Expr::Turn { turning: ir::Turning::Once, on: None, after, share, .. }
+                if after.is_some() || share.is_some()
+        )
+    });
+    if once_waits {
+        out.push("kotlinx.coroutines.delay");
+    }
+    if ways.contains(&ir::Turning::Over) {
+        out.push("androidx.compose.animation.core.LinearEasing");
     }
     if ways.iter().any(|way| *way != ir::Turning::Once) {
         out.push("androidx.compose.animation.core.RepeatMode");

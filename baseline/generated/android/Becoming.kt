@@ -5,8 +5,6 @@
 package weft.generated
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +35,7 @@ fun Becoming(
     LaunchedEffect(over) {
         if (over && !poppedWas && !poppedStill) {
             poppedBeat.snapTo(0f)
-            poppedBeat.animateTo(1f, tween((WeftDuration.quick).toInt()))
+            poppedBeat.animateTo(1f, WeftEase.settle((WeftDuration.quick).toInt()))
         }
         poppedWas = over
     }

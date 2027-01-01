@@ -8,6 +8,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
+import kotlin.math.PI
+import kotlin.math.pow
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
@@ -98,3 +104,18 @@ val weftStillPreferred: Boolean
             1f,
         ) == 0f
     }
+
+/**
+ * The curves every Weft target draws: the cubic béziers CSS and SwiftUI call ease-in-out and
+ * ease-out, and the spring a turn that goes once settles with.
+ */
+object WeftEase {
+    val inOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+    val out: Easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+
+    /** A spring with a damping fraction of 0.58 whose response is `millis`. */
+    fun settle(millis: Int): SpringSpec<Float> {
+        val seconds = millis.coerceAtLeast(1) / 1000f
+        return spring(dampingRatio = 0.58f, stiffness = (2f * PI.toFloat() / seconds).pow(2))
+    }
+}

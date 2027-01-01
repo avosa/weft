@@ -199,6 +199,11 @@ baseline for every target and refuses a leak by line.
 - **No literal.** A spacing, padding, radius, colour or duration written as a number or a hex
   value is refused at build (`E0406`); a colour that the dark layer never names is refused too
   (`E0405`).
+- **One curve per turn on every target.** A turn that goes round is even, one that comes back
+  eases in and out on the cubic bézier CSS and SwiftUI both call ease-in-out, one that goes once
+  settles like SwiftUI's spring at a damping fraction of 0.58; the web solves the same curves in
+  script and Compose carries them as `WeftEase`. An eased change is ease-in-out and a moving share
+  ease-out everywhere.
 - **The type family is the token's.** A typography token that names no family draws the
   platform's own face on every target, which is the one deliberate native difference; one that
   names a family is drawn in it everywhere.

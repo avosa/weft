@@ -801,7 +801,7 @@ impl Template<'_> {
             vec![
                 format!("'flex': `${{{}}} 1 0%`", self.value(attribute)),
                 format!("'min-{axis}': '0'"),
-                "'transition': 'flex-grow 0.5s'".to_owned(),
+                "'transition': 'flex-grow 0.5s ease-out'".to_owned(),
             ]
         } else {
             vec![format!("'{axis}': `${{{} * 100}}%`", self.value(attribute))]
@@ -1203,9 +1203,12 @@ impl Template<'_> {
         let held = self.length(attribute);
         if held.starts_with('\'') && held.ends_with('\'') && !held[1..held.len() - 1].contains('\'')
         {
-            return format!("'transition': 'all {} ease'", held.trim_matches('\''));
+            return format!(
+                "'transition': 'all {} ease-in-out'",
+                held.trim_matches('\'')
+            );
         }
-        format!("'transition': `all ${{{held}}} ease`")
+        format!("'transition': `all ${{{held}}} ease-in-out`")
     }
 
     /// How far apart a paragraph's lines sit, or its letters, as the one CSS property each is.

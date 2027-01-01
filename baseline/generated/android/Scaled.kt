@@ -31,7 +31,7 @@ fun Scaled(
         rememberInfiniteTransition(label = "turn").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween((WeftDuration.settle).toInt()), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween((WeftDuration.settle).toInt(), easing = WeftEase.inOut), RepeatMode.Reverse),
             label = "turn",
         ).value.toDouble()
 

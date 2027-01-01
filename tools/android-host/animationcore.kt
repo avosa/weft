@@ -3,10 +3,30 @@
 package androidx.compose.animation.core
 
 /** How a change moves over time. The host needs its name and nothing behind it. */
-class FiniteAnimationSpec<T>
+open class FiniteAnimationSpec<T>
 
-fun <T> tween(durationMillis: Int = 0, delayMillis: Int = 0): FiniteAnimationSpec<T> =
-    FiniteAnimationSpec()
+/** The shape of a change over its length, a fraction in to a fraction out. */
+fun interface Easing {
+    fun transform(fraction: Float): Float
+}
+
+/** A cubic bézier by its two control points, the curve CSS and SwiftUI name the same way. */
+class CubicBezierEasing(a: Float, b: Float, c: Float, d: Float) : Easing {
+    override fun transform(fraction: Float): Float = fraction
+}
+
+val LinearEasing: Easing = Easing { it }
+
+fun <T> tween(
+    durationMillis: Int = 0,
+    delayMillis: Int = 0,
+    easing: Easing = LinearEasing,
+): FiniteAnimationSpec<T> = FiniteAnimationSpec()
+
+/** A spring settling at its target, which is what a turn that goes once is made of. */
+class SpringSpec<T> : FiniteAnimationSpec<T>()
+
+fun <T> spring(dampingRatio: Float = 1f, stiffness: Float = 1500f): SpringSpec<T> = SpringSpec()
 
 /** How a change repeats. Weft writes one that restarts rather than reversing. */
 enum class RepeatMode { Restart, Reverse }
