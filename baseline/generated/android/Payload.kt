@@ -6,8 +6,11 @@ package weft.generated
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,11 +46,14 @@ fun Payload(
             run {
                 val pressSource = remember { MutableInteractionSource() }
                 val pressed by pressSource.collectIsPressedAsState()
+                val focused by pressSource.collectIsFocusedAsState()
             Box(
                 modifier = Modifier
                     .semantics { contentDescription = "Leave and clear" }
                     .clickable(interactionSource = pressSource, indication = null, onClick = { onLeave(true) })
-                    .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
+                    .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value)
+                    .focusable(interactionSource = pressSource)
+                    .then(if (focused) Modifier.border(2.dp, WeftFocus.ring) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Leave and clear", style = WeftType.body, color = WeftColor.accent)
@@ -56,11 +62,14 @@ fun Payload(
             run {
                 val pressSource = remember { MutableInteractionSource() }
                 val pressed by pressSource.collectIsPressedAsState()
+                val focused by pressSource.collectIsFocusedAsState()
             Box(
                 modifier = Modifier
                     .semantics { contentDescription = "Leave" }
                     .clickable(interactionSource = pressSource, indication = null, onClick = { onLeave(false) })
-                    .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
+                    .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value)
+                    .focusable(interactionSource = pressSource)
+                    .then(if (focused) Modifier.border(2.dp, WeftFocus.ring) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Leave", style = WeftType.body, color = WeftColor.inkMuted)

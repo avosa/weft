@@ -19,6 +19,9 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A focused control wears a ring on Compose too.** A keyboard or a remote reaching a control
+  lights a two-point accent ring, the one the web's `:focus-visible` draws and SwiftUI draws
+  itself; Compose showed nothing, since its default indication is left off.
 - **The chosen one says so on every target.** `a11y-selected` bound to a state (`.isSelected`
   under a condition in Swift, `selected = on` in a Compose semantics block) reaches a screen
   reader as selected on SwiftUI and Compose and as pressed or selected on the web.

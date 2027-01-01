@@ -352,6 +352,7 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
         "androidx.compose.foundation.layout.asPaddingValues",
         "androidx.compose.foundation.layout.safeDrawing",
         "androidx.compose.animation.core.CubicBezierEasing",
+        "androidx.compose.ui.graphics.Color",
         "androidx.compose.animation.core.Easing",
         "androidx.compose.animation.core.SpringSpec",
         "androidx.compose.animation.core.spring",
@@ -378,7 +379,30 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     still_preferred(&mut w);
     w.blank();
     ease(&mut w);
+    w.blank();
+    focus(&mut w, context.tokens);
     w.finish()
+}
+
+/// The ring a control wears while a keyboard or a remote has it, the same accent the web's
+/// focus ring takes; a project with no accent token draws none, as the web falls back to the
+/// text's own colour.
+fn focus(w: &mut Writer, tokens: &tokens::TokenSet) {
+    let accent = ir::TokenRef::new(ir::TokenKind::Color, "accent");
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "The ring a control wears while a keyboard or a remote has it: the accent, two points \
+         wide, the same as the web's focus ring.",
+    );
+    w.block("object WeftFocus {", "}", |w| {
+        if tokens.contains(&accent) {
+            w.line("val ring: Color = WeftColor.accent");
+        } else {
+            w.line("val ring: Color = Color.Transparent");
+        }
+    });
 }
 
 /// The curves every target draws, so a turn eases the same on a phone of either kind and in a

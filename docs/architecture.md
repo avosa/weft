@@ -206,6 +206,10 @@ baseline for every target and refuses a leak by line.
 - **No literal.** A spacing, padding, radius, colour or duration written as a number or a hex
   value is refused at build (`E0406`); a colour that the dark layer never names is refused too
   (`E0405`).
+- **One focus look on every target.** A control a keyboard or a remote reaches wears a
+  two-point accent ring: `:focus-visible` on the web, a border off the control's own interaction
+  source on Compose, and the system's own ring on SwiftUI, which draws one for a focused button
+  already.
 - **One pressed look and one disabled look on every target.** A control dims to six tenths
   while it is pressed and eases back over a short ease-in-out, and sits at four tenths while it
   cannot be acted on: a button style on SwiftUI, an alpha read off the tap's own interaction

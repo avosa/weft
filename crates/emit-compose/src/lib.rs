@@ -1357,8 +1357,11 @@ fn button_imports(component: &Component) -> Vec<&'static str> {
         vec![
             "androidx.compose.animation.core.animateFloatAsState",
             "androidx.compose.animation.core.tween",
+            "androidx.compose.foundation.border",
             "androidx.compose.foundation.clickable",
+            "androidx.compose.foundation.focusable",
             "androidx.compose.foundation.interaction.MutableInteractionSource",
+            "androidx.compose.foundation.interaction.collectIsFocusedAsState",
             "androidx.compose.foundation.interaction.collectIsPressedAsState",
             "androidx.compose.foundation.layout.Box",
             "androidx.compose.runtime.getValue",
