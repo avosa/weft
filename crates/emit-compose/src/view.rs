@@ -1852,6 +1852,9 @@ fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<Strin
     if a11y.heading {
         body.push("heading()".to_owned());
     }
+    if let Some(selected) = &a11y.selected {
+        body.push(format!("selected = {}", truth(selected)));
+    }
     let inside = if body.is_empty() {
         String::new()
     } else {
@@ -1863,6 +1866,15 @@ fn semantics(a11y: &Accessibility, text: &dyn Fn(&Value) -> String) -> Vec<Strin
         parts.push(format!(".semantics {{{inside}}}"));
     }
     parts
+}
+
+/// A condition as Kotlin, which is the expression itself or the word a keyword stands for.
+fn truth(value: &Value) -> String {
+    match value {
+        Value::Expr { expr } => expr::write(expr),
+        Value::Keyword { keyword } => (keyword != "false").to_string(),
+        _ => "true".to_owned(),
+    }
 }
 
 /// A run of text, with interpolation, as one Kotlin string template.

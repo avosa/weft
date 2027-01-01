@@ -14,6 +14,9 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **The chosen one says so on every target.** `a11y-selected` bound to a state (`.isSelected`
+  under a condition in Swift, `selected = on` in a Compose semantics block) reaches a screen
+  reader as selected on SwiftUI and Compose and as pressed or selected on the web.
 - **A heading is one on every target.** `a11y-heading` on a text (`.accessibilityAddTraits(.isHeader)`
   in Swift, `heading()` in a Compose semantics block) is read and written by every reader and
   author, and a screen reader lists and jumps between headings on SwiftUI, Compose and the web

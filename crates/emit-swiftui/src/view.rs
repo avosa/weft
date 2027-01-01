@@ -884,6 +884,12 @@ fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
     if a11y.heading {
         out.push(".accessibilityAddTraits(.isHeader)".to_owned());
     }
+    if let Some(selected) = &a11y.selected {
+        out.push(format!(
+            ".accessibilityAddTraits({} ? .isSelected : [])",
+            truth(selected)
+        ));
+    }
     // What a screen reader is told is text, so a value that may be absent falls back to nothing
     // rather than refusing to compile.
     if let Some(label) = &a11y.label {
@@ -899,6 +905,15 @@ fn accessibility(a11y: &Accessibility, optionals: &[String]) -> Vec<String> {
 }
 
 /// A value a screen reader is given, which is always text.
+/// A condition as Swift, which is the expression itself or the word a keyword stands for.
+fn truth(value: &Value) -> String {
+    match value {
+        Value::Expr { expr } => expr::write(expr),
+        Value::Keyword { keyword } => (keyword != "false").to_string(),
+        _ => "true".to_owned(),
+    }
+}
+
 fn spoken(value: &Value, optionals: &[String]) -> String {
     match value {
         Value::Expr { expr } if ir::draws_optional(expr, optionals) => {

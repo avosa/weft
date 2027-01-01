@@ -45,3 +45,8 @@ var SemanticsPropertyReceiver.role: Int
 
 /** Whether this is the thing a reader should be taken to, and whether it is a heading. */
 fun SemanticsPropertyReceiver.heading(): Unit = Unit
+
+/** Whether the element is the chosen one of its kind right now. */
+var SemanticsPropertyReceiver.selected: Boolean
+    get() = false
+    set(value) {}

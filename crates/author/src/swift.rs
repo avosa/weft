@@ -508,6 +508,12 @@ fn modifiers(element: &Element) -> Vec<String> {
     if element.a11y.heading {
         out.push(".accessibilityAddTraits(.isHeader)".to_owned());
     }
+    if let Some(selected) = &element.a11y.selected {
+        out.push(format!(
+            ".accessibilityAddTraits({} ? .isSelected : [])",
+            value_text(selected)
+        ));
+    }
     out
 }
 

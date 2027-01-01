@@ -1083,6 +1083,9 @@ fn semantics_imports(component: &Component) -> Vec<&'static str> {
     if heads_anything(component) {
         out.push("androidx.compose.ui.semantics.heading");
     }
+    if selects_anything(component) {
+        out.push("androidx.compose.ui.semantics.selected");
+    }
     // A hint says what activating the element does, which Compose carries as the label on the
     // click action rather than as a property of its own.
     if hints_anything(component) {
@@ -1142,6 +1145,19 @@ fn heads_anything(component: &Component) -> bool {
     component.body.visit(&mut |node| {
         if let ir::Node::Element { element } = node
             && element.a11y.heading
+        {
+            found = true;
+        }
+    });
+    found
+}
+
+/// Whether any element says it is the chosen one, which is its own import on Compose.
+fn selects_anything(component: &Component) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node
+            && element.a11y.selected.is_some()
         {
             found = true;
         }

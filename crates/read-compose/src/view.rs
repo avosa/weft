@@ -1284,15 +1284,17 @@ impl View<'_> {
                 "label"
             } else if said.starts_with("stateDescription") {
                 "value"
+            } else if said.starts_with("selected") {
+                "selected"
             } else {
                 continue;
             };
             if let Some(value) = assignment.children().into_iter().next_back() {
                 let read = self.value(value)?;
-                if field == "label" {
-                    element.a11y.label = Some(read);
-                } else {
-                    element.a11y.value = Some(read);
+                match field {
+                    "label" => element.a11y.label = Some(read),
+                    "value" => element.a11y.value = Some(read),
+                    _ => element.a11y.selected = Some(read),
                 }
             }
         }

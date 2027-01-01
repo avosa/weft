@@ -1614,6 +1614,20 @@ fn aria(a11y: &Accessibility, interactive: bool, text: &dyn Fn(&Value) -> String
         out.push(Written::plain("role", "heading"));
         out.push(Written::plain("aria-level", "2"));
     }
+    // The chosen one of its kind: a control says it is pressed, anything else that it is
+    // selected, which is how the browser's readers hear each.
+    if let Some(selected) = &a11y.selected {
+        let name = if interactive {
+            "aria-pressed"
+        } else {
+            "aria-selected"
+        };
+        out.push(match selected {
+            Value::Expr { expr } => Written::bound(name, expr::write(expr)),
+            Value::Keyword { keyword } => Written::plain(name, (keyword != "false").to_string()),
+            _ => Written::plain(name, "true"),
+        });
+    }
     out
 }
 
