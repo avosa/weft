@@ -1144,17 +1144,13 @@ impl View<'_> {
     fn modifier(&self, element: &Element) -> Vec<String> {
         let mut parts: Vec<String> = Vec::new();
 
+        // Across the other axis a greedy stack needs no word: a row holding a weighted spacer
+        // already takes the width it is offered, and a column holding such a row is as wide.
         if self.in_row() && !self.root {
             parts.extend(Self::row_weight(element));
-            if element.attribute("height").is_none() && Self::greedy_along(element) {
-                parts.push(".fillMaxHeight()".to_owned());
-            }
         }
         if self.in_column() && !self.root {
             parts.extend(Self::column_weight(element));
-            if element.attribute("width").is_none() && Self::greedy_across(element) {
-                parts.push(".fillMaxWidth()".to_owned());
-            }
         }
         // Each modifier wraps what came before it on the reference, and Compose applies one to
         // what comes after it, so the chain is the reference's read backwards: the last word
