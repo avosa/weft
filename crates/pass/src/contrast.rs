@@ -1,5 +1,5 @@
-//! The contrast pass: a word drawn on a ground stands far enough from it to be read, in the
-//! light and in the dark.
+//! The contrast pass: a word or a glyph drawn on a ground stands far enough from it to be read,
+//! in the light and in the dark.
 
 use diag::{Code, Diagnostic};
 use ir::{Component, Node, Primitive, Theme, TokenKind, TokenRef, Value, WidthClass};
@@ -46,6 +46,16 @@ fn walk(
             {
                 let large = is_large(element, tokens);
                 judge(ink, ground, large, tokens, component, element.span, out);
+            }
+            // A glyph is read at three to one, the way a large word is.
+            if element.kind.name() == "Icon"
+                && let Some(tint) = element
+                    .attribute("tint")
+                    .and_then(|a| a.value.base())
+                    .and_then(Value::token)
+                && let Some(ground) = grounds.last()
+            {
+                judge(tint, ground, true, tokens, component, element.span, out);
             }
             for child in &element.children {
                 walk(child, tokens, component, grounds, out);
