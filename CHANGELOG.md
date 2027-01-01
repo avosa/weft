@@ -5,6 +5,13 @@ cut, which happens when the first application adopts Weft.
 
 ## Unreleased
 
+### Fixed
+
+- **A column of spacer rows no longer swallows its trailing sibling on Compose.** A stack whose
+  rows hold spacers is greedy across on every platform; Compose measured it unweighted, so a
+  conversation row's time and count were drawn under the camera that followed them. The greed now
+  reaches up through the stacks: a weight in a row, a fill in a column.
+
 ### Changed
 
 - **One pressed look and one disabled look on every target.** A control dims to six tenths
