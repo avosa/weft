@@ -39,7 +39,6 @@ fun Trailing(
             horizontalAlignment = Alignment.Start,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(WeftSpace.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -48,7 +47,6 @@ fun Trailing(
                 Text(`when`, style = WeftType.footnote, color = WeftColor.ink)
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(WeftSpace.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
