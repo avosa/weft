@@ -356,6 +356,9 @@ pub struct Accessibility {
     /// Whether the element is a heading, which a reader lists and jumps between.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub heading: bool,
+    /// Whether the element is the chosen one of its kind right now, as a reader is told it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selected: Option<Value>,
 }
 
 impl Accessibility {
@@ -367,6 +370,7 @@ impl Accessibility {
             && !self.hidden
             && !self.merge_children
             && !self.heading
+            && self.selected.is_none()
     }
 }
 

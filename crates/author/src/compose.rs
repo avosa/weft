@@ -715,6 +715,9 @@ fn modifier_chain(element: &Element) -> Vec<String> {
     if element.a11y.heading {
         body.push("heading()".to_owned());
     }
+    if let Some(selected) = &element.a11y.selected {
+        body.push(format!("selected = {}", value_text(selected)));
+    }
     let inside = if body.is_empty() {
         String::new()
     } else {

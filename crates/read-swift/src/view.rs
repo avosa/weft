@@ -498,6 +498,33 @@ impl View<'_> {
     }
 
     /// One modifier, as whatever it sets on the element.
+    /// The traits Weft carries: a heading, which a reader lists and jumps between, and the
+    /// chosen one of its kind, said as a condition on `.isSelected`.
+    fn traits(
+        &self,
+        element: &mut Element,
+        modifier: &Modifier<'_>,
+        first: Option<Node<'_>>,
+    ) -> Result<(), Diagnostic> {
+        let said = first.map(|node| node.text()).unwrap_or_default();
+        if !said.contains("isSelected") {
+            element.a11y.heading = true;
+            return Ok(());
+        }
+        let node = first.ok_or_else(|| self.needs(modifier.node, "a condition"))?;
+        element.a11y.selected = Some(if said.contains('?') {
+            self.value(condition_node(node).unwrap_or(node))?
+        } else {
+            Value::Expr {
+                expr: Expr::Bool {
+                    value: true,
+                    span: modifier.span,
+                },
+            }
+        });
+        Ok(())
+    }
+
     fn apply(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
         let first = modifier.arguments.first().copied();
         let value = |view: &Self| -> Result<Responsive<Value>, Diagnostic> {
@@ -604,8 +631,9 @@ impl View<'_> {
             "multilineTextAlignment" => Self::text_alignment(element, modifier),
             "accessibilityHidden" => element.a11y.hidden = true,
             "accessibilityElement" => element.a11y.merge_children = true,
-            // The one trait Weft carries: a heading, which a reader lists and jumps between.
-            "accessibilityAddTraits" => element.a11y.heading = true,
+            // The traits Weft carries: a heading, which a reader lists and jumps between, and
+            // the chosen one of its kind, said as a condition on `.isSelected`.
+            "accessibilityAddTraits" => self.traits(element, modifier, first)?,
             other => {
                 return Err(Diagnostic::error(Code::UnknownDirective)
                     .message(format!("`.{other}` is not a modifier Weft reads"))
