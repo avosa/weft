@@ -216,6 +216,10 @@ baseline for every target and refuses a leak by line.
   settles like SwiftUI's spring at a damping fraction of 0.58; the web solves the same curves in
   script and Compose carries them as `WeftEase`. An eased change is ease-in-out and a moving share
   ease-out everywhere.
+- **Type follows the reader's setting.** A style's size is scaled by Dynamic Type on SwiftUI
+  (body for body), is `sp` on Compose, and is `rem` on the web, so the text size a person chose
+  on their device or in their browser reaches every word; a font asked for by points alone on
+  SwiftUI never followed it.
 - **The type family is the token's.** A typography token that names no family draws the
   platform's own face on every target, which is the one deliberate native difference; one that
   names a family is drawn in it everywhere.
