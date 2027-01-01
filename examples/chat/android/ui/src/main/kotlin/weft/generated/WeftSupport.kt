@@ -5,6 +5,11 @@
 package weft.generated
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -122,4 +127,20 @@ fun WeftProgress(color: Color, modifier: Modifier = Modifier) {
             style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
     }
+}
+
+/**
+ * A row whose children wrap at its edge, like words in a paragraph. It takes the width it is
+ * offered, as the other two targets do: hugging its words it sat centred inside a bubble that
+ * fills its lane, and every line read as centred text.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WeftFlow(spacing: Dp = 0.dp, modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
 }

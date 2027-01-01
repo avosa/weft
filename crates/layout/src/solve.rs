@@ -133,6 +133,10 @@ fn along(
         }
         return;
     }
+    if matches!(way, Way::Wrap) {
+        wrapped(piece, room, text, out);
+        return;
+    }
     let gap = piece.style.gap.unwrap_or(0.0);
     let total = if matches!(way, Way::Across) {
         room.width
@@ -203,6 +207,43 @@ fn along(
         };
         place(child, rect, text, out);
         cursor += want + gap;
+    }
+}
+
+/// A row that wraps: each child at its own size, breaking onto the next line at the edge, the way
+/// a paragraph breaks between words.
+fn wrapped(piece: &Piece, room: Rect, text: &dyn Text, out: &mut BTreeMap<PieceId, Placed>) {
+    let gap = piece.style.gap.unwrap_or(0.0);
+    let mut x = 0.0;
+    let mut y = 0.0;
+    let mut line_height: f64 = 0.0;
+    for child in &piece.children {
+        let held = intrinsic(
+            child,
+            Room {
+                width: Some(room.width),
+                height: None,
+            },
+            text,
+        );
+        if x > 0.0 && x + held.size.width > room.width {
+            x = 0.0;
+            y += line_height + gap;
+            line_height = 0.0;
+        }
+        place(
+            child,
+            Rect::new(
+                room.x + x,
+                room.y + y,
+                held.size.width.min(room.width),
+                held.size.height,
+            ),
+            text,
+            out,
+        );
+        x += held.size.width + gap;
+        line_height = line_height.max(held.size.height);
     }
 }
 

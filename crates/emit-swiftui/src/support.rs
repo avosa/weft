@@ -611,7 +611,132 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
     image_view(&mut w);
     w.blank();
     progress_view(&mut w);
+    w.blank();
+    flow_layout(&mut w);
     w.finish()
+}
+
+/// A row whose children wrap at its edge. Compose has one and a browser wraps by itself; this
+/// platform has no such stack, so Weft writes the layout.
+fn flow_layout(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "A row whose children wrap at its edge, like words in a paragraph: a child too wide for \
+         what is left of the line takes the next line whole.",
+    );
+    w.block("struct WeftFlow: Layout {", "}", |w| {
+        w.line("var spacing: CGFloat = 0");
+        w.blank();
+        w.comment(
+            "/// ",
+            "One pass over the children at a width, held so the measure and the place agree.",
+        );
+        w.block("struct Cache {", "}", |w| {
+            w.line("var width: CGFloat = .nan");
+            w.line("var points: [CGPoint] = []");
+            w.line("var sizes: [CGSize] = []");
+            w.line("var size: CGSize = .zero");
+        });
+        w.blank();
+        w.line("func makeCache(subviews _: Subviews) -> Cache { Cache() }");
+        w.blank();
+        w.line(
+            "func updateCache(_ cache: inout Cache, subviews _: Subviews) { cache.width = .nan }",
+        );
+        w.blank();
+        w.block(
+            "func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout \
+             Cache) -> CGSize {",
+            "}",
+            |w| {
+                w.line("arrange(subviews, width: proposal.width ?? .infinity, cache: &cache)");
+                w.line("return cache.size");
+            },
+        );
+        w.blank();
+        w.block(
+            "func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: \
+             Subviews, cache: inout Cache) {",
+            "}",
+            |w| {
+                w.line("arrange(subviews, width: bounds.width, cache: &cache)");
+                w.block(
+                    "for (index, point) in cache.points.enumerated() {",
+                    "}",
+                    |w| {
+                        w.line("subviews[index].place(");
+                        w.indented(|w| {
+                            w.line(
+                                "at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y),",
+                            );
+                            w.line("proposal: ProposedViewSize(cache.sizes[index])");
+                        });
+                        w.line(")");
+                    },
+                );
+            },
+        );
+        w.blank();
+        flow_arrange(w);
+    });
+}
+
+/// The one pass a wrapping row makes over its children.
+fn flow_arrange(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "Where each child ends up, at a given width. One pass over the children, and a line \
+         carries a handful.",
+    );
+    w.block(
+        "private func arrange(_ subviews: Subviews, width: CGFloat, cache: inout Cache) {",
+        "}",
+        |w| {
+            w.line(
+                "guard cache.width != width || cache.points.count != subviews.count else { return }",
+            );
+            w.line("cache.width = width");
+            w.line("cache.points = []");
+            w.line("cache.sizes = []");
+            w.line("var x: CGFloat = 0");
+            w.line("var y: CGFloat = 0");
+            w.line("var lineHeight: CGFloat = 0");
+            w.line("var widest: CGFloat = 0");
+            w.block("for subview in subviews {", "}", |w| {
+                w.comment(
+                    "// ",
+                    "What the child would take on a line of its own decides where it goes. The \
+                     measure is taken at an unbounded width and the place at the width that \
+                     measure answered, so a child that fitted by a fraction of a point must fit \
+                     it still: wrapping on that fraction put a short line on a second line \
+                     nothing had height for.",
+                );
+                w.line("let room = max(0, width - x)");
+                w.line("let ideal = subview.sizeThatFits(.unspecified).width");
+                w.block("if ideal > room + 0.5, x > 0 {", "}", |w| {
+                    w.line("x = 0");
+                    w.line("y += lineHeight + spacing");
+                    w.line("lineHeight = 0");
+                });
+                w.line(
+                    "let size = subview.sizeThatFits(ProposedViewSize(width: max(0, width - x), \
+                     height: nil))",
+                );
+                w.line("cache.points.append(CGPoint(x: x, y: y))");
+                w.line("cache.sizes.append(size)");
+                w.line("x += size.width + spacing");
+                w.line("lineHeight = max(lineHeight, size.height)");
+                w.line("widest = max(widest, x - spacing)");
+            });
+            w.comment(
+                "// ",
+                "What the children take, never the room they were offered: the narrower of the \
+                 two answered nought to the nought-width probe a hugging parent makes, so a \
+                 bubble around a short line collapsed and drew empty.",
+            );
+            w.line("cache.size = CGSize(width: widest, height: y + lineHeight)");
+        },
+    );
 }
 
 /// The waiting mark, the same on every target.

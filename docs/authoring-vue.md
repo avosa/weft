@@ -51,7 +51,8 @@ type. Data loading, navigation and business logic stay in a native view model.
 ## The template
 
 Primitives: `VStack`, `HStack`, `ZStack`, `Text`, `Image`, `Button`, `List`, `Grid`, `Spacer`,
-`Scroll`, `Divider`, `Progress`. A `Grid` takes a `columns` count and lays its children out in that
+`Scroll`, `Divider`, `Progress`, `Flow`. A `Flow` is a row whose children wrap at its edge, with
+one `spacing` between them along both axes. A `Grid` takes a `columns` count and lays its children out in that
 many equal columns. A `Divider` is drawn in its `foreground` or, without one, in
 `color.separator`; a `Progress` is the waiting mark, twenty points across unless given a `width`
 and `height`, drawn in its `foreground` or, without one, in `color.ink`. A token a fallback needs

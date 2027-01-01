@@ -232,6 +232,10 @@ baseline for every target and refuses a leak by line.
   (body for body), is `sp` on Compose, and is `rem` on the web, so the text size a person chose
   on their device or in their browser reaches every word; a font asked for by points alone on
   SwiftUI never followed it.
+- **A row that wraps is one layout.** `Flow` breaks onto the next line at its edge on all three:
+  a `Layout` on SwiftUI, Compose's wrapping row, `flex-wrap` on the web. It takes the width it is
+  offered and reports what its children take, so a bubble around a short line hugs it rather than
+  collapsing.
 - **One rule and one waiting mark on every target.** Each is drawn in the `foreground` it is
   given. A `Divider` with none is drawn in `color.separator`
   on all three, where SwiftUI's own separator, Material's outline and the browser's `currentColor`

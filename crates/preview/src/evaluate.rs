@@ -312,6 +312,7 @@ impl Hand<'_> {
             Primitive::VStack | Primitive::List => PieceKind::Stack { way: Way::Down },
             Primitive::HStack | Primitive::Grid => PieceKind::Stack { way: Way::Across },
             Primitive::ZStack => PieceKind::Stack { way: Way::Over },
+            Primitive::Flow => PieceKind::Stack { way: Way::Wrap },
             Primitive::Text => PieceKind::Words {
                 said: String::new(),
             },

@@ -322,3 +322,72 @@ struct WeftProgress: View {
             }
     }
 }
+
+/// A row whose children wrap at its edge, like words in a paragraph: a child too wide for what
+/// is left of the line takes the next line whole.
+struct WeftFlow: Layout {
+    var spacing: CGFloat = 0
+
+    /// One pass over the children at a width, held so the measure and the place agree.
+    struct Cache {
+        var width: CGFloat = .nan
+        var points: [CGPoint] = []
+        var sizes: [CGSize] = []
+        var size: CGSize = .zero
+    }
+
+    func makeCache(subviews _: Subviews) -> Cache { Cache() }
+
+    func updateCache(_ cache: inout Cache, subviews _: Subviews) { cache.width = .nan }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        arrange(subviews, width: proposal.width ?? .infinity, cache: &cache)
+        return cache.size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        arrange(subviews, width: bounds.width, cache: &cache)
+        for (index, point) in cache.points.enumerated() {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y),
+                proposal: ProposedViewSize(cache.sizes[index])
+            )
+        }
+    }
+
+    /// Where each child ends up, at a given width. One pass over the children, and a line
+    /// carries a handful.
+    private func arrange(_ subviews: Subviews, width: CGFloat, cache: inout Cache) {
+        guard cache.width != width || cache.points.count != subviews.count else { return }
+        cache.width = width
+        cache.points = []
+        cache.sizes = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var lineHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for subview in subviews {
+            // What the child would take on a line of its own decides where it goes. The measure
+            // is taken at an unbounded width and the place at the width that measure answered,
+            // so a child that fitted by a fraction of a point must fit it still: wrapping on
+            // that fraction put a short line on a second line nothing had height for.
+            let room = max(0, width - x)
+            let ideal = subview.sizeThatFits(.unspecified).width
+            if ideal > room + 0.5, x > 0 {
+                x = 0
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            let size = subview.sizeThatFits(ProposedViewSize(width: max(0, width - x), height: nil))
+            cache.points.append(CGPoint(x: x, y: y))
+            cache.sizes.append(size)
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        // What the children take, never the room they were offered: the narrower of the two
+        // answered nought to the nought-width probe a hugging parent makes, so a bubble around
+        // a short line collapsed and drew empty.
+        cache.size = CGSize(width: widest, height: y + lineHeight)
+    }
+}

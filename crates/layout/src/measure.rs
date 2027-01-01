@@ -101,6 +101,7 @@ fn inside(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
         // Room pushes its neighbours apart and wants nothing of its own; what it ends up with is
         // whatever a stack has left over.
         PieceKind::Room => Measured::own(Size::none()),
+        PieceKind::Stack { way: Way::Wrap } => wrapped(piece, room, text),
         PieceKind::Stack { way } => stack(piece, *way, room, text),
         // What scrolls is measured against open room along the way it scrolls, because a column
         // that scrolls is as long as it is rather than as long as the window.
@@ -114,7 +115,7 @@ fn inside(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
                     width: None,
                     height: room.height,
                 },
-                Way::Both | Way::Over => Room::open(),
+                Way::Both | Way::Over | Way::Wrap => Room::open(),
             };
             let held = stack(piece, Way::Down, open, text);
             Measured {
@@ -129,6 +130,48 @@ fn inside(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
         }
         // A control and a shared component are as large as what they hold.
         PieceKind::Control | PieceKind::Shared { .. } => stack(piece, Way::Over, room, text),
+    }
+}
+
+/// How large a row that wraps wants to be: the widest line it ends up with, and every line's
+/// height with a gap between them.
+///
+/// The width is what the children take rather than the room they were offered. Reporting the room
+/// answered nought to the nought-width probe a hugging parent makes, so a bubble around a short
+/// line collapsed and drew empty.
+fn wrapped(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
+    let gap = piece.style.gap.unwrap_or(0.0);
+    let total = room.width.unwrap_or(f64::MAX / 4.0);
+    let mut elsewhere = false;
+    let mut widest: f64 = 0.0;
+    let mut across = 0.0;
+    let mut line = 0.0;
+    let mut line_height: f64 = 0.0;
+    for child in &piece.children {
+        let held = intrinsic(
+            child,
+            Room {
+                width: room.width,
+                height: None,
+            },
+            text,
+        );
+        elsewhere |= held.elsewhere;
+        // What the child would take on a line of its own decides where it goes: one that does not
+        // fit in what is left takes the next line whole.
+        if line > 0.0 && line + held.size.width > total {
+            widest = widest.max(line - gap);
+            across += line_height + gap;
+            line = 0.0;
+            line_height = 0.0;
+        }
+        line += held.size.width + gap;
+        line_height = line_height.max(held.size.height);
+    }
+    widest = widest.max((line - gap).max(0.0));
+    Measured {
+        size: Size::new(widest, across + line_height),
+        elsewhere,
     }
 }
 
@@ -152,7 +195,7 @@ fn stack(piece: &Piece, way: Way, room: Room, text: &dyn Text) -> Measured {
                 along += held.size.width;
                 across = across.max(held.size.height);
             }
-            Way::Over | Way::Both => {
+            Way::Over | Way::Both | Way::Wrap => {
                 along = along.max(match way {
                     Way::Across => held.size.width,
                     _ => held.size.height,

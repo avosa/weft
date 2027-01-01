@@ -445,6 +445,25 @@ impl View<'_> {
             Primitive::VStack | Primitive::HStack | Primitive::ZStack => {
                 self.stack(w, element, primitive, &modifier);
             }
+            // A row whose children wrap at its edge. The spacing is the same both ways, as it is
+            // on the other two targets: a wrapped line sits a gap under the one above it.
+            Primitive::Flow => {
+                let mut arguments = element
+                    .attribute("spacing")
+                    .map_or_else(Vec::new, |spacing| {
+                        vec![format!("spacing = {}", self.length(spacing))]
+                    });
+                arguments.extend(modifier.iter().cloned());
+                Self::call_open(w, "WeftFlow", &arguments);
+                w.indented(|w| {
+                    for child in &element.children {
+                        // A wrapped line is a row of its own, so a child of a flow is a child of
+                        // a row: greed along it is a weight, as it is in any other row.
+                        self.inside_stack(false, true, false).node(w, child, false);
+                    }
+                });
+                w.line("}");
+            }
             Primitive::Text
             | Primitive::Image
             | Primitive::Spacer

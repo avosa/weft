@@ -155,6 +155,7 @@ impl View<'_> {
         modifiers: &[String],
     ) {
         match primitive {
+            Primitive::Flow => self.flow(w, element, modifiers),
             Primitive::VStack | Primitive::HStack | Primitive::ZStack => {
                 // A child that takes a share along the stack's axis makes the stack a weighted
                 // layout: this platform's stacks give each child what it asks, one after another,
@@ -260,6 +261,16 @@ impl View<'_> {
             }
             Primitive::Progress => self.progress(w, element, modifiers),
         }
+    }
+
+    /// A row whose children wrap at its edge: this platform has no such stack, so Weft writes
+    /// the layout itself beside the tokens.
+    fn flow(&self, w: &mut Writer, element: &Element, modifiers: &[String]) {
+        let head = match element.attribute("spacing") {
+            Some(spacing) => format!("WeftFlow(spacing: {}) {{", self.value(spacing)),
+            None => "WeftFlow {".to_owned(),
+        };
+        self.container(w, element, &head, "}", modifiers);
     }
 
     /// A rule wears its colour as the overlay that draws it and a waiting mark as its own tint,

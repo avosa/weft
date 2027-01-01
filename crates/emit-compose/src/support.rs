@@ -631,6 +631,11 @@ fn window_width_reader(w: &mut Writer) {
 /// What the views a target needs import, in the order Kotlin reads them back.
 const VIEW_IMPORTS: &[&str] = &[
     "androidx.compose.animation.core.LinearEasing",
+    "androidx.compose.foundation.layout.Arrangement",
+    "androidx.compose.foundation.layout.ExperimentalLayoutApi",
+    "androidx.compose.foundation.layout.FlowRow",
+    "androidx.compose.foundation.layout.FlowRowScope",
+    "androidx.compose.foundation.layout.fillMaxWidth",
     "androidx.compose.animation.core.animateFloat",
     "androidx.compose.animation.core.infiniteRepeatable",
     "androidx.compose.animation.core.rememberInfiniteTransition",
@@ -749,8 +754,40 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
     w.line("}");
     w.blank();
     progress(&mut w);
+    w.blank();
+    flow(&mut w);
 
     w.finish()
+}
+
+/// A row whose children wrap at its edge. Compose has one behind an opt-in, which is taken here
+/// once rather than in every component that wraps.
+fn flow(w: &mut Writer) {
+    w.block_comment(
+        "/**",
+        " * ",
+        " */",
+        "A row whose children wrap at its edge, like words in a paragraph. It takes the width it \
+         is offered, as the other two targets do: hugging its words it sat centred inside a \
+         bubble that fills its lane, and every line read as centred text.",
+    );
+    w.line("@OptIn(ExperimentalLayoutApi::class)");
+    w.line("@Composable");
+    w.block(
+        "fun WeftFlow(spacing: Dp = 0.dp, modifier: Modifier = Modifier, content: @Composable \
+         FlowRowScope.() -> Unit) {",
+        "}",
+        |w| {
+            w.line("FlowRow(");
+            w.indented(|w| {
+                w.line("modifier = modifier.fillMaxWidth(),");
+                w.line("horizontalArrangement = Arrangement.spacedBy(spacing),");
+                w.line("verticalArrangement = Arrangement.spacedBy(spacing),");
+                w.line("content = content,");
+            });
+            w.line(")");
+        },
+    );
 }
 
 /// The waiting mark, the same on every target.
