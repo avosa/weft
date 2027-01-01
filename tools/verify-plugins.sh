@@ -96,12 +96,18 @@ fi
 
 if command -v gradle > /dev/null 2>&1; then
     echo "verify-plugins: Gradle"
-    if (cd plugins/gradle && gradle --quiet build > /dev/null 2>&1); then
+    gradle_log="$(mktemp)"
+    if (cd plugins/gradle && gradle --quiet build > "$gradle_log" 2>&1); then
         echo "verify-plugins: the Gradle plugin compiled"
     else
+        # A gate that hides why it failed is a gate somebody has to run again by hand: the
+        # build's own last words are the finding.
         echo "verify-plugins: gradle is installed and the plugin did not compile" >&2
+        tail -n 40 "$gradle_log" >&2
+        rm -f "$gradle_log"
         exit 1
     fi
+    rm -f "$gradle_log"
 
     # Compiling a plugin says nothing about whether its task generates, so the task is run
     # against a project and the generated Kotlin is read back.
