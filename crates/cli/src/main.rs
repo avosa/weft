@@ -307,13 +307,7 @@ fn main() -> ExitCode {
         .clone()
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
 
-    let command = cli.command;
-    match command {
-        Command::Compare { .. } | Command::Inspect { .. } | Command::Render { .. } => {
-            look(command, &root, color)
-        }
-        other => run(other, &root, color),
-    }
+    run(cli.command, &root, color)
 }
 
 /// The commands that look at a component rather than build it: a render, its pin, its scene.
@@ -323,7 +317,7 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             component,
             bless,
             out,
-        } => compare::run(&root, color, component.as_deref(), bless, out.as_deref()),
+        } => compare::run(root, color, component.as_deref(), bless, out.as_deref()),
         Command::Inspect {
             component,
             width,
@@ -331,7 +325,7 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             theme,
             out,
         } => inspect::run(
-            &root,
+            root,
             color,
             &component,
             width,
@@ -346,7 +340,7 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             theme,
             out,
         } => render::run(
-            &root,
+            root,
             color,
             &component,
             width,
@@ -369,14 +363,14 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
                 explain(code.as_deref().unwrap_or_default(), color)
             }
         }
-        Command::Init { force, language } => init::run(&root, color, force, language.as_deref()),
-        Command::Check => check::run(&root, color),
+        Command::Init { force, language } => init::run(root, color, force, language.as_deref()),
+        Command::Check => check::run(root, color),
         Command::Audit {
             directories,
             language,
             every,
-        } => audit::run(&root, &directories, language, every, color),
-        Command::Dev { once } => dev::run(&root, color, once),
+        } => audit::run(root, &directories, language, every, color),
+        Command::Dev { once } => dev::run(root, color, once),
         Command::Build {
             ir,
             dry_run,
@@ -384,7 +378,7 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
             targets,
             out,
         } => build::run(
-            &root,
+            root,
             color,
             &build::Options {
                 write_ir: ir,
@@ -395,16 +389,16 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
                 changed: std::collections::BTreeSet::new(),
             },
         ),
-        Command::Integrate { plan } => integrate::run(&root, color, plan),
+        Command::Integrate { plan } => integrate::run(root, color, plan),
         Command::Project { command } => match command {
-            ProjectCommand::Describe { json } => describe::run(&root, color, json),
+            ProjectCommand::Describe { json } => describe::run(root, color, json),
         },
-        Command::Doctor => doctor::run(&root, color),
-        Command::Upgrade { write } => upgrade::run(&root, color, write),
-        Command::Lsp => lsp::run(&root),
-        Command::Targets => targets::run(&root),
+        Command::Doctor => doctor::run(root, color),
+        Command::Upgrade { write } => upgrade::run(root, color, write),
+        Command::Lsp => lsp::run(root),
+        Command::Targets => targets::run(root),
         Command::Eject { file, target, all } => manage::eject_all(
-            &root,
+            root,
             file.as_deref().unwrap_or(std::path::Path::new("")),
             target.as_deref(),
             all,
@@ -416,7 +410,7 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
             dry_run,
             into,
         } => import::run(
-            &root,
+            root,
             &file,
             color,
             &import::Options {
@@ -426,11 +420,14 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
                 quiet: false,
             },
         ),
-        Command::Transfer { component, to } => manage::transfer(&root, &component, &to, color),
-        Command::Pack { target, out } => pack::run(&root, color, out, target.as_deref()),
-        Command::Add { path, dry_run } => pack::add(&root, color, &path, dry_run),
-        Command::Remove { component } => pack::remove(&root, color, &component),
-        Command::Fmt { check } => manage::fmt(&root, color, check),
+        Command::Transfer { component, to } => manage::transfer(root, &component, &to, color),
+        Command::Pack { target, out } => pack::run(root, color, out, target.as_deref()),
+        Command::Add { path, dry_run } => pack::add(root, color, &path, dry_run),
+        Command::Remove { component } => pack::remove(root, color, &component),
+        Command::Fmt { check } => manage::fmt(root, color, check),
+        Command::Compare { .. } | Command::Inspect { .. } | Command::Render { .. } => {
+            look(command, root, color)
+        }
     }
 }
 
