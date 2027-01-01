@@ -85,6 +85,9 @@ run "the laboratory still measures" sh tools/laboratory/measures.sh
 # compiles with Weft off PATH, and a project that takes the sources and generates its own output.
 run "a package is usable with no weft" sh tools/verify-pack.sh
 run "width snapshots" sh tools/snapshot-web.sh
+# Every component of the regression baseline, drawn by the development painter against the render
+# pinned for it: a reader, a pass or an emitter that moves a pixel is a difference somebody blesses.
+run "pinned renders" cargo run --quiet --bin weft -- --root baseline compare
 run "build plugins run" sh tools/verify-plugins.sh
 # Installing packages the release binary, so it rides with the release build rather than with
 # the pre-commit hook.

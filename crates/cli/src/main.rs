@@ -3,6 +3,7 @@
 mod audit;
 mod build;
 mod check;
+mod compare;
 mod describe;
 mod dev;
 mod dialect;
@@ -149,6 +150,19 @@ enum Command {
     },
     /// Check the project's toolchain versions against what this Weft release generates for.
     Doctor,
+    /// Draw every component against the render pinned for it, so a moved pixel is blessed on purpose.
+    Compare {
+        /// One component's name; every component when left out.
+        component: Option<String>,
+
+        /// Write the pins rather than comparing against them.
+        #[arg(long)]
+        bless: bool,
+
+        /// Where the pins live; `renders` under the project otherwise.
+        #[arg(long, value_name = "DIR")]
+        out: Option<PathBuf>,
+    },
     /// Draw one component through the development solver and painter, and say what was found.
     Render {
         /// The component's name.
@@ -311,6 +325,11 @@ fn main() -> ExitCode {
             ProjectCommand::Describe { json } => describe::run(&root, color, json),
         },
         Command::Doctor => doctor::run(&root, color),
+        Command::Compare {
+            component,
+            bless,
+            out,
+        } => compare::run(&root, color, component.as_deref(), bless, out.as_deref()),
         Command::Render {
             component,
             width,
