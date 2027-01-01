@@ -667,13 +667,15 @@ impl View<'_> {
                     w.line("}");
                 }
             }
-            // A rule is drawn in the separator token on every target; Material's default was
-            // the device theme's outline, a third grey beside SwiftUI's and the web's.
+            // A rule is drawn in the colour it is given, and in the separator token where it is
+            // given none; Material's default was the device theme's outline, a third grey beside
+            // SwiftUI's and the web's.
             Primitive::Divider => {
-                let mut arguments = vec![
-                    "color = WeftColor.separator".to_owned(),
-                    "thickness = 1.dp".to_owned(),
-                ];
+                let ink = element
+                    .attribute("foreground")
+                    .or(element.attribute("color"))
+                    .map_or_else(|| "WeftColor.separator".to_owned(), |ink| self.value(ink));
+                let mut arguments = vec![format!("color = {ink}"), "thickness = 1.dp".to_owned()];
                 arguments.extend(modifier.to_vec());
                 Self::call(w, "HorizontalDivider", &arguments);
             }

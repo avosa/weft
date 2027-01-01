@@ -248,18 +248,27 @@ impl View<'_> {
                 self.leaf(w, element, &call, modifiers);
             }
             Primitive::Spacer => self.leaf(w, element, "Spacer()", modifiers),
-            // A rule is drawn in the separator token on every target; the platform's own
-            // separator colour was a third grey beside Compose's and the web's.
+            // A rule is drawn in the colour it is given, and in the separator token where it is
+            // given none; the platform's own separator colour was a third grey beside Compose's
+            // and the web's.
             Primitive::Divider => {
-                self.leaf(
-                    w,
-                    element,
-                    "Divider().overlay(WeftColor.separator)",
-                    modifiers,
-                );
+                let ink = element
+                    .attribute("foreground")
+                    .or(element.attribute("color"))
+                    .map_or_else(|| "WeftColor.separator".to_owned(), |ink| self.value(ink));
+                self.leaf(w, element, &format!("Divider().overlay({ink})"), modifiers);
             }
             Primitive::Progress => self.progress(w, element, modifiers),
         }
+    }
+
+    /// A rule wears its colour as the overlay that draws it and a waiting mark as its own tint,
+    /// so neither says it a second time as a foreground.
+    fn drawn_in_its_colour(element: &Element) -> bool {
+        matches!(
+            element.kind.primitive(),
+            Some(Primitive::Divider | Primitive::Progress)
+        )
     }
 
     /// A waiting mark: Weft's own ring, twenty points across and inked like a word unless the
@@ -605,6 +614,7 @@ impl View<'_> {
                 "background" => {
                     out.push(format!(".background({})", self.fill(attribute)));
                 }
+                "foreground" | "color" if Self::drawn_in_its_colour(element) => {}
                 "foreground" | "color" => {
                     out.push(format!(".foregroundStyle({})", self.value(attribute)));
                 }

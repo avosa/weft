@@ -272,14 +272,14 @@ fn drawn_without(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
         let Node::Element { element } = node else {
             return;
         };
+        // Either is drawn in the colour it is given, so only one given none falls back to a
+        // token the project has to name.
+        if element.attribute("foreground").is_some() || element.attribute("color").is_some() {
+            return;
+        }
         let needed = match element.kind.primitive() {
             Some(Primitive::Divider) => "separator",
-            Some(Primitive::Progress)
-                if element.attribute("foreground").is_none()
-                    && element.attribute("color").is_none() =>
-            {
-                "ink"
-            }
+            Some(Primitive::Progress) => "ink",
             _ => return,
         };
         let token = TokenRef::new(TokenKind::Color, needed);

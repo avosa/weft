@@ -656,7 +656,25 @@ impl View<'_> {
     /// closure multiplies the length by is the share.
     /// `.overlay(alignment: .leading) { … }` — what is drawn over a view, at the size that view
     /// ended up. A stack would decide the size between them; an overlay follows what it covers.
+    ///
+    /// A rule is the exception: this platform colours one by drawing a colour over it, which is
+    /// the foreground every target draws it in rather than a view of its own.
     fn overlay(&self, element: &mut Element, modifier: &Modifier<'_>) -> Result<(), Diagnostic> {
+        if element.kind.primitive() == Some(Primitive::Divider)
+            && let Some(argument) = modifier.arguments.first()
+            && modifier
+                .node
+                .child_of("call_suffix")
+                .and_then(|suffix| suffix.child_of("lambda_literal"))
+                .is_none()
+        {
+            element.attributes.push(Attribute {
+                name: "foreground".to_owned(),
+                value: self.responsive(*argument)?,
+                span: modifier.span,
+            });
+            return Ok(());
+        }
         let alignment = modifier
             .arguments
             .iter()

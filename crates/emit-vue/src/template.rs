@@ -858,6 +858,13 @@ impl Template<'_> {
                 // around it, said in the style whatever carries them. A corner, a ground and a
                 // colour are deliberately not: an adapter may own any of them, and a component
                 // that declares one would have it taken off it.
+                // A rule is its own top border, so the colour it is given is that border's
+                // rather than the text colour nothing inside it would read.
+                (true, "foreground" | "color")
+                    if element.kind.primitive() == Some(Primitive::Divider) =>
+                {
+                    style.push(format!("'border-top-color': {}", self.length(attribute)));
+                }
                 (
                     _,
                     "padding" | "opacity" | "padding-top" | "padding-bottom" | "padding-leading"

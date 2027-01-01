@@ -232,7 +232,8 @@ baseline for every target and refuses a leak by line.
   (body for body), is `sp` on Compose, and is `rem` on the web, so the text size a person chose
   on their device or in their browser reaches every word; a font asked for by points alone on
   SwiftUI never followed it.
-- **One rule and one waiting mark on every target.** A `Divider` is drawn in `color.separator`
+- **One rule and one waiting mark on every target.** Each is drawn in the `foreground` it is
+  given. A `Divider` with none is drawn in `color.separator`
   on all three, where SwiftUI's own separator, Material's outline and the browser's `currentColor`
   were three greys; a `Progress` is Weft's own ring, three quarters of a circle two points wide
   with round ends going round every 800 milliseconds, in its foreground or in `color.ink`, where
