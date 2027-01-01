@@ -243,11 +243,47 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
 /// A value that goes from nothing to one over a length of time and begins again, for as long as
 /// the page holds it. A loading sweep and a pulsing dot are the same thing: one number going
 /// round, with the arrangement reading it.
+/// The curves the loop shapes a turn with, the ones `SwiftUI` and Compose draw.
+fn curves(w: &mut Writer) {
+    w.line(
+        "/** The ease-in-out curve every platform draws, cubic-bezier(0.42, 0, 0.58, 1), solved \
+         for a progress. */",
+    );
+    w.block("function weftEaseInOut(progress: number): number {", "}", |w| {
+        w.line("if (progress <= 0) return 0");
+        w.line("if (progress >= 1) return 1");
+        w.line("const bezier = (a: number, b: number, t: number) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t");
+        w.line("let t = progress");
+        w.block("for (let i = 0; i < 8; i++) {", "}", |w| {
+            w.line("const x = bezier(0.42, 0.58, t) - progress");
+            w.line("const slope = 3 * 0.42 * (1 - t) * (1 - t) + 6 * (0.58 - 0.42) * (1 - t) * t + 3 * (1 - 0.58) * t * t");
+            w.line("if (Math.abs(x) < 1e-5 || slope === 0) break");
+            w.line("t -= x / slope");
+        });
+        w.line("return bezier(0, 1, t)");
+    });
+    w.blank();
+    w.line(
+        "/** A spring settling at one, the one SwiftUI draws for a turn that goes once: a damping \
+         fraction of 0.58 over a response of the turn's length, where `at` is time in lengths. */",
+    );
+    w.block("function weftSettle(at: number): number {", "}", |w| {
+        w.line("if (at <= 0) return 0");
+        w.line("const damping = 0.58");
+        w.line("const omega = 2 * Math.PI");
+        w.line("const damped = omega * Math.sqrt(1 - damping * damping)");
+        w.line("const decay = Math.exp(-damping * omega * at)");
+        w.line("return 1 - decay * (Math.cos(damped * at) + (damping * omega / damped) * Math.sin(damped * at))");
+    });
+    w.blank();
+}
+
 fn turning(w: &mut Writer) {
     w.line(
         "/** How long a length of time is in milliseconds, given the way a token writes one: a \
          custom property to look up, or a time with its unit. */",
     );
+    curves(w);
     w.block(
         "function weftMilliseconds(written: string): number {",
         "}",
@@ -291,9 +327,13 @@ fn turning(w: &mut Writer) {
                 // A value that goes once stops at the end rather than starting again; one that
                 // comes back the way it went reads the far half of the cycle as the near half in
                 // reverse.
+                // The curves are the ones SwiftUI and Compose draw: a turn that goes once settles
+                // like a spring, one that comes back eases in and out, one that goes round is even.
                 w.block("if (turning === 'once') {", "}", |w| {
-                    w.line("turn.value = Math.min((now - started) / length, 1)");
-                    w.block("if (turn.value >= 1) {", "}", |w| {
+                    w.line("const at = (now - started) / length");
+                    w.line("turn.value = weftSettle(at)");
+                    w.block("if (at >= 3) {", "}", |w| {
+                        w.line("turn.value = 1");
                         w.line("frame = 0");
                         w.line("return");
                     });
@@ -301,7 +341,7 @@ fn turning(w: &mut Writer) {
                 w.block("else {", "}", |w| {
                     w.line("const through = ((now - started) % length) / length");
                     w.line(
-                        "turn.value = turning === 'back' ? 1 - Math.abs(through * 2 - 1) : through",
+                        "turn.value = turning === 'back' ? weftEaseInOut(1 - Math.abs(through * 2 - 1)) : through",
                     );
                 });
                 w.line("frame = requestAnimationFrame(step)");

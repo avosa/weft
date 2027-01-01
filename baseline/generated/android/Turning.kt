@@ -4,6 +4,7 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
@@ -37,7 +38,7 @@ fun Turning(
         rememberInfiniteTransition(label = "turn").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween((WeftDuration.settle).toInt()), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween((WeftDuration.settle).toInt(), easing = LinearEasing), RepeatMode.Restart),
             label = "turn",
         ).value.toDouble()
 

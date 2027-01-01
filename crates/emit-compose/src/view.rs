@@ -264,7 +264,10 @@ impl View<'_> {
             let moved = element
                 .attribute("motion-value")
                 .map_or_else(|| "Unit".to_owned(), |value| self.value(value));
-            let spec = format!("tween(({}).toInt())", self.value(duration));
+            let spec = format!(
+                "tween(({}).toInt(), easing = WeftEase.inOut)",
+                self.value(duration)
+            );
             let between = format!("fadeIn({spec}) togetherWith fadeOut({spec})");
             // The caller's own modifier rides the outermost thing, which is the motion when
             // there is one, so a component that moves is still placed by whoever draws it.
@@ -1099,7 +1102,7 @@ impl View<'_> {
                 // weight floors a hair above it: the stretch is still nothing to the eye.
                 let written = if along {
                     format!(
-                        ".weight(maxOf(1e-4f, animateFloatAsState({}, tween(500), label = \"share\").value))",
+                        ".weight(maxOf(1e-4f, animateFloatAsState({}, tween(500, easing = WeftEase.out), label = \"share\").value))",
                         self.fraction(share)
                     )
                 } else {

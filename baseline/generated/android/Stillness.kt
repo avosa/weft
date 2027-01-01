@@ -26,7 +26,7 @@ fun Stillness(
     chosen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedContent(modifier = modifier, targetState = chosen, transitionSpec = { fadeIn(tween((if (weftStillPreferred) WeftDuration.quick else WeftDuration.settle).toInt())) togetherWith fadeOut(tween((if (weftStillPreferred) WeftDuration.quick else WeftDuration.settle).toInt())) }, label = "motion") { _ ->
+    AnimatedContent(modifier = modifier, targetState = chosen, transitionSpec = { fadeIn(tween((if (weftStillPreferred) WeftDuration.quick else WeftDuration.settle).toInt(), easing = WeftEase.inOut)) togetherWith fadeOut(tween((if (weftStillPreferred) WeftDuration.quick else WeftDuration.settle).toInt(), easing = WeftEase.inOut)) }, label = "motion") { _ ->
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 said,

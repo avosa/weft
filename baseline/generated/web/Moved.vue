@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="weft-moved weft-vstack" :style="{ 'transition': 'all var(--weft-duration-liquid) ease' }">
+  <div class="weft-moved weft-vstack" :style="{ 'transition': 'all var(--weft-duration-liquid) ease-in-out' }">
     <span
       class="weft-text"
       :style="{

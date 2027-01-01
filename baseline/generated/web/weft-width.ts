@@ -137,6 +137,31 @@ export function useWeftStillPreferred(): Ref<boolean> {
 }
 
 /** How long a length of time is in milliseconds, given the way a token writes one: a custom property to look up, or a time with its unit. */
+/** The ease-in-out curve every platform draws, cubic-bezier(0.42, 0, 0.58, 1), solved for a progress. */
+function weftEaseInOut(progress: number): number {
+  if (progress <= 0) return 0
+  if (progress >= 1) return 1
+  const bezier = (a: number, b: number, t: number) => 3 * a * (1 - t) * (1 - t) * t + 3 * b * (1 - t) * t * t + t * t * t
+  let t = progress
+  for (let i = 0; i < 8; i++) {
+    const x = bezier(0.42, 0.58, t) - progress
+    const slope = 3 * 0.42 * (1 - t) * (1 - t) + 6 * (0.58 - 0.42) * (1 - t) * t + 3 * (1 - 0.58) * t * t
+    if (Math.abs(x) < 1e-5 || slope === 0) break
+    t -= x / slope
+  }
+  return bezier(0, 1, t)
+}
+
+/** A spring settling at one, the one SwiftUI draws for a turn that goes once: a damping fraction of 0.58 over a response of the turn's length, where `at` is time in lengths. */
+function weftSettle(at: number): number {
+  if (at <= 0) return 0
+  const damping = 0.58
+  const omega = 2 * Math.PI
+  const damped = omega * Math.sqrt(1 - damping * damping)
+  const decay = Math.exp(-damping * omega * at)
+  return 1 - decay * (Math.cos(damped * at) + (damping * omega / damped) * Math.sin(damped * at))
+}
+
 function weftMilliseconds(written: string): number {
   const named = written.trim().match(/^var\((--[^),]+)/)
   const value = named
@@ -163,15 +188,17 @@ export function useWeftLoop(duration: string | number, turning: 'over' | 'back' 
       return
     }
     if (turning === 'once') {
-      turn.value = Math.min((now - started) / length, 1)
-      if (turn.value >= 1) {
+      const at = (now - started) / length
+      turn.value = weftSettle(at)
+      if (at >= 3) {
+        turn.value = 1
         frame = 0
         return
       }
     }
     else {
       const through = ((now - started) % length) / length
-      turn.value = turning === 'back' ? 1 - Math.abs(through * 2 - 1) : through
+      turn.value = turning === 'back' ? weftEaseInOut(1 - Math.abs(through * 2 - 1)) : through
     }
     frame = requestAnimationFrame(step)
   }
