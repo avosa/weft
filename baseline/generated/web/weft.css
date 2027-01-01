@@ -86,6 +86,8 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
   border: 0;
   background: none;
   font: inherit;

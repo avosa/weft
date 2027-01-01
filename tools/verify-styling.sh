@@ -44,6 +44,11 @@ fi
 if found=$(grep -nE 'appearance:\s*auto|outline:\s*auto|-webkit-appearance:\s*auto|outline-style:\s*auto' "$web"/*.vue "$web"/*.css); then
     leak "the web" "native control or focus ring" "$found"
 fi
+# And the control the contract draws says so: a stylesheet that never turns the browser's own
+# button off is one that left every control wearing it.
+if ! grep -q 'appearance: none' "$web"/weft.css; then
+    leak "the web" "own button (nothing turns it off)" "$web/weft.css"
+fi
 if found=$(grep -nE '^\s*(color|background|font-family):\s*inherit' "$web"/*.vue); then
     leak "the web" "inherited colour or font inside a component" "$found"
 fi

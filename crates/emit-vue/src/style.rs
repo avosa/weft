@@ -160,6 +160,12 @@ fn controls(w: &mut Writer) {
         // A control answers over the whole of its own box, which a browser does without being
         // asked. No minimum is written here: one grew the drawing on the other two targets, and
         // a name plate carrying a fifteen-point follow came out fifty tall over a face.
+        // Nothing of the browser's own: a control the contract draws wears the contract's
+        // shape, not the platform's idea of a button. Left to the user agent a button came out
+        // grey and rounded on one browser and square on another, under the very tokens that
+        // said what it should look like.
+        w.line("appearance: none;");
+        w.line("-webkit-appearance: none;");
         w.line("border: 0;");
         w.line("background: none;");
         w.line("font: inherit;");

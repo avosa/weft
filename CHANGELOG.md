@@ -24,6 +24,10 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **The browser draws no control of its own.** A generated control turns the user agent's own
+  button off, so it wears the contract's shape on every browser rather than grey and rounded on
+  one and square on another under the very tokens that said what it should look like. The styling
+  gate refuses a stylesheet that never turns it off.
 - **The matrix is a checked-in set.** A project names the viewports every component is drawn and
   pinned at — `[[viewports]]` with a name, a width and a height — and is held to the four a
   preview covers where it names none. `weft doctor` lists them. A phone on its side, a fold or an
