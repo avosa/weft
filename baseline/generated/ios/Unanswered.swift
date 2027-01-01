@@ -19,7 +19,7 @@ struct Unanswered: View {
                     .weftType(WeftType.body)
                     .foregroundStyle(said == true ? WeftColor.accent : WeftColor.inkMuted)
             })
-                .buttonStyle(.plain)
+                .buttonStyle(WeftPress())
                 .accessibilityLabel("Yes")
                 .weftTarget()
             Button(action: { said = false }, label: {
@@ -27,7 +27,7 @@ struct Unanswered: View {
                     .weftType(WeftType.body)
                     .foregroundStyle(said == false ? WeftColor.accent : WeftColor.inkMuted)
             })
-                .buttonStyle(.plain)
+                .buttonStyle(WeftPress())
                 .accessibilityLabel("No")
                 .weftTarget()
         }

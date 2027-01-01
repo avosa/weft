@@ -91,6 +91,11 @@
   font: inherit;
   color: inherit;
   cursor: pointer;
+  transition: opacity 120ms ease-in-out;
+}
+
+.weft-button:active {
+  opacity: 0.6;
 }
 
 @media (hover: hover) {

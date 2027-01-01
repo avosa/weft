@@ -1323,9 +1323,14 @@ fn scope_of(stack: Option<ir::Primitive>) -> &'static str {
 fn button_imports(component: &Component) -> Vec<&'static str> {
     if holds(component, ir::Primitive::Button) {
         vec![
+            "androidx.compose.animation.core.animateFloatAsState",
+            "androidx.compose.animation.core.tween",
             "androidx.compose.foundation.clickable",
             "androidx.compose.foundation.interaction.MutableInteractionSource",
+            "androidx.compose.foundation.interaction.collectIsPressedAsState",
             "androidx.compose.foundation.layout.Box",
+            "androidx.compose.runtime.getValue",
+            "androidx.compose.ui.draw.alpha",
             "androidx.compose.foundation.layout.sizeIn",
             "androidx.compose.runtime.remember",
             "androidx.compose.ui.Alignment",

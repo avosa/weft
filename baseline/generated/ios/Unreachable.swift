@@ -17,7 +17,7 @@ struct Unreachable: View {
                 .weftType(WeftType.body)
                 .foregroundStyle(WeftColor.ink)
         })
-            .buttonStyle(.plain)
+            .buttonStyle(WeftPress())
             .disabled(taken)
             .opacity(taken ? 0.5 : 1)
             .accessibilityLabel(name)

@@ -26,7 +26,7 @@ struct ChatShell: View {
                                 .weftType(WeftType.headline)
                                 .foregroundStyle(WeftColor.accent)
                         })
-                            .buttonStyle(.plain)
+                            .buttonStyle(WeftPress())
                             .accessibilityLabel("Compose")
                             .weftTarget()
                     }
@@ -44,7 +44,7 @@ struct ChatShell: View {
                                     .weftType(WeftType.headline)
                                     .foregroundStyle(WeftColor.accent)
                             })
-                                .buttonStyle(.plain)
+                                .buttonStyle(WeftPress())
                                 .accessibilityLabel("Compose")
                                 .weftTarget()
                         }

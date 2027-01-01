@@ -516,7 +516,7 @@ impl View<'_> {
                 .container(w, element, "ZStack {", "}", &shaped);
             return;
         }
-        let mut styled = vec![".buttonStyle(.plain)".to_owned()];
+        let mut styled = vec![".buttonStyle(WeftPress())".to_owned()];
         styled.extend_from_slice(modifiers);
         styled.push(".weftTarget()".to_owned());
         self.within_control().container(

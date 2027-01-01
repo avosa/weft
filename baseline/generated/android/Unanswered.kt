@@ -4,8 +4,11 @@
 
 package weft.generated
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -37,14 +41,14 @@ fun Unanswered(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(question, style = WeftType.body, color = WeftColor.ink)
+        run {
+            val pressSource = remember { MutableInteractionSource() }
+            val pressed by pressSource.collectIsPressedAsState()
         Box(
             modifier = Modifier
                 .semantics { contentDescription = "Yes" }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { said = true },
-                ),
+                .clickable(interactionSource = pressSource, indication = null, onClick = { said = true })
+                .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -53,14 +57,15 @@ fun Unanswered(
                 color = if (said == true) WeftColor.accent else WeftColor.inkMuted,
             )
         }
+        }
+        run {
+            val pressSource = remember { MutableInteractionSource() }
+            val pressed by pressSource.collectIsPressedAsState()
         Box(
             modifier = Modifier
                 .semantics { contentDescription = "No" }
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { said = false },
-                ),
+                .clickable(interactionSource = pressSource, indication = null, onClick = { said = false })
+                .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -68,6 +73,7 @@ fun Unanswered(
                 style = WeftType.body,
                 color = if (said == false) WeftColor.accent else WeftColor.inkMuted,
             )
+        }
         }
     }
 }

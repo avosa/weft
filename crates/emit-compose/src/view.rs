@@ -355,6 +355,76 @@ impl View<'_> {
     }
 
     /// A primitive, in the real Compose component it maps to.
+    /// A control is whatever it draws: a box that answers a tap, dimmed while pressed.
+    fn button(&self, w: &mut Writer, element: &Element, modifier: &[String]) {
+        // A control is whatever it draws, as it is on the reference platform. Material's
+        // own `Button` would paint a filled pill, its elevation and its padding behind
+        // the arrangement, so a box that answers a tap is the honest spelling, with the
+        // ripple left off because no other client has one.
+        let action = element
+            .handler("tap")
+            .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
+        let mut parts = modifier.to_vec();
+        // A control that is there but cannot be acted on: Compose says it on the gesture
+        // itself, which is the one place that both stops the tap and tells accessibility.
+        let enabled = element
+            .attribute("disabled")
+            .map_or_else(String::new, |disabled| {
+                format!("enabled = !({}), ", self.value(disabled))
+            });
+        // A second tap answered as well is the gesture detector, which waits out the
+        // beat a second tap would land in before it calls the single.
+        let clickable = match element.handler("double-tap") {
+            Some(twice) => format!(
+                ".pointerInput(Unit) {{ detectTapGestures(onDoubleTap = {}, onTap = {}) }}",
+                action_body(&twice.action),
+                action
+            ),
+            None => format!(
+                ".clickable({enabled}interactionSource = pressSource, indication = null, \
+                     onClick = {action})"
+            ),
+        };
+        // The one pressed look on every target: the box dims to six tenths while the
+        // finger is down and eases back, read off the same source the tap is.
+        let presses = element.handler("double-tap").is_none();
+        let dimmed = if presses {
+            ".alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = \
+                 WeftEase.inOut), label = \"press\").value)"
+        } else {
+            ""
+        };
+        match parts
+            .iter()
+            .position(|part| part.starts_with("modifier = "))
+        {
+            Some(at) => {
+                parts[at].push_str(&clickable);
+                parts[at].push_str(dimmed);
+            }
+            None => parts.push(format!("modifier = Modifier{clickable}{dimmed}")),
+        }
+        let mut arguments = parts;
+        arguments.push("contentAlignment = Alignment.Center".to_owned());
+        if presses {
+            w.line("run {");
+            w.indented(|w| {
+                w.line("val pressSource = remember { MutableInteractionSource() }");
+                w.line("val pressed by pressSource.collectIsPressedAsState()");
+            });
+        }
+        Self::call_open(w, "Box", &arguments);
+        w.indented(|w| {
+            for child in &element.children {
+                self.inside().node(w, child, false);
+            }
+        });
+        w.line("}");
+        if presses {
+            w.line("}");
+        }
+    }
+
     fn primitive(&self, w: &mut Writer, element: &Element, primitive: Primitive) {
         let modifier = self.modifier(element);
         match primitive {
@@ -409,52 +479,7 @@ impl View<'_> {
                 });
                 w.line("}");
             }
-            Primitive::Button => {
-                // A control is whatever it draws, as it is on the reference platform. Material's
-                // own `Button` would paint a filled pill, its elevation and its padding behind
-                // the arrangement, so a box that answers a tap is the honest spelling, with the
-                // ripple left off because no other client has one.
-                let action = element
-                    .handler("tap")
-                    .map_or_else(|| "{}".to_owned(), |handler| action_body(&handler.action));
-                let mut parts = modifier.clone();
-                // A control that is there but cannot be acted on: Compose says it on the gesture
-                // itself, which is the one place that both stops the tap and tells accessibility.
-                let enabled = element
-                    .attribute("disabled")
-                    .map_or_else(String::new, |disabled| {
-                        format!("enabled = !({}), ", self.value(disabled))
-                    });
-                // A second tap answered as well is the gesture detector, which waits out the
-                // beat a second tap would land in before it calls the single.
-                let clickable = match element.handler("double-tap") {
-                    Some(twice) => format!(
-                        ".pointerInput(Unit) {{ detectTapGestures(onDoubleTap = {}, onTap = {}) }}",
-                        action_body(&twice.action),
-                        action
-                    ),
-                    None => format!(
-                        ".clickable({enabled}interactionSource = remember {{ MutableInteractionSource() }}, \
-                         indication = null, onClick = {action})"
-                    ),
-                };
-                match parts
-                    .iter()
-                    .position(|part| part.starts_with("modifier = "))
-                {
-                    Some(at) => parts[at].push_str(&clickable),
-                    None => parts.push(format!("modifier = Modifier{clickable}")),
-                }
-                let mut arguments = parts;
-                arguments.push("contentAlignment = Alignment.Center".to_owned());
-                Self::call_open(w, "Box", &arguments);
-                w.indented(|w| {
-                    for child in &element.children {
-                        self.inside().node(w, child, false);
-                    }
-                });
-                w.line("}");
-            }
+            Primitive::Button => self.button(w, element, &modifier),
             Primitive::Scroll => self.scroll(w, element),
         }
     }

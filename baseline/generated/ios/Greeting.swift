@@ -24,7 +24,7 @@ struct Greeting: View {
                         .weftType(WeftType.headline)
                         .foregroundStyle(WeftColor.accent)
                 })
-                    .buttonStyle(.plain)
+                    .buttonStyle(WeftPress())
                     .accessibilityLabel("Open")
                     .weftTarget()
             }

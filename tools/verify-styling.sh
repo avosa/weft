@@ -25,7 +25,7 @@ if found=$(grep -nE 'MaterialTheme\.|dynamic(Light|Dark)ColorScheme|LocalContent
 fi
 
 # SwiftUI: the accent colour, the semantic primary and secondary, a system font picked by name
-# and an unstyled button each follow the system rather than the tokens.
+# and a button not wearing Weft's own style each follow the system rather than the tokens.
 if found=$(grep -nE 'Color\.(accentColor|primary|secondary)|\.foregroundStyle\(\.(primary|secondary|tint)\)|\.font\(\.(body|title[0-9]?|headline|subheadline|caption[0-9]?|footnote|callout|largeTitle)\)|\.tint\(' "$ios"/*.swift); then
     leak "SwiftUI" "appearance" "$found"
 fi
@@ -33,9 +33,9 @@ if found=$(grep -nE '^\s*Button\(' "$ios"/*.swift | grep -vE 'buttonStyle' ); th
     # A Button's style is applied on the line after; the count of buttons has to match the count
     # of plain styles, or a button somewhere wears the system's tint.
     buttons=$(grep -cE '^\s*Button\(' "$ios"/*.swift | awk -F: '{s+=$2} END {print s}')
-    plain=$(grep -cE '\.buttonStyle\(\.plain\)' "$ios"/*.swift | awk -F: '{s+=$2} END {print s}')
+    plain=$(grep -cE '\.buttonStyle\(WeftPress\(\)\)' "$ios"/*.swift | awk -F: '{s+=$2} END {print s}')
     if [ "$buttons" != "$plain" ]; then
-        leak "SwiftUI" "button tint ($buttons buttons, $plain plain styles)" "$found"
+        leak "SwiftUI" "button tint ($buttons buttons, $plain Weft styles)" "$found"
     fi
 fi
 
