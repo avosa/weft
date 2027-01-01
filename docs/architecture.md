@@ -211,8 +211,8 @@ baseline for every target and refuses a leak by line.
   colour a parent set; SwiftUI never reads the accent colour or the semantic primary and
   secondary; the web never leaves a colour or a font to inherit inside a component.
 - **No system control.** A button is styled plain on SwiftUI and carries no indication on
-  Compose; the web draws no browser-native control and no user-agent focus ring in place of the
-  contract's.
+  Compose; the web turns the user agent's own control off (`appearance: none`) and draws no
+  user-agent focus ring in place of the contract's.
 - **A word is read on its ground.** Text whose foreground and nearest named ground are tokens
   stands at least 4.5 to 1 apart in the light and in the dark (3 to 1 for a large or bold word,
   and for an icon's tint),
