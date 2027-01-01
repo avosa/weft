@@ -247,6 +247,13 @@ codes! {
          value where one exists. A width or a height may stay a number: a fixed size is geometry, \
          and Weft holds it to every width class.";
 
+    LowContrast = 407, "this text may not be readable on its ground",
+        "A word is read at a contrast of 4.5 to 1 against what it is drawn on, in the light and in \
+         the dark alike. This one stands closer than that to the nearest ground a token names \
+         above it, so some readers will not make it out.\n\nPick a foreground and a ground that \
+         stand further apart in the appearance named, or give the word its own ground. A ground \
+         nobody named is not judged.";
+
     // Adaptive layout.
     FixedWidthAboveCompact = 500, "a fixed width wider than compact cannot adapt",
         "A hard-coded width above 360 makes a component that only works on a phone, and stretches \
