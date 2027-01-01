@@ -98,6 +98,11 @@
   opacity: 0.6;
 }
 
+.weft-button:disabled, .weft-button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
 @media (hover: hover) {
   .weft-button:hover {
     opacity: 0.85;

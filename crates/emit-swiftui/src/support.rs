@@ -772,16 +772,19 @@ fn press(w: &mut Writer) {
         "/// ",
         "What a control looks like while it is pressed, the same on every target: the label dims \
          to six tenths and eases back, over a short ease-in-out. The platform's own plain style \
-         dimmed by its own amount here and nothing dimmed on Compose, which was two looks.",
+         dimmed by its own amount here and nothing dimmed on Compose, which was two looks. A \
+         control that cannot be acted on sits at four tenths.",
     );
     w.block("struct WeftPress: ButtonStyle {", "}", |w| {
+        w.line("@Environment(\\.isEnabled) private var isEnabled");
+        w.blank();
         w.block(
             "func makeBody(configuration: Configuration) -> some View {",
             "}",
             |w| {
                 w.line("configuration.label");
                 w.indented(|w| {
-                    w.line(".opacity(configuration.isPressed ? 0.6 : 1)");
+                    w.line(".opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.6 : 1)");
                     w.line(
                         ".animation(.easeInOut(duration: 0.12), value: configuration.isPressed)",
                     );
