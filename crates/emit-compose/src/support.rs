@@ -397,11 +397,15 @@ fn focus(w: &mut Writer, tokens: &tokens::TokenSet) {
          wide, the same as the web's focus ring.",
     );
     w.block("object WeftFocus {", "}", |w| {
-        if tokens.contains(&accent) {
-            w.line("val ring: Color = WeftColor.accent");
-        } else {
-            w.line("val ring: Color = Color.Transparent");
-        }
+        // A token colour follows the appearance, so it is read where a composable may read it.
+        w.line("val ring: Color");
+        w.indented(|w| {
+            if tokens.contains(&accent) {
+                w.line("@Composable get() = WeftColor.accent");
+            } else {
+                w.line("@Composable get() = Color.Transparent");
+            }
+        });
     });
 }
 

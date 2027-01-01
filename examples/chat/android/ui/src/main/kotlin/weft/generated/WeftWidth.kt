@@ -126,5 +126,6 @@ object WeftEase {
  * the same as the web's focus ring.
  */
 object WeftFocus {
-    val ring: Color = WeftColor.accent
+    val ring: Color
+        @Composable get() = WeftColor.accent
 }
