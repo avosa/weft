@@ -24,6 +24,15 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **Every width class is pinned, and the pictures are of something.** `weft compare` draws each
+  component at the four viewports a preview covers rather than at the phone alone, so a layout
+  that only holds at one width fails here. Five things the development painter could not draw are
+  drawn now: a prop's own default stands in for it, a number a component lays itself out by
+  stands in as a size rather than a point, a component drawn through keeps its own size and
+  ground, a run of whole numbers is walked, and what a component works out for itself — its
+  state's first value and every derived value — is worked out. A ratio sizes the other way round
+  from whichever dimension the layout settled. Fourteen of goss's components pinned pictures of
+  nothing before this; none does now.
 - **The order a reader walks a screen.** `a11y-order` says which element a screen reader should
   meet before the rest, whatever order the markup takes: `accessibilitySortPriority` on SwiftUI
   and a traversal index inside its own group on Compose. A browser walks the page in the order the

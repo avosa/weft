@@ -10,9 +10,15 @@ use diag::{Color, Report};
 
 use crate::report;
 
-/// The width every pin is drawn at: a phone, the class every component must hold.
-const WIDTH: f64 = 390.0;
-const HEIGHT: f64 = 844.0;
+/// The viewports every pin is drawn at: a phone, a tablet upright, a tablet on its side and a
+/// laptop — the four classes a preview must cover, so a layout that only holds at one width fails
+/// here rather than on somebody's tablet. The numbers are the generated previews' own.
+const VIEWPORTS: [(f64, f64); 4] = [
+    (390.0, 844.0),
+    (744.0, 1133.0),
+    (1024.0, 1366.0),
+    (1366.0, 1024.0),
+];
 
 /// Compare `component`, or every component, against the pins under `out`; with `bless`, write
 /// the pins instead.
@@ -51,32 +57,34 @@ pub fn run(
     }
     let (mut same, mut blessed, mut moved, mut unpinned) = (0usize, 0usize, Vec::new(), Vec::new());
     for component in chosen {
-        for theme in ir::Theme::BOTH {
-            let (_, _, image) = crate::render::draw(&open, component, WIDTH, HEIGHT, theme);
-            let name = format!("{}.{theme}.{WIDTH:.0}", component.name);
-            let pin = pins.join(format!("{name}.pin"));
-            let now = format!(
-                "{}x{} {:016x}\n",
-                image.width,
-                image.height,
-                digest(&image.pixels)
-            );
-            if bless {
-                if std::fs::write(&pin, &now).is_err() {
-                    report::fail(&format!("{} could not be written", pin.display()), "");
-                    return ExitCode::FAILURE;
+        for (width, height) in VIEWPORTS {
+            for theme in ir::Theme::BOTH {
+                let (_, _, image) = crate::render::draw(&open, component, width, height, theme);
+                let name = format!("{}.{theme}.{width:.0}", component.name);
+                let pin = pins.join(format!("{name}.pin"));
+                let now = format!(
+                    "{}x{} {:016x}\n",
+                    image.width,
+                    image.height,
+                    digest(&image.pixels)
+                );
+                if bless {
+                    if std::fs::write(&pin, &now).is_err() {
+                        report::fail(&format!("{} could not be written", pin.display()), "");
+                        return ExitCode::FAILURE;
+                    }
+                    blessed += 1;
+                    continue;
                 }
-                blessed += 1;
-                continue;
-            }
-            match std::fs::read_to_string(&pin) {
-                Ok(was) if was == now => same += 1,
-                Ok(_) => {
-                    let picture = pins.join(format!("{name}.png"));
-                    let _ = std::fs::write(&picture, render::to_png(&image));
-                    moved.push(format!("{name} (drawn to {})", picture.display()));
+                match std::fs::read_to_string(&pin) {
+                    Ok(was) if was == now => same += 1,
+                    Ok(_) => {
+                        let picture = pins.join(format!("{name}.png"));
+                        let _ = std::fs::write(&picture, render::to_png(&image));
+                        moved.push(format!("{name} (drawn to {})", picture.display()));
+                    }
+                    Err(_) => unpinned.push(name),
                 }
-                Err(_) => unpinned.push(name),
             }
         }
     }

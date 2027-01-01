@@ -115,9 +115,79 @@ pub fn draw(
 fn standing(component: &ir::Component) -> preview::Fixture {
     let mut fixture = preview::Fixture::new();
     for prop in &component.props {
-        fixture = fixture.with(prop.name.clone(), of(&prop.ty));
+        // What the component draws when a caller says nothing is what it was given a default
+        // for, so the stand-in is that default where there is one. A thickness defaulting to
+        // eight points drew one point tall against a made-up number, and every pin of a bar,
+        // a dot and a ring was a picture of nothing.
+        let given = prop.default.as_ref().and_then(written).unwrap_or_else(|| {
+            // A number a component lays itself out by is a length, and a length of one point
+            // draws nothing: a tile sized by its caller stood in at one pixel square and
+            // pinned a picture of nothing. A number used anywhere else keeps its plain
+            // stand-in, because a share of one is a share that is full.
+            if matches!(prop.ty, ir::Type::Number) && lays_out_by(component, &prop.name) {
+                preview::Given::Number(SIDE)
+            } else {
+                of(&prop.ty)
+            }
+        });
+        fixture = fixture.with(prop.name.clone(), given);
     }
     fixture
+}
+
+/// The side a stand-in gives a length a caller would have decided: a mark's own size, which is
+/// large enough to draw and small enough to sit in a row.
+const SIDE: f64 = 24.0;
+
+/// Whether the component lays itself out by this property: whether a width, a height or a side
+/// of its padding is written from it.
+fn lays_out_by(component: &ir::Component, name: &str) -> bool {
+    let mut found = false;
+    component.body.visit(&mut |node| {
+        if let ir::Node::Element { element } = node {
+            for attribute in &element.attributes {
+                if !matches!(
+                    attribute.name.as_str(),
+                    "width" | "height" | "aspect" | "radius" | "corner-radius"
+                ) && !attribute.name.starts_with("padding")
+                {
+                    continue;
+                }
+                for (_, value) in attribute.value.entries() {
+                    // A width or a height written from a value is carried as that value rather
+                    // than as a plain expression, so both shapes are read.
+                    let expr = match value {
+                        ir::Value::Expr { expr } => Some(expr),
+                        ir::Value::Width {
+                            width: ir::Width::Given { value } | ir::Width::GivenMax { value },
+                        } => Some(value.as_ref()),
+                        _ => None,
+                    };
+                    if let Some(expr) = expr {
+                        expr.visit(&mut |held| {
+                            if let ir::Expr::Ref { name: read, .. } = held
+                                && read == name
+                            {
+                                found = true;
+                            }
+                        });
+                    }
+                }
+            }
+        }
+    });
+    found
+}
+
+/// A default written as a value rather than worked out, which is what a stand-in can use.
+fn written(expr: &ir::Expr) -> Option<preview::Given> {
+    match expr {
+        ir::Expr::Number { value, .. } => Some(preview::Given::Number(*value)),
+        ir::Expr::Int { value, .. } => Some(preview::Given::Whole(*value)),
+        ir::Expr::Text { value, .. } => Some(preview::Given::Text(value.clone())),
+        ir::Expr::Bool { value, .. } => Some(preview::Given::Bool(*value)),
+        _ => None,
+    }
 }
 
 fn of(ty: &ir::Type) -> preview::Given {
