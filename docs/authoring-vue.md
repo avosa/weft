@@ -3,7 +3,9 @@
 A Weft component is a Vue single-file component with two blocks and nothing else: a
 `<script setup lang="ts">` that declares what crosses the boundary, and a `<template>` of Weft
 primitives. No `<style>` block: styling comes from tokens, because CSS has no meaning in
-`SwiftUI` or Compose.
+`SwiftUI` or Compose. A spacing, padding, radius, colour or duration names a token, never a number
+or a hex value, so every target draws the same value; a width or a height may be a number, because
+a fixed size is geometry.
 
 ```vue
 <script setup lang="ts">

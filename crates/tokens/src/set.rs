@@ -219,10 +219,20 @@ impl TokenSet {
 
     /// Warn about every colour with no dark form, naming the file the base layer came from.
     pub fn report_missing_dark_forms(&self, file: &Path) -> Vec<Diagnostic> {
+        self.dark_form_diagnostics(file, Diagnostic::warning)
+    }
+
+    /// Refuse every colour with no dark form: a build draws in both appearances, so a colour that
+    /// was never reasoned about in the dark is a defect, not a note.
+    pub fn require_dark_forms(&self, file: &Path) -> Vec<Diagnostic> {
+        self.dark_form_diagnostics(file, Diagnostic::error)
+    }
+
+    fn dark_form_diagnostics(&self, file: &Path, make: fn(Code) -> Diagnostic) -> Vec<Diagnostic> {
         self.colors_without_dark_form()
             .into_iter()
             .map(|token| {
-                Diagnostic::warning(Code::ColorWithoutDarkForm)
+                make(Code::ColorWithoutDarkForm)
                     .message(format!(
                         "`{}` is the same in light and dark",
                         token.written()

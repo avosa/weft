@@ -1,0 +1,7 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#1c1c1e" },
+    "ink": { "$value": "#f2f2f7" }
+  }
+}

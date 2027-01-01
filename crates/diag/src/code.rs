@@ -239,6 +239,13 @@ codes! {
          one is the same in both, which is right for a pure black or white and wrong for almost \
          everything else.\n\nGive it a value in the dark token layer, or confirm it is deliberate \
          by setting the same value there explicitly.";
+    LiteralInVisualPosition = 406, "a length, colour or time here is a token, not a literal",
+        "Spacing, padding, radii, colours and durations come from the design tokens, so every \
+         target draws the same value and a change in the design is one edit. A number or a colour \
+         written here is drawn on one platform the way it was typed and on another the way that \
+         platform rounds it.\n\nName a token instead; the message suggests one that holds the same \
+         value where one exists. A width or a height may stay a number: a fixed size is geometry, \
+         and Weft holds it to every width class.";
 
     // Adaptive layout.
     FixedWidthAboveCompact = 500, "a fixed width wider than compact cannot adapt",

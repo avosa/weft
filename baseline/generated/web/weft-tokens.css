@@ -22,6 +22,7 @@
   --weft-space-xl: 32px;
   --weft-space-xs: 4px;
   --weft-space-xxs: 4px;
+  --weft-space-xxxs: 2px;
   /* type */
   --weft-type-body: 400 17px/23.799999999999997px system-ui, sans-serif;
   --weft-type-footnote: 400 13px/17.55px system-ui, sans-serif;

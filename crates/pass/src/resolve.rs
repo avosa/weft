@@ -2,7 +2,7 @@
 
 use diag::{Code, Diagnostic, Span};
 use ir::{Component, Expr, Node, TextPart, TokenKind, TokenRef, Value};
-use tokens::TokenSet;
+use tokens::{TokenSet, TokenValue};
 
 /// Which token group an attribute takes, so a colour never lands on a spacing property.
 fn group_of(attribute: &str) -> Option<TokenKind> {
@@ -17,6 +17,121 @@ fn group_of(attribute: &str) -> Option<TokenKind> {
         "opacity" | "line-limit" | "columns" => TokenKind::Number,
         _ => return None,
     })
+}
+
+/// Whether an attribute is a visual position a literal may not stand in: the value is drawn, so it
+/// is a token on every target. A width or a height stays a number, because a fixed size is
+/// geometry and is held to every width class elsewhere.
+fn refuses_literal(attribute: &str) -> bool {
+    matches!(
+        attribute,
+        "spacing"
+            | "padding"
+            | "padding-top"
+            | "padding-bottom"
+            | "padding-leading"
+            | "padding-trailing"
+            | "gap"
+            | "radius"
+            | "corner-radius"
+            | "duration"
+            | "animation"
+            | "background"
+            | "foreground"
+            | "color"
+            | "tint"
+            | "border-color"
+    )
+}
+
+/// Whether a static attribute value is a literal rather than a name: a hex colour or a number.
+fn keyword_is_literal(keyword: &str) -> bool {
+    keyword.starts_with('#') || keyword.parse::<f64>().is_ok()
+}
+
+/// A literal written where a token belongs, as it was written.
+fn literal_written(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Int { value, .. } => Some(value.to_string()),
+        Expr::Number { value, .. } => Some(value.to_string()),
+        Expr::Text { value, .. } => Some(format!("\"{value}\"")),
+        _ => None,
+    }
+}
+
+/// A token in the wanted group holding exactly the value a literal wrote, when one does.
+fn same_valued(tokens: &TokenSet, wanted: TokenKind, expr: &Expr) -> Option<TokenRef> {
+    let number = match expr {
+        Expr::Int { value, .. } => f64::from(i32::try_from(*value).ok()?),
+        Expr::Number { value, .. } => *value,
+        _ => return None,
+    };
+    tokens
+        .iter()
+        .map(|(token, _)| token)
+        .find(|token| {
+            tokens.base(token).is_some_and(|value| {
+                value.fits(wanted)
+                    && match value {
+                        TokenValue::Dimension { value } | TokenValue::Number { value } => {
+                            (*value - number).abs() < f64::EPSILON
+                        }
+                        TokenValue::Duration { milliseconds } => {
+                            (*milliseconds - number).abs() < f64::EPSILON
+                        }
+                        _ => false,
+                    }
+            })
+        })
+        .cloned()
+}
+
+/// The error for a literal standing in a visual position of `attribute`, when one does.
+fn literal_in(
+    path: &std::path::Path,
+    tokens: &TokenSet,
+    attribute: &ir::Attribute,
+    value: &Value,
+    wanted: Option<TokenKind>,
+) -> Option<Diagnostic> {
+    let wanted = wanted?;
+    if !refuses_literal(&attribute.name) {
+        return None;
+    }
+    let (written, suggestion) = match value {
+        Value::Expr { expr } => (literal_written(expr)?, same_valued(tokens, wanted, expr)),
+        Value::Keyword { keyword } if keyword_is_literal(keyword) => (format!("`{keyword}`"), None),
+        _ => return None,
+    };
+    Some(literal_error(
+        path,
+        &attribute.name,
+        &written,
+        wanted,
+        suggestion,
+        attribute.span,
+    ))
+}
+
+/// The error for a literal in a visual position, naming the token that holds its value.
+fn literal_error(
+    path: &std::path::Path,
+    attribute: &str,
+    written: &str,
+    wanted: TokenKind,
+    suggestion: Option<TokenRef>,
+    span: Span,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(Code::LiteralInVisualPosition)
+        .message(format!(
+            "`{attribute}` takes a {} token, and {written} is written here",
+            wanted.prefix()
+        ))
+        .at(path, span, "here");
+    match suggestion {
+        Some(token) => diagnostic.help(format!("`{}` holds this value", token.written())),
+        None => diagnostic.help(format!("name a token from the `{}` group", wanted.prefix())),
+    }
 }
 
 /// Whether an attribute takes a fill, which may be a gradient rather than a flat colour. Only a
@@ -96,11 +211,13 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
         }
     });
 
+    let mut literals = Vec::new();
     component.body.visit(&mut |node| match node {
         Node::Element { element } => {
             for attribute in &element.attributes {
                 let wanted = group_of(&attribute.name);
                 for (_, value) in attribute.value.entries() {
+                    literals.extend(literal_in(path, tokens, attribute, value, wanted));
                     match value {
                         Value::Token { token } => {
                             check(token, wanted, is_fill(&attribute.name), attribute.span);
@@ -126,6 +243,8 @@ pub fn resolve(component: &Component, tokens: &TokenSet) -> Vec<Diagnostic> {
         }
         _ => {}
     });
+
+    diagnostics.extend(literals);
 
     // A component that names no token at all is drawing with the platform's own defaults, which
     // is right for a leaf and wrong for a card, so it is worth saying once.

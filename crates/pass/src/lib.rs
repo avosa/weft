@@ -140,6 +140,41 @@ const expanded = ref(false)
     }
 
     #[test]
+    fn a_literal_length_in_a_visual_position_names_the_token_that_holds_it() {
+        let (_, report) = run_all(
+            "<script setup lang=\"ts\">\nconst props = defineProps<{ title: string }>()\n</script>\n\
+             <template><VStack :spacing=\"12\"><Text>{{ title }}</Text></VStack></template>",
+        );
+        let text = rendered(&report);
+        assert!(text.contains("E0406"), "{text}");
+        assert!(text.contains("`space.md` holds this value"), "{text}");
+    }
+
+    #[test]
+    fn a_literal_colour_in_a_visual_position_is_refused() {
+        let (_, report) = run_all(
+            "<script setup lang=\"ts\">\nconst props = defineProps<{ title: string }>()\n</script>\n\
+             <template><VStack background=\"#ffffff\"><Text>{{ title }}</Text></VStack></template>",
+        );
+        let text = rendered(&report);
+        assert!(text.contains("E0406"), "{text}");
+        assert!(
+            text.contains("name a token from the `color` group"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_fixed_height_stays_a_number() {
+        let (_, report) = run_all(
+            "<script setup lang=\"ts\">\nconst props = defineProps<{ title: string }>()\n</script>\n\
+             <template><VStack :height=\"8\"><Text>{{ title }}</Text></VStack></template>",
+        );
+        let text = rendered(&report);
+        assert!(!text.contains("E0406"), "{text}");
+    }
+
+    #[test]
     fn a_loop_binding_resolves_inside_its_own_body_only() {
         let (component, report) = run_all(
             "<script setup lang=\"ts\">\nconst props = defineProps<{ posts: string[] }>()\n</script>\n\

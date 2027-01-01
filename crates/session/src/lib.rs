@@ -169,6 +169,9 @@ impl Session {
             .collect();
         let (tokens, problems) = TokenSet::load(&layers);
         report.extend(problems);
+        if let Some(base) = layers.first() {
+            report.extend(tokens.require_dark_forms(&base.file));
+        }
         for layer in &layers {
             add_source(report, &layer.file);
         }

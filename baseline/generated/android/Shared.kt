@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 
 /**
  * Two or three places a caller fills: side by side, or one beside two stacked. A place filled
@@ -30,7 +29,8 @@ fun Shared(
 ) {
     Row(
         modifier = modifier.fillMaxHeight().fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement
+            .spacedBy(WeftSpace.xxxs, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {
@@ -44,7 +44,8 @@ fun Shared(
         if (count == 3) {
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement
+                    .spacedBy(WeftSpace.xxxs, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight().fillMaxWidth()) {

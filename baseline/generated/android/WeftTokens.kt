@@ -63,6 +63,7 @@ object WeftSpace {
         weftWidth.pick(compact = 32.dp, medium = 32.dp, expanded = 44.dp, large = 44.dp, xlarge = 44.dp)
     val xs: Dp = 4.dp
     val xxs: Dp = 4.dp
+    val xxxs: Dp = 2.dp
 }
 
 object WeftRadius {

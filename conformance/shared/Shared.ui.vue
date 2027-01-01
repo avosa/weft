@@ -5,10 +5,10 @@ const props = withDefaults(defineProps<{ count?: Whole }>(), { count: 2 })
 </script>
 
 <template>
-  <HStack :spacing="2" width="fill" height="fill">
+  <HStack :spacing="space.xxxs" width="fill" height="fill">
     <Slot name="first" width="fill" height="fill" />
     <Slot v-if="count === 2" name="second" width="fill" height="fill" />
-    <VStack v-if="count === 3" :spacing="2" width="fill" height="fill">
+    <VStack v-if="count === 3" :spacing="space.xxxs" width="fill" height="fill">
       <Slot name="second" width="fill" height="fill" />
       <Slot name="third" width="fill" height="fill" />
     </VStack>

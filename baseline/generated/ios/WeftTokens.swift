@@ -64,6 +64,7 @@ public enum WeftSpace {
     }
     public static let xs: CGFloat = 4
     public static let xxs: CGFloat = 4
+    public static let xxxs: CGFloat = 2
 }
 
 public enum WeftRadius {

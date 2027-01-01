@@ -6,7 +6,7 @@ struct Shared: WeftComponent {
   var count: Int = 2
 
   var body: some View {
-    HStack(spacing: 2) {
+    HStack(spacing: WeftSpace.xxxs) {
       Slot("first")
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity)
@@ -16,7 +16,7 @@ struct Shared: WeftComponent {
           .frame(maxHeight: .infinity)
       }
       if count == 3 {
-        VStack(spacing: 2) {
+        VStack(spacing: WeftSpace.xxxs) {
           Slot("second")
             .frame(maxWidth: .infinity)
             .frame(maxHeight: .infinity)
