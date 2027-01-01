@@ -174,19 +174,27 @@ fn literal(
                     .collect::<Vec<_>>()
                     .join(", ")
             };
-            let line_height = typography.line_height.map_or_else(
-                || "normal".to_owned(),
-                |value| format!("{}px", number(value)),
-            );
+            // Sizes in rem, so the reader's own browser text size scales every word: sixteen
+            // pixels is the root a browser starts from, and a size is its share of that.
+            let line_height = typography
+                .line_height
+                .map_or_else(|| "normal".to_owned(), |value| format!("{}rem", rem(value)));
             format!(
-                "{} {}px/{} {}",
+                "{} {}rem/{} {}",
                 typography.weight.0,
-                number(typography.size),
+                rem(typography.size),
                 line_height,
                 family
             )
         }
     })
+}
+
+/// A length in rem to the ten-thousandth, which keeps a pixel size exact at the browser's root
+/// of sixteen: seventeen pixels is 1.0625rem, and three decimals would have lost a hundredth.
+fn rem(pixels: f64) -> String {
+    let text = format!("{:.4}", pixels / 16.0);
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 /// A colour as CSS, in the shortest exact form.

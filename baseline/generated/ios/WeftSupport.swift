@@ -2,6 +2,9 @@
 // Source: weft.config
 // Weft IR 1. Run `weft build` to regenerate.
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// A colour with a value for each appearance, resolved by the system rather than by a check in
 /// the view, so it follows a change of appearance while the app is running.
@@ -46,22 +49,29 @@ public struct WeftTextStyle: Sendable {
         WeftTextStyle(family: family, size: size, weight: weight, lineHeight: lineHeight, tracking: tracking)
     }
 
-    /// The font this style asks for. A style with no family of its own keeps the system font,
-    /// so text scales with Dynamic Type and reads as the platform's own.
-    public var font: Font {
+    /// The font this style asks for at a size, which is its own size scaled to the reader's
+    /// type setting: a font asked for by points alone never follows Dynamic Type, so the points
+    /// are scaled the way the body style is before the font is made.
+    public func font(at size: CGFloat) -> Font {
         if let family {
             return .custom(family, size: size).weight(weight)
         }
         return .system(size: size, weight: weight)
     }
-}
 
+    /// The style's size as the reader's type setting scales it, body for body.
+    public var scaledSize: CGFloat {
+        #if canImport(UIKit)
+        return UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
+        #else
+        return size
+        #endif
+    }
+}
 public extension View {
     /// Apply a text style from the design tokens.
     func weftType(_ style: WeftTextStyle) -> some View {
-        font(style.font)
-            .tracking(style.tracking ?? 0)
-            .lineSpacing((style.lineHeight ?? style.size) - style.size)
+        modifier(WeftTyped(style: style))
     }
 
     /// Take this fraction of the width the parent allows. Compose and the browser each say a
@@ -229,6 +239,20 @@ private struct WeftShare: ViewModifier {
             .layoutValue(key: WeftShareKey.self, value: eased)
             .onAppear { eased = share }
             .onChange(of: share) { _, now in withAnimation(.easeOut(duration: 0.5)) { eased = now } }
+    }
+}
+/// A text style laid on a view, read again whenever the reader's type setting changes.
+private struct WeftTyped: ViewModifier {
+    let style: WeftTextStyle
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        let size = style.scaledSize
+        let scale = style.size > 0 ? size / style.size : 1
+        content
+            .font(style.font(at: size))
+            .tracking((style.tracking ?? 0) * scale)
+            .lineSpacing(((style.lineHeight ?? style.size) - style.size) * scale)
     }
 }
 

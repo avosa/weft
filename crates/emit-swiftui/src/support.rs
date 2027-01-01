@@ -584,10 +584,17 @@ fn views(context: &SupportContext<'_>, target: &Target) -> String {
     let mut w = Writer::spaces();
     w.line(head(context, target));
     w.line("import SwiftUI");
+    // The type metrics that scale a size the way the body style scales are UIKit's; a Mac
+    // preview without it keeps the size as written.
+    w.line("#if canImport(UIKit)");
+    w.line("import UIKit");
+    w.line("#endif");
     w.blank();
     color_extension(&mut w);
     w.blank();
     text_style(&mut w);
+    typed(&mut w);
+    w.blank();
     w.blank();
     image_view(&mut w);
     w.finish()
@@ -614,6 +621,58 @@ fn color_extension(w: &mut Writer) {
 }
 
 /// The text style a token becomes, and the modifier that applies it.
+/// The modifier a text style rides on, read again whenever the reader's type setting changes.
+fn typed(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "A text style laid on a view, read again whenever the reader's type setting changes.",
+    );
+    w.block("private struct WeftTyped: ViewModifier {", "}", |w| {
+        w.line("let style: WeftTextStyle");
+        w.line("@Environment(\\.dynamicTypeSize) private var typeSize");
+        w.blank();
+        w.block("func body(content: Content) -> some View {", "}", |w| {
+            w.line("let size = style.scaledSize");
+            w.line("let scale = style.size > 0 ? size / style.size : 1");
+            w.line("content");
+            w.indented(|w| {
+                w.line(".font(style.font(at: size))");
+                w.line(".tracking((style.tracking ?? 0) * scale)");
+                w.line(".lineSpacing(((style.lineHeight ?? style.size) - style.size) * scale)");
+            });
+        });
+    });
+    w.blank();
+}
+
+/// The font a style makes at a size, and the size the reader's setting scales it to.
+fn fonts(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "The font this style asks for at a size, which is its own size scaled to the reader's \
+         type setting: a font asked for by points alone never follows Dynamic Type, so the \
+         points are scaled the way the body style is before the font is made.",
+    );
+    w.block("public func font(at size: CGFloat) -> Font {", "}", |w| {
+        w.line("if let family {");
+        w.indented(|w| w.line("return .custom(family, size: size).weight(weight)"));
+        w.line("}");
+        w.line("return .system(size: size, weight: weight)");
+    });
+    w.blank();
+    w.comment(
+        "/// ",
+        "The style's size as the reader's type setting scales it, body for body.",
+    );
+    w.block("public var scaledSize: CGFloat {", "}", |w| {
+        w.line("#if canImport(UIKit)");
+        w.line("return UIFontMetrics(forTextStyle: .body).scaledValue(for: size)");
+        w.line("#else");
+        w.line("return size");
+        w.line("#endif");
+    });
+}
+
 fn text_style(w: &mut Writer) {
     w.comment("/// ", "A text style from the design tokens.");
     w.block("public struct WeftTextStyle: Sendable {", "}", |w| {
@@ -653,32 +712,14 @@ fn text_style(w: &mut Writer) {
             },
         );
         w.blank();
-        w.comment(
-            "/// ",
-            "The font this style asks for. A style with no family of its own keeps the system \
-             font, so text scales with Dynamic Type and reads as the platform's own.",
-        );
-        w.block("public var font: Font {", "}", |w| {
-            w.line("if let family {");
-            w.indented(|w| w.line("return .custom(family, size: size).weight(weight)"));
-            w.line("}");
-            w.line("return .system(size: size, weight: weight)");
-        });
+        fonts(w);
     });
-    w.blank();
-
     w.block("public extension View {", "}", |w| {
         w.comment("/// ", "Apply a text style from the design tokens.");
         w.block(
             "func weftType(_ style: WeftTextStyle) -> some View {",
             "}",
-            |w| {
-                w.line("font(style.font)");
-                w.indented(|w| {
-                    w.line(".tracking(style.tracking ?? 0)");
-                    w.line(".lineSpacing((style.lineHeight ?? style.size) - style.size)");
-                });
-            },
+            |w| w.line("modifier(WeftTyped(style: style))"),
         );
         w.blank();
         w.comment(

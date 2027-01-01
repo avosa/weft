@@ -7,6 +7,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **Text follows the reader's type setting on every target.** SwiftUI's `Font.system(size:)`
+  never followed Dynamic Type, so every word Weft drew on iOS ignored the size a person chose;
+  a style's points are now scaled the way the body style is, and re-read when the setting
+  changes. The web's sizes are `rem`, so the browser's text size reaches them too; Compose
+  already scaled.
 - **A column of spacer rows no longer swallows its trailing sibling on Compose.** A stack whose
   rows hold spacers is greedy across on every platform; Compose measured it unweighted, so a
   conversation row's time and count were drawn under the camera that followed them. The greed now
