@@ -211,6 +211,7 @@ fn view(out: &mut Writer, element: &Element) {
             ir::Primitive::Scroll => "ScrollView".to_owned(),
             ir::Primitive::Grid => "LazyVGrid".to_owned(),
             ir::Primitive::Progress => "ProgressView".to_owned(),
+            ir::Primitive::Flow => "WeftFlow".to_owned(),
             other => other.name().to_owned(),
         },
         ElementKind::Component { name } | ElementKind::Extern { name } => name.clone(),

@@ -1631,6 +1631,7 @@ fn primitive_of(name: &str) -> Option<Primitive> {
         "Spacer" => Primitive::Spacer,
         "HorizontalDivider" | "Divider" => Primitive::Divider,
         "CircularProgressIndicator" | "WeftProgress" => Primitive::Progress,
+        "FlowRow" | "WeftFlow" => Primitive::Flow,
         // Where a caller's children are drawn. Compose spells it as calling the parameter, and
         // Weft writes `content()`, so both read back as the slot they are.
         "Slot" | "content" => Primitive::Slot,

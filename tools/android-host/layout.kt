@@ -144,3 +144,19 @@ fun WindowInsets.asPaddingValues(): WeftPaddingValues = WeftPaddingValues()
 fun Modifier.offset(value: Dp = Dp(0f)): Modifier = this
 
 fun Modifier.offset(x: Dp = Dp(0f), y: Dp = Dp(0f)): Modifier = this
+
+/** The opt-in a wrapping row is behind, taken once in the support file. */
+@RequiresOptIn
+annotation class ExperimentalLayoutApi
+
+/** What a wrapping row's children are laid out in. */
+class FlowRowScope
+
+/** A row whose children wrap at its edge. */
+@Composable
+fun FlowRow(
+    modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Spaced = Arrangement.Start,
+    verticalArrangement: Arrangement.Spaced = Arrangement.Top,
+    content: @Composable FlowRowScope.() -> Unit,
+) = Unit

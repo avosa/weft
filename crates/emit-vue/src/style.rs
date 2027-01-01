@@ -232,6 +232,22 @@ fn leaves(w: &mut Writer) {
     w.line("}");
     w.blank();
 
+    // A row whose children wrap at its edge, like words in a paragraph. The browser does this
+    // by itself, which is why it is three lines here and a layout of its own on a phone. It takes
+    // the width it is offered: hugging its words it sat centred inside a bubble that fills its
+    // lane, and every line read as centred text.
+    w.line(".weft-flow {");
+    w.indented(|w| {
+        w.line("box-sizing: border-box;");
+        w.line("display: flex;");
+        w.line("flex-wrap: wrap;");
+        w.line("align-items: baseline;");
+        w.line("min-width: 0;");
+        w.line("width: 100%;");
+    });
+    w.line("}");
+    w.blank();
+
     // The waiting mark: twenty points unless sized, inked like a word unless coloured, going
     // round once every 800 milliseconds.
     w.line(".weft-progress {");

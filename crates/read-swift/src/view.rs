@@ -347,6 +347,9 @@ impl View<'_> {
                 "ProgressView" => ElementKind::Primitive {
                     primitive: Primitive::Progress,
                 },
+                "WeftFlow" => ElementKind::Primitive {
+                    primitive: Primitive::Flow,
+                },
                 _ => ElementKind::Component { name: name.clone() },
             },
         };

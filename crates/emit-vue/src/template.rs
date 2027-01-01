@@ -1506,6 +1506,7 @@ fn element_of(primitive: Primitive) -> &'static str {
         | Primitive::List
         | Primitive::Grid
         | Primitive::Scroll
+        | Primitive::Flow
         | Primitive::Spacer => "div",
     }
 }

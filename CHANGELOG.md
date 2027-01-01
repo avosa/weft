@@ -19,6 +19,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A row that wraps, on every target.** `Flow` lays its children across and breaks onto the next
+  line at its edge, like words in a paragraph: a `Layout` Weft writes on SwiftUI, Compose's own
+  wrapping row behind the one opt-in the support file takes, and `flex-wrap` on the web. The
+  solver wraps too, so a pinned render shows the lines. An application that wanted one wrote it
+  three times, in three shapes.
 - **One waiting mark on every target.** `Progress` (`ProgressView()` in Swift,
   `CircularProgressIndicator()` in Kotlin) is Weft's own ring, three quarters of a circle two
   points wide with round ends going round every 800 milliseconds, twenty points across unless

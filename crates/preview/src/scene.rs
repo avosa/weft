@@ -128,6 +128,8 @@ pub enum Way {
     Across,
     /// Layered, one over another.
     Over,
+    /// Across, wrapping onto the next line at the edge.
+    Wrap,
     /// Both, for a region that scrolls either way.
     Both,
 }

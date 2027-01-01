@@ -34,6 +34,8 @@ pub enum Primitive {
     Scroll,
     /// A thin rule between sections.
     Divider,
+    /// A row whose children wrap at its edge, like words in a paragraph.
+    Flow,
     /// A mark that something is being waited on: a ring that goes round, drawn in its foreground.
     Progress,
     /// Where the children a caller passes are drawn. A component with one takes content the way a
@@ -43,7 +45,7 @@ pub enum Primitive {
 
 impl Primitive {
     /// Every primitive, in the order documentation lists them.
-    pub const ALL: [Primitive; 13] = [
+    pub const ALL: [Primitive; 14] = [
         Primitive::VStack,
         Primitive::HStack,
         Primitive::ZStack,
@@ -55,6 +57,7 @@ impl Primitive {
         Primitive::Spacer,
         Primitive::Scroll,
         Primitive::Divider,
+        Primitive::Flow,
         Primitive::Progress,
         Primitive::Slot,
     ];
@@ -73,6 +76,7 @@ impl Primitive {
             Self::Spacer => "Spacer",
             Self::Scroll => "Scroll",
             Self::Divider => "Divider",
+            Self::Flow => "Flow",
             Self::Progress => "Progress",
             Self::Slot => "Slot",
         }

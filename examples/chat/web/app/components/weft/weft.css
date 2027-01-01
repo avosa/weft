@@ -135,6 +135,15 @@
   align-self: stretch;
 }
 
+.weft-flow {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  width: 100%;
+}
+
 .weft-progress {
   box-sizing: border-box;
   flex: none;

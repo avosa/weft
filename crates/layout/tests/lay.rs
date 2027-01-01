@@ -84,6 +84,56 @@ fn a_column_stacks_its_children_with_the_gap_between_them() {
 }
 
 #[test]
+fn a_row_that_wraps_puts_what_does_not_fit_on_the_next_line() {
+    let root = piece(
+        "",
+        PieceKind::Stack { way: Way::Wrap },
+        Style {
+            gap: Some(4.0),
+            ..Style::default()
+        },
+        vec![
+            piece(
+                "0",
+                PieceKind::Rule,
+                Style {
+                    width: Some(Measure::Fixed { at: 60.0 }),
+                    height: Some(Measure::Fixed { at: 10.0 }),
+                    ..Style::default()
+                },
+                Vec::new(),
+            ),
+            piece(
+                "1",
+                PieceKind::Rule,
+                Style {
+                    width: Some(Measure::Fixed { at: 60.0 }),
+                    height: Some(Measure::Fixed { at: 20.0 }),
+                    ..Style::default()
+                },
+                Vec::new(),
+            ),
+            piece(
+                "2",
+                PieceKind::Rule,
+                Style {
+                    width: Some(Measure::Fixed { at: 30.0 }),
+                    height: Some(Measure::Fixed { at: 10.0 }),
+                    ..Style::default()
+                },
+                Vec::new(),
+            ),
+        ],
+    );
+    let laid = solve(&scene(root, 100.0), &Blocks);
+    // The second takes the next line whole, and the third sits beside it with the gap between.
+    let at = |id: &str| laid.at(&PieceId(id.to_owned())).unwrap().at;
+    assert_eq!(at("0"), Rect::new(0.0, 0.0, 60.0, 10.0));
+    assert_eq!(at("1"), Rect::new(0.0, 14.0, 60.0, 20.0));
+    assert_eq!(at("2"), Rect::new(64.0, 14.0, 30.0, 10.0));
+}
+
+#[test]
 fn padding_pulls_everything_inside_it() {
     let root = piece(
         "",

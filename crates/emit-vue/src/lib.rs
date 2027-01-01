@@ -59,6 +59,7 @@ fn primitive_key(primitive: ir::Primitive) -> &'static str {
         ir::Primitive::Button => "button",
         ir::Primitive::Divider => "divider",
         ir::Primitive::Progress => "progress",
+        ir::Primitive::Flow => "flow",
         ir::Primitive::Slot => "slot",
         ir::Primitive::VStack | ir::Primitive::HStack | ir::Primitive::ZStack => "box",
         ir::Primitive::List | ir::Primitive::Grid => "list",
