@@ -53,3 +53,6 @@ fun Image(
 
 /** A hairline around an element, in the shape its corners have. */
 fun Modifier.border(width: Dp, color: Color, shape: Any? = null): Modifier = this
+
+/** The control can take keyboard or remote focus, reported to its interaction source. */
+fun Modifier.focusable(enabled: Boolean = true, interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null): Modifier = this

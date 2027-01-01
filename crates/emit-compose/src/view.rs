@@ -397,10 +397,12 @@ impl View<'_> {
                 )
             },
         );
+        // A keyboard or a remote reaching the control wears the ring the web's focus ring is.
         let dimmed = if presses {
             format!(
                 ".alpha(animateFloatAsState({rest}, tween(120, easing = WeftEase.inOut), label = \
-                 \"press\").value)"
+                 \"press\").value).focusable(interactionSource = pressSource).then(if (focused) \
+                 Modifier.border(2.dp, WeftFocus.ring) else Modifier)"
             )
         } else {
             String::new()
@@ -422,6 +424,7 @@ impl View<'_> {
             w.indented(|w| {
                 w.line("val pressSource = remember { MutableInteractionSource() }");
                 w.line("val pressed by pressSource.collectIsPressedAsState()");
+                w.line("val focused by pressSource.collectIsFocusedAsState()");
             });
         }
         Self::call_open(w, "Box", &arguments);

@@ -9,7 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +49,7 @@ fun ConversationRow(
         run {
             val pressSource = remember { MutableInteractionSource() }
             val pressed by pressSource.collectIsPressedAsState()
+            val focused by pressSource.collectIsFocusedAsState()
         Box(
             modifier = modifier
                 .semantics(mergeDescendants = true) { contentDescription = conversation.name }
@@ -55,7 +58,9 @@ fun ConversationRow(
                     indication = null,
                     onClick = { onOpen(conversation.id) },
                 )
-                .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value),
+                .alpha(animateFloatAsState(if (pressed) 0.6f else 1f, tween(120, easing = WeftEase.inOut), label = "press").value)
+                .focusable(interactionSource = pressSource)
+                .then(if (focused) Modifier.border(2.dp, WeftFocus.ring) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Row(
