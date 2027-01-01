@@ -8,6 +8,7 @@
 mod adapter;
 mod capability;
 mod check;
+mod contrast;
 mod resolve;
 
 use diag::Report;
@@ -36,6 +37,7 @@ pub fn run(
     report.extend(check::check_events(component));
     report.extend(check::check_state_writes(component));
     report.extend(resolve::resolve(component, tokens));
+    report.extend(contrast::check(component, tokens));
     report.error_count() == before
 }
 
@@ -162,6 +164,26 @@ const expanded = ref(false)
             text.contains("name a token from the `color` group"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn a_word_too_close_to_its_ground_is_said_with_the_ratio() {
+        let (_, report) = run_all(
+            "<script setup lang=\"ts\">\nconst props = defineProps<{ title: string }>()\n</script>\n\
+             <template><VStack :background=\"color.surface\"><Text :foreground=\"color.surface\">{{ title }}</Text></VStack></template>",
+        );
+        let text = rendered(&report);
+        assert!(text.contains("E0407"), "{text}");
+        assert!(text.contains("1.0 to 1 apart in the light"), "{text}");
+    }
+
+    #[test]
+    fn a_word_with_no_named_ground_is_not_judged() {
+        let (_, report) = run_all(
+            "<script setup lang=\"ts\">\nconst props = defineProps<{ title: string }>()\n</script>\n\
+             <template><VStack><Text :foreground=\"color.surface\">{{ title }}</Text></VStack></template>",
+        );
+        assert!(!rendered(&report).contains("E0407"));
     }
 
     #[test]
