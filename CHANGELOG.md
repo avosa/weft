@@ -24,6 +24,8 @@ cut, which happens when the first application adopts Weft.
   colour with none keeps its base. SwiftUI reads the setting with the appearance and follows it
   live, the web takes it under `prefers-contrast: more`, and Compose, which has no such setting
   to read, draws the base forms.
+- **`weft doctor` counts the higher-contrast forms.** Beside how many colours differ in the
+  dark, it says how many carry a form for a reader who asked for more contrast.
 - **A focused control wears a ring on Compose too.** A keyboard or a remote reaching a control
   lights a two-point accent ring, the one the web's `:focus-visible` draws and SwiftUI draws
   itself; Compose showed nothing, since its default indication is left off.
