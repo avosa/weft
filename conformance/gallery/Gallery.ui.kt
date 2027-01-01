@@ -51,7 +51,7 @@ fun Gallery(
                     onClick(label = "Shows the detail", action = null)
                 },
             ) {
-                Text("Pick", style = WeftType.body, color = WeftColor.accent)
+                Text("Pick", style = WeftType.body, color = WeftColor.ink)
             }
         }
         HorizontalDivider()

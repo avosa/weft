@@ -114,7 +114,7 @@ fn judge(
         let least = if large { LEAST_LARGE } else { LEAST };
         if ratio < least {
             out.push(
-                Diagnostic::warning(Code::LowContrast)
+                Diagnostic::error(Code::LowContrast)
                     .message(format!(
                         "`{}` on `{}` stands {ratio:.1} to 1 apart in the {theme}, and a word is read at {least} to 1",
                         ink.written(),

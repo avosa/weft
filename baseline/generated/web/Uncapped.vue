@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<{
       'justify-content': 'center'
     }"
   >
-    <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-ink)' }">
+    <span class="weft-text" :style="{ 'font': 'var(--weft-type-body)', 'color': 'var(--weft-color-surface)' }">
       {{ props.title }}
     </span>
   </div>

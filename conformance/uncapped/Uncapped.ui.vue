@@ -5,6 +5,6 @@ const props = withDefaults(defineProps<{ title: string; screen: number; scrolls?
 
 <template>
   <VStack :spacing="space.sm" width="fill" height="givenMax(scrolls ? screen * 0.8 : undefined)" :background="color.ink">
-    <Text :type="type.body" :foreground="color.ink">{{ title }}</Text>
+    <Text :type="type.body" :foreground="color.surface">{{ title }}</Text>
   </VStack>
 </template>

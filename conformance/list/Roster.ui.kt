@@ -30,7 +30,7 @@ fun Roster(
             onClick = { expanded = !expanded },
             modifier = Modifier.semantics { contentDescription = "Toggle" },
         ) {
-            Text("More", style = WeftType.body, color = WeftColor.accent)
+            Text("More", style = WeftType.body, color = WeftColor.ink)
         }
     }
 }

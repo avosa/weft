@@ -69,7 +69,7 @@ fun EmptyChat(
                     .then(if (focused) Modifier.border(2.dp, WeftFocus.ring) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(action, style = WeftType.headline, color = WeftColor.onAccent)
+                Text(action, style = WeftType.headline, color = WeftColor.accent)
             }
             }
             Spacer(Modifier.weight(1f))

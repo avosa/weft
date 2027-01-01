@@ -28,7 +28,7 @@ struct EmptyChat: View {
                 Button(action: { onStart() }, label: {
                     Text(action)
                         .weftType(WeftType.headline)
-                        .foregroundStyle(WeftColor.onAccent)
+                        .foregroundStyle(WeftColor.accent)
                 })
                     .buttonStyle(WeftPress())
                     .accessibilityLabel(action)

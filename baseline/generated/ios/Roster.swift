@@ -36,7 +36,7 @@ struct Roster: View {
             Button(action: { expanded.toggle() }, label: {
                 Text("More")
                     .weftType(WeftType.body)
-                    .foregroundStyle(WeftColor.accent)
+                    .foregroundStyle(WeftColor.ink)
             })
                 .buttonStyle(WeftPress())
                 .accessibilityLabel("Toggle")

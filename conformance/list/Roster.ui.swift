@@ -30,7 +30,7 @@ struct Roster: WeftComponent {
       Button(action: { expanded.toggle() }, label: {
         Text("More")
           .weftType(WeftType.body)
-          .foregroundStyle(WeftColor.accent)
+          .foregroundStyle(WeftColor.ink)
       })
         .accessibilityLabel("Toggle")
     }

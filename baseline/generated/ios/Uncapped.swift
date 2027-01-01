@@ -15,7 +15,7 @@ struct Uncapped: View {
         VStack(spacing: WeftSpace.sm) {
             Text(title)
                 .weftType(WeftType.body)
-                .foregroundStyle(WeftColor.ink)
+                .foregroundStyle(WeftColor.surface)
         }
             .frame(maxWidth: .infinity)
             .frame(maxHeight: scrolls ? screen * 0.8 : nil)
