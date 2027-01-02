@@ -40,6 +40,13 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **`weft simulate` drives every moment a component has.** Held still, caught at four points of
+  a turn, and each piece of its own state at the other value: each moment is resolved and placed,
+  and what every control tells assistive technology is read back from it with the size a finger
+  has to hit. With `--check` a control nobody can name or nobody can hit is a failure, and a
+  control a project has answered for is named in `simulate.allow` with its reason. It runs in the
+  gate. A turn now reads as the number it is at that moment, so a component that moves is drawn
+  at rest rather than not drawn at all.
 - **SwiftUI lays it out where the solver said it would.** A measuring programme is written from
   what the solver drew, compiled against the project's own generated Swift with the solver's own
   stand-ins, and run through SwiftUI's layout engine; every size is held to what the solver says,

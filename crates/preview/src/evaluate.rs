@@ -30,6 +30,9 @@ pub struct Against<'a> {
     pub fixture: &'a Fixture,
     /// The room it was given.
     pub viewport: Viewport,
+    /// Where in a turn the component is caught: nothing for a component at rest, which is what a
+    /// reader who asked for less movement is given, and a share of one turn otherwise.
+    pub moment: Option<f64>,
 }
 
 /// One component, resolved for one set of values at one width in one appearance.
@@ -291,6 +294,12 @@ impl Hand<'_> {
     /// nothing at all before this, so a card choosing between two shapes drew neither.
     fn derive(&mut self, component: &ir::Component) {
         for state in &component.state {
+            // A piece of state the caller drove is what it was driven to; everything derived from
+            // it follows, which is what makes a moment of a component a moment and not a guess.
+            if let Some(value) = self.against.fixture.get(&state.name) {
+                self.scope.insert(state.name.clone(), value.clone());
+                continue;
+            }
             if let Some(value) = self.read(&state.initial) {
                 self.scope.insert(state.name.clone(), value);
             }
@@ -704,6 +713,27 @@ impl Hand<'_> {
                 // reads them asks for the token rather than for a figure.
                 _ => Some(Given::Token(token.clone())),
             },
+            // A turn is one number going round, which the arrangement reads. Where the component
+            // is caught in that turn is said by whoever asked for the scene; a component at rest
+            // is every turn at nought, which is what a reader who asked for less movement sees.
+            Expr::Turn { turning, share, .. } => {
+                let started = share
+                    .as_ref()
+                    .and_then(|share| {
+                        let held = self.read(share)?;
+                        self.counted(&held)
+                    })
+                    .unwrap_or(0.0);
+                let moment = self
+                    .against
+                    .moment
+                    .map_or(0.0, |moment| (moment + started).rem_euclid(1.0));
+                Some(Given::Number(match turning {
+                    ir::Turning::Over | ir::Turning::Once => moment,
+                    // Out and back: as far out at the half as round and round is at the end.
+                    ir::Turning::Back => 1.0 - (moment * 2.0 - 1.0).abs(),
+                }))
+            }
             // A translated phrase reads as its key here. What the key says is the app's catalogue,
             // which is not the compiler's to hold: a comparison against a reference image is told
             // the key and can be given the phrase by whoever has the catalogue.

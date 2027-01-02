@@ -51,6 +51,7 @@ fn scene(source: &str, fixture: &Fixture) -> preview::Scene {
             siblings: &[],
             fixture,
             viewport: Viewport::of(390.0, 844.0, ir::Theme::Light),
+            moment: None,
         },
     )
 }
