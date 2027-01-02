@@ -32,6 +32,11 @@ cut, which happens when the first application adopts Weft.
   laptop while every other target drew the laptop's. They read the window now, as the stylesheet
   already did. A difference that is the measurer's own approximation is named with its reason in
   `tools/native-preview/web/allowed` and counted out loud; nothing is skipped silently.
+- **A stand-in names the token a prop defaults to.** A property whose default is a text style,
+  a colour or a length was stood in for by a made-up number, so the solver drew a component in
+  whatever face it reaches for rather than the one written — and a harness mounting the same
+  component drew a third thing. The stand-in is the token now, on both sides, and `weft report
+  --fixtures` writes it so a harness mounts what the solver measured.
 - **A browser reads the tokens back.** The first harness a gate can ask: one page built from the
   project's own generated stylesheet — a swatch per colour, a line per text style — opened in a
   real browser in both appearances, read back through its computed styles and held to what

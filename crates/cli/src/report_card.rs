@@ -82,6 +82,72 @@ struct TypeStyle {
     weight: u16,
 }
 
+/// The stand-in every prop is given, written out so a harness mounts a component with exactly
+/// what the solver drew it with: two sides measuring different components agree about nothing.
+pub fn fixtures(root: &Path, color: Color, out: &Path) -> ExitCode {
+    let mut diagnostics = Report::new();
+    let Some(mut open) = session::Session::open(root, &mut diagnostics) else {
+        eprintln!("{}", diagnostics.render(color, false));
+        return ExitCode::FAILURE;
+    };
+    open.refresh(&mut diagnostics);
+    let mut out_by_component: BTreeMap<String, BTreeMap<String, serde_json::Value>> =
+        BTreeMap::new();
+    for component in &open.components {
+        let stood = crate::render::standing(component);
+        let mut props = BTreeMap::new();
+        for prop in &component.props {
+            // A prop whose default names a token is given that token, not a number standing in
+            // for one: a harness handed eight where a text style was meant drew in whatever font
+            // it found, and measured a component nobody wrote.
+            if let Some(ir::Expr::Token { token, .. }) = prop.default.as_ref() {
+                props.insert(
+                    prop.name.clone(),
+                    serde_json::json!({ "weft": format!("{}.{}", token.kind.prefix(), token.name) }),
+                );
+                continue;
+            }
+            if let Some(given) = stood.get(&prop.name) {
+                props.insert(prop.name.clone(), as_json(given));
+            }
+        }
+        out_by_component.insert(component.name.clone(), props);
+    }
+    let written = serde_json::to_string_pretty(&out_by_component).unwrap_or_default();
+    if let Err(error) = std::fs::write(out, written) {
+        report::fail(
+            &format!("{} could not be written: {error}", out.display()),
+            "pass --out with a directory that exists",
+        );
+        return ExitCode::FAILURE;
+    }
+    report::done(&format!("wrote {}", out.display()));
+    ExitCode::SUCCESS
+}
+
+/// One stand-in as a harness reads it.
+fn as_json(given: &preview::Given) -> serde_json::Value {
+    use serde_json::Value;
+    match given {
+        preview::Given::Text(said) => Value::String(said.clone()),
+        preview::Given::Whole(count) => Value::from(*count),
+        preview::Given::Number(value) => Value::from(*value),
+        preview::Given::Bool(truth) => Value::Bool(*truth),
+        preview::Given::List(items) => Value::Array(items.iter().map(as_json).collect()),
+        preview::Given::Record(fields) => Value::Object(
+            fields
+                .iter()
+                .map(|(name, held)| (name.clone(), as_json(held)))
+                .collect(),
+        ),
+        preview::Given::Nothing => Value::Null,
+        // A token a stand-in names, for a harness to spell in its own target's words.
+        preview::Given::Token(token) => serde_json::json!({
+            "weft": format!("{}.{}", token.kind.prefix(), token.name)
+        }),
+    }
+}
+
 /// What the solver says every component comes out as at every cell, for a harness that measures
 /// the same component on a device: a capture compared against nothing proves nothing.
 pub fn geometry(root: &Path, color: Color, out: &Path) -> ExitCode {

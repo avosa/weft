@@ -172,6 +172,7 @@ dependencies = [
  "clap",
  "config",
  "diag",
+ "emit",
  "emit-compose",
  "emit-swiftui",
  "emit-vue",
