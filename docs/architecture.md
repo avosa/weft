@@ -282,6 +282,9 @@ baseline for every target and refuses a leak by line.
 - **Bold text is followed where a platform has it.** A reader who asked for bold text gets every
   weight one step up the scale on iOS, which Compose does itself when it resolves a font. A
   browser has no such setting, which is the one deliberate difference here.
+- **Space written after a size is around it.** A box framed and then padded is the frame plus
+  the padding on every target: the order a component is written in is the order it is drawn in,
+  and a browser is told the stated size is the content's so it agrees.
 - **A line is as tall as the design says.** A typography token's line height is the height of
   every line, the first one included, on all three: CSS and Compose give it by themselves, and
   SwiftUI is given the difference between the design's line and the face's own, shared above and

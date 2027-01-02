@@ -509,6 +509,21 @@ impl Hand<'_> {
         {
             set.weight = weight;
         }
+        // Space said after a size is space around it. Every target applies what was written in
+        // the order it was written, so a box framed and then padded is the frame plus the
+        // padding: read as the other way round a pull's three dots measured half their height.
+        let ends = |names: &[&str]| {
+            element
+                .attributes
+                .iter()
+                .filter(|attribute| names.iter().any(|name| attribute.name.starts_with(name)))
+                .map(|attribute| attribute.span.end)
+                .max()
+        };
+        if let (Some(padded), Some(sized)) = (ends(&["padding"]), ends(&["width", "height"])) {
+            style.padding_outside = padded > sized;
+        }
+
         // A rule is drawn in the separator token and a waiting mark in the ink, on every target,
         // so the scene carries the same colour the emitters write.
         let drawn_in = match element.kind.primitive() {
@@ -1056,5 +1071,6 @@ fn over(caller: Style, own: Style) -> Style {
         type_style: caller.type_style.or(own.type_style),
         opacity: caller.opacity.or(own.opacity),
         aspect: caller.aspect.or(own.aspect),
+        padding_outside: caller.padding_outside || own.padding_outside,
     }
 }
