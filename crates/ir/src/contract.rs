@@ -6,11 +6,33 @@
 //! so it names tokens rather than numbers — a number is a value at one width on one device, and a
 //! token is what the design decided.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
 use crate::{TokenRef, WidthClass};
+
+/// One axis of the contract, as a primitive speaks for it. A section a primitive has no axis for
+/// is not a section it left unsaid: a spacer has no type, a rule has no words, and nothing about
+/// either is missing when they say nothing about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Axis {
+    /// How large it is and how it fills what holds it.
+    Geometry,
+    /// What it holds apart, inside and between.
+    Spacing,
+    /// How its words are set.
+    Type,
+    /// What it paints with.
+    Colour,
+    /// Its hairlines and its corners.
+    Edges,
+    /// What it can be acted on with.
+    Interaction,
+    /// What it tells assistive technology.
+    Accessibility,
+}
 
 /// A component's whole contract: one section per axis the engineering brief names, each holding
 /// what the component actually says about that axis.
@@ -38,6 +60,11 @@ pub struct Contract {
     pub accessibility: Accessibility,
     /// The width classes it says anything different at.
     pub adaptive: BTreeSet<WidthClass>,
+    /// What each primitive in it left unsaid on an axis it speaks for: a word with no type, a
+    /// control with nothing to announce. Counted per axis, because one of these is a question and
+    /// twenty is a component drawing with the platform's own defaults.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub unsaid: BTreeMap<Axis, usize>,
 }
 
 /// How large a component is and how it fills what holds it, as the set of things that are true

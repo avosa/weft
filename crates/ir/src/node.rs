@@ -96,6 +96,29 @@ impl Primitive {
     }
 
     /// Whether the primitive takes text and inline elements rather than a view tree.
+    /// The axes of the contract this primitive speaks for. A section it has no axis for is not a
+    /// section it left unsaid: a spacer has no type, and a rule has no words.
+    pub fn axes(self) -> &'static [crate::contract::Axis] {
+        use crate::contract::Axis::{
+            Accessibility, Colour, Edges, Geometry, Interaction, Spacing, Type,
+        };
+        match self {
+            // What paints with a colour of its own is a word, a rule and a waiting mark: a
+            // container that paints nothing is not a container that forgot to.
+            Self::Text => &[Geometry, Type, Colour, Accessibility],
+            Self::Button => &[Geometry, Spacing, Edges, Interaction, Accessibility],
+            Self::Image => &[Geometry, Accessibility],
+            Self::Progress => &[Geometry, Colour, Accessibility],
+            Self::VStack | Self::HStack | Self::ZStack | Self::List | Self::Grid | Self::Flow => {
+                &[Geometry, Spacing, Edges]
+            }
+            Self::Scroll => &[Geometry, Spacing],
+            Self::Divider => &[Geometry, Colour],
+            Self::Spacer | Self::Slot => &[Geometry],
+        }
+    }
+
+    /// Whether the primitive takes text and inline elements rather than a view tree.
     pub const fn takes_text(self) -> bool {
         matches!(self, Self::Text)
     }

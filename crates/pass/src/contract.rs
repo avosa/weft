@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use ir::{
-    Attribute, Component, Contract, ContractState, Holding, Node, Primitive, TokenRef, Value,
+    Attribute, Axis, Component, Contract, ContractState, Holding, Node, Primitive, TokenRef, Value,
     Width, WidthClass,
 };
 
@@ -28,6 +28,7 @@ pub fn contract(component: &Component) -> Contract {
             read_attribute(&mut out, attribute);
         }
         read_element(&mut out, element);
+        read_unsaid(&mut out, element);
     });
     out.adaptive = widths(component);
     out
@@ -83,6 +84,49 @@ fn read_measure(out: &mut Contract, attribute: &Attribute) {
             });
         }
     }
+}
+
+/// What a primitive speaks for and said nothing about. A word with no type is drawn in whatever
+/// the platform reaches for, which is three faces at three sizes; a control nobody named is a
+/// control a reader meets as "button".
+fn read_unsaid(out: &mut Contract, element: &ir::Element) {
+    let Some(primitive) = element.kind.primitive() else {
+        return;
+    };
+    for axis in primitive.axes() {
+        let said = match axis {
+            Axis::Type => {
+                element.attribute("type").is_some() || element.attribute("text-style").is_some()
+            }
+            Axis::Colour => {
+                element.attribute("foreground").is_some()
+                    || element.attribute("color").is_some()
+                    || element.attribute("background").is_some()
+            }
+            Axis::Accessibility => !element.a11y.is_empty() || holds_words(element),
+            // Geometry, spacing, edges and interaction are said by what holds the element as
+            // often as by the element, so nothing is counted unsaid there: a row's padding is
+            // the row's, and a word inside it needs none of its own.
+            _ => true,
+        };
+        if !said {
+            *out.unsaid.entry(*axis).or_default() += 1;
+        }
+    }
+}
+
+/// Whether an element carries words anywhere inside it, which is a name for anything that needs
+/// one: a control holding a row holding a word is named by that word.
+fn holds_words(element: &ir::Element) -> bool {
+    element.children.iter().any(|child| {
+        let mut found = false;
+        child.visit(&mut |node| {
+            if matches!(node, Node::Text { .. }) {
+                found = true;
+            }
+        });
+        found
+    })
 }
 
 /// What an element itself says: what it is, what it answers to, and what it tells a reader.
