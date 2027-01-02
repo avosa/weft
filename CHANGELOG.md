@@ -32,6 +32,12 @@ cut, which happens when the first application adopts Weft.
   laptop while every other target drew the laptop's. They read the window now, as the stylesheet
   already did. A difference that is the measurer's own approximation is named with its reason in
   `tools/native-preview/web/allowed` and counted out loud; nothing is skipped silently.
+- **A loop's items belong to the stack that holds them.** Drawn as a stack of their own they ran
+  down whatever held them, so three pips five points tall measured fifteen and a row of story
+  bars measured a column. They are children of the stack the loop sits in now, as they are on
+  every target, and a browser agrees with the solver about both. The harness found this: a
+  hundred and thirty-two components measured in a real browser, none disagreeing, eight differing
+  for a reason written down beside them.
 - **What the application draws is not measured here.** The geometry report says which components
   hold something the application owns, and the harness leaves those to it: comparing its own
   stand-in against the solver's is two guesses held to each other, not a gate. Over the first

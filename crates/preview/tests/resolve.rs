@@ -169,7 +169,9 @@ fn every_piece_keeps_an_identity_that_says_where_it_sits() {
     );
     let scene = scene(EACH, &fixture);
     let ids: Vec<&str> = scene.pieces().map(|piece| piece.id.as_str()).collect();
-    assert_eq!(ids, vec!["root", "0", "0.0", "0.1"]);
+    // A loop's items are children of whatever holds the loop, as they are on every target: the
+    // loop itself is not a piece, so nothing is drawn for it and nothing is counted for it.
+    assert_eq!(ids, vec!["root", "0", "1"]);
     // And the same component with the same values resolves to the same names, which is what lets
     // two scenes be compared piece by piece.
     let again = scene_again(&fixture);
