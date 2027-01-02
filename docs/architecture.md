@@ -57,6 +57,10 @@ declared beside it: geometry, spacing, type, colour, edges, states, motion, inte
 accessibility and the width classes it adapts at. Every value is the token the design named, so
 the contract says what was decided rather than what one device computed.
 
+`weft contract --measured` adds what the component *did*: what it wanted at every cell the
+project is held to. A size that never changes is not the same claim as an arrangement that never
+changes, and the contract keeps the two apart.
+
 A shadow is named by the token it is cast in, and a component that draws differently at a width
 says which axes change there and whether the arrangement itself is written again.
 
