@@ -298,11 +298,65 @@ impl Hand<'_> {
     fn children(&mut self, nodes: &[Node], id: &PieceId) -> Vec<Piece> {
         let mut out = Vec::new();
         for node in nodes {
+            // A loop's items are children of whatever holds the loop, on every target: a row of
+            // them runs along the row. Drawn as a stack of their own they ran down it, so three
+            // pips five points tall measured fifteen and a row of bars measured a column.
+            if matches!(node, Node::Each { .. }) {
+                let items = self.each_pieces(node, id, out.len());
+                out.extend(items);
+                continue;
+            }
             if let Some(piece) = self.node(node, &id.child(out.len())) {
                 out.push(piece);
             }
         }
         out
+    }
+
+    /// Every item a loop draws, each one a child of whatever holds the loop, numbered on from
+    /// what is already there.
+    fn each_pieces(&mut self, held: &Node, id: &PieceId, from: usize) -> Vec<Piece> {
+        let Node::Each {
+            item,
+            index,
+            list,
+            body,
+            span,
+            ..
+        } = held
+        else {
+            return Vec::new();
+        };
+        let (item, index, span) = (item.as_str(), index.as_deref(), *span);
+        let Some(items) = self.read(list).and_then(|held| match held {
+            Given::List(items) => Some(items),
+            _ => None,
+        }) else {
+            self.unknown(id, "a loop reads a list nothing was given for", span);
+            return Vec::new();
+        };
+        let held_item = self.scope.get(item).cloned();
+        let held_index = index.and_then(|name| self.scope.get(name).cloned());
+        let mut drawn = Vec::new();
+        for (at, one) in items.iter().enumerate() {
+            self.scope.insert(item.to_owned(), one.clone());
+            if let Some(name) = index {
+                #[expect(
+                    clippy::cast_possible_wrap,
+                    reason = "a list a component draws is far smaller than a signed count"
+                )]
+                self.scope.insert(name.to_owned(), Given::Whole(at as i64));
+            }
+            if let Some(piece) = self.node(body, &id.child(from + drawn.len())) {
+                drawn.push(piece);
+            }
+        }
+        // The loop's own names leave with it, so a name outside it reads what it read before.
+        restore(&mut self.scope, item, held_item);
+        if let Some(name) = index {
+            restore(&mut self.scope, name, held_index);
+        }
+        drawn
     }
 
     /// Who owns what an element draws.
