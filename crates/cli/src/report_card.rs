@@ -158,9 +158,10 @@ pub fn geometry(root: &Path, color: Color, out: &Path) -> ExitCode {
     };
     open.refresh(&mut diagnostics);
     let cells = crate::compare::viewports(&open);
-    let mut said: BTreeMap<String, BTreeMap<String, BTreeMap<&'static str, f64>>> = BTreeMap::new();
+    let mut said: BTreeMap<String, serde_json::Value> = BTreeMap::new();
     for component in &open.components {
         let mut by_cell = BTreeMap::new();
+        let mut theirs = false;
         for cell in &cells {
             let (scene, _) =
                 crate::render::lay(&open, component, cell.width, cell.height, ir::Theme::Light);
@@ -179,8 +180,15 @@ pub fn geometry(root: &Path, color: Color, out: &Path) -> ExitCode {
                 cell.name.clone(),
                 BTreeMap::from([("width", wants.size.width), ("height", wants.size.height)]),
             );
+            // What the application draws is the application's to measure: a component holding
+            // one is a component this solver only knows the shape of, and a harness comparing
+            // its own stand-in against that is comparing two guesses.
+            theirs |= wants.elsewhere;
         }
-        said.insert(component.name.clone(), by_cell);
+        said.insert(
+            component.name.clone(),
+            serde_json::json!({ "at": by_cell, "theirs": theirs }),
+        );
     }
     let written = serde_json::to_string_pretty(&said).unwrap_or_default();
     if let Err(error) = std::fs::write(out, written) {

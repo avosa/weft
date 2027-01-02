@@ -18,7 +18,7 @@ const root = resolve(process.argv[2] ?? '.')
 const generated = resolve(root, process.argv[3] ?? 'generated/web')
 const shape = JSON.parse(await readFile(resolve(process.argv[4] ?? 'geometry.json'), 'utf8')) as Record<
   string,
-  Record<string, { width: number; height: number }>
+  { at: Record<string, { width: number; height: number }>; theirs: boolean }
 >
 const stood = JSON.parse(await readFile(resolve(process.argv[5] ?? 'fixtures.json'), 'utf8')) as Record<
   string,
@@ -94,14 +94,22 @@ const sheet =
   (await readFile(join(generated, 'weft-tokens.css'), 'utf8')) +
   (await readFile(join(generated, 'weft.css'), 'utf8'))
 
-const cells = Object.values(shape)[0] ?? {}
+const cells = Object.values(shape)[0]?.at ?? {}
 const browser = await chromium.launch()
 const findings: string[] = []
-let held = 0
+let agreed = 0
 let unmountable = 0
+let theirs = 0
 for (const [name, module] of modules) {
-  const says = shape[name]
-  if (!says) continue
+  const held = shape[name]
+  if (!held) continue
+  // What the application draws is the application's to measure. A component holding one is not
+  // this harness's to judge: its own stand-in against the solver's is two guesses compared.
+  if (held.theirs) {
+    theirs += 1
+    continue
+  }
+  const says = held.at
   let html = ''
   try {
     const loaded = await import(module)
@@ -141,13 +149,13 @@ for (const [name, module] of modules) {
       )
       continue
     }
-    held += 1
+    agreed += 1
   }
 }
 await browser.close()
 
 console.log(
-  `native-web: ${held} agreed, ${findings.length} did not, ${unmountable} could not be mounted here`,
+  `native-web: ${agreed} agreed, ${findings.length} did not, ${theirs} hold something the application draws and ${unmountable} could not be mounted here`,
 )
 for (const one of findings.slice(0, 40)) console.error(`native-web: ${one}`)
 process.exit(findings.length > 0 ? 1 : 0)

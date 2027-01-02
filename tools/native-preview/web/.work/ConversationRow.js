@@ -30,7 +30,7 @@ const _hoisted_7 = {
   key: 0,
   class: "weft-text",
   style: {
-    font: "var(--weft-type-footnote)",
+    font: "var(--weft-type-callout)",
     color: "var(--weft-color-success)",
     "--weft-line-limit": 1
   }
@@ -39,7 +39,7 @@ const _hoisted_8 = {
   key: 2,
   class: "weft-text",
   style: {
-    font: "var(--weft-type-footnote)",
+    font: "var(--weft-type-callout)",
     color: "var(--weft-color-fgMuted)",
     "--weft-line-limit": 1
   }
