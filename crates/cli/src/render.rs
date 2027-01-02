@@ -125,7 +125,7 @@ pub fn draw(
 
 /// A stand-in value for every prop, so a component draws with something in it: the same values
 /// the laboratory uses, with every question answered yes.
-fn standing(component: &ir::Component) -> preview::Fixture {
+pub fn standing(component: &ir::Component) -> preview::Fixture {
     let mut fixture = preview::Fixture::new();
     for prop in &component.props {
         // What the component draws when a caller says nothing is what it was given a default
@@ -195,6 +195,9 @@ fn lays_out_by(component: &ir::Component, name: &str) -> bool {
 /// A default written as a value rather than worked out, which is what a stand-in can use.
 fn written(expr: &ir::Expr) -> Option<preview::Given> {
     match expr {
+        // A default that names a token is that token: a number standing in for a text style
+        // drew a component in whatever face the solver reaches for rather than the one written.
+        ir::Expr::Token { token, .. } => Some(preview::Given::Token(token.clone())),
         ir::Expr::Number { value, .. } => Some(preview::Given::Number(*value)),
         ir::Expr::Int { value, .. } => Some(preview::Given::Whole(*value)),
         ir::Expr::Text { value, .. } => Some(preview::Given::Text(value.clone())),

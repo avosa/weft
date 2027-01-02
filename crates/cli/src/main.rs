@@ -182,6 +182,11 @@ enum Command {
         /// harness that measures the same component on a device.
         #[arg(long, value_name = "FILE")]
         geometry: Option<PathBuf>,
+
+        /// Write the stand-in every prop is given, so a harness mounts a component with what
+        /// the solver drew it with.
+        #[arg(long, value_name = "FILE")]
+        fixtures: Option<PathBuf>,
     },
     /// Write what a component promises — its geometry, spacing, colours, states, motion,
     /// interaction, accessibility and the widths it adapts at — as JSON.
@@ -361,10 +366,12 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             out,
             expected,
             geometry,
-        } => match (expected, geometry) {
-            (Some(path), _) => report_card::expected(root, color, &path),
-            (None, Some(path)) => report_card::geometry(root, color, &path),
-            (None, None) => report_card::run(root, color, out.as_deref()),
+            fixtures,
+        } => match (expected, geometry, fixtures) {
+            (Some(path), _, _) => report_card::expected(root, color, &path),
+            (None, Some(path), _) => report_card::geometry(root, color, &path),
+            (None, None, Some(path)) => report_card::fixtures(root, color, &path),
+            (None, None, None) => report_card::run(root, color, out.as_deref()),
         },
         Command::Inspect {
             component,

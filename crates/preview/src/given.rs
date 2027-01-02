@@ -31,6 +31,9 @@ pub enum Given {
     Record(BTreeMap<String, Given>),
     /// Nothing, for a value a component says may be absent.
     Nothing,
+    /// A token the design named, for a property whose default is one: a colour, a length, a text
+    /// style. Standing a number in for one drew a component nobody wrote.
+    Token(ir::TokenRef),
 }
 
 impl Given {

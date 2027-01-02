@@ -848,17 +848,26 @@ impl Hand<'_> {
     /// What an attribute resolves to, where it names a token.
     fn resolved(&mut self, attribute: &Attribute) -> Option<&TokenValue> {
         let value = attribute.value.at(self.against.viewport.class)?;
-        match value {
+        let named = match value {
             Value::Token { token }
             | Value::Expr {
                 expr: Expr::Token { token, .. },
-            } => self.against.tokens.get(
-                token,
-                self.against.viewport.class,
-                self.against.viewport.theme,
-            ),
-            _ => None,
-        }
+            } => token.clone(),
+            // A property handed a token by its caller, or defaulting to one: the name stands in
+            // the scope, and what it names is what the design decided.
+            Value::Expr {
+                expr: Expr::Ref { name, path, .. },
+            } if path.is_empty() => match self.scope.get(name) {
+                Some(Given::Token(token)) => token.clone(),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        self.against.tokens.get(
+            &named,
+            self.against.viewport.class,
+            self.against.viewport.theme,
+        )
     }
 
     /// One token, looked up for this width and appearance.
@@ -957,6 +966,9 @@ fn written(value: &Given) -> String {
             }
         }
         Given::Bool(held) => held.to_string(),
+        // A token drawn where words go is the name the design gave it, which is what a report
+        // and a reader both want to see rather than a resolved number.
+        Given::Token(token) => format!("{}.{}", token.kind.prefix(), token.name),
         Given::List(items) => items.iter().map(written).collect::<Vec<_>>().join(", "),
         // An absence reads as nothing, and so does a model: a line that drew a model would be
         // drawing the shape of a thing rather than anything about it.
