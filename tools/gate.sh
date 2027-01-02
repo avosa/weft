@@ -91,7 +91,8 @@ run "pinned renders" cargo run --quiet --bin weft -- --root baseline compare
 # What a release can show for itself: every gate, where it stands and the evidence behind it. A
 # gate waiting on a device says so here rather than being left out, because a gate nobody ran is
 # a gate that failed.
-run "the report reads" cargo run --quiet --bin weft -- --root baseline report --out "$(mktemp -t weft-report)"
+run "the report reads" cargo run --quiet --bin weft -- --root baseline report \
+    --out "$(mktemp "${TMPDIR:-/tmp}/weft-report.XXXXXX")"
 run "build plugins run" sh tools/verify-plugins.sh
 # Installing packages the release binary, so it rides with the release build rather than with
 # the pre-commit hook.

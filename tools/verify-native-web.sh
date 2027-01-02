@@ -25,8 +25,10 @@ if [ ! -d "$harness/node_modules/playwright" ]; then
     exit 2
 fi
 
-says="$(mktemp -t weft-expected)"
-shape="$(mktemp -t weft-geometry)"
+# A template with its own Xs: a bare prefix is a template to one mktemp and a refusal to the
+# other, and the path came out empty on a Linux runner.
+says="$(mktemp "${TMPDIR:-/tmp}/weft-expected.XXXXXX")"
+shape="$(mktemp "${TMPDIR:-/tmp}/weft-geometry.XXXXXX")"
 cargo run --quiet --bin weft -- --root "$root" report --expected "$says" >/dev/null
 cargo run --quiet --bin weft -- --root "$snapped" report --geometry "$shape" >/dev/null
 cd "$harness"
