@@ -24,6 +24,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A scroll gives way before its neighbours do.** Inside a column a scroll takes at most the
+  room left over rather than the room its content wants: on Compose it carries a weight that does
+  not force it to fill, and on the web it is allowed to shrink (`min-height: 0`), which a flex
+  child is not by default. Without this a sheet whose rows scroll above a foot pushed the foot
+  off the bottom and the last row could not be reached — the reader scrolled and the list ended
+  early.
 - **The contract is measured, not only promised.** `weft contract --measured` resolves and places
   a component at every cell the project is held to and says what it wanted at each, so a contract
   carries what a component does beside what it says. A size that never changes is not the same
