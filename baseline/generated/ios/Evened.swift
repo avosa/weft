@@ -11,7 +11,7 @@ struct Evened: View {
 
     var body: some View {
         VStack {
-            Spacer()
+            Spacer(minLength: 0)
         }
             .frame(maxWidth: even ? .infinity : nil)
             .background(WeftColor.surface)

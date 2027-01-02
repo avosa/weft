@@ -7,6 +7,22 @@ cut, which happens when the first application adopts Weft.
 
 ### Fixed
 
+- **A component that asks for a width class keeps its own height on iOS.** The reader was a
+  geometry reader wrapped around the content, which has no height of its own, so every such
+  component collapsed wherever a parent sized itself to what it held. The width is now read
+  behind the content instead, which leaves the content to say how tall it is.
+- **A spacer adds nothing of its own on iOS.** SwiftUI gives one a least length, so a stack
+  holding only a spacer came out eight points taller than the same stack on the other targets.
+- **A length written as a plain number, or taken from a property, reaches the layout.** The
+  solver asked the design for a token first and gave up when there was none, so a chip's own
+  padding and every size a caller decides were dropped — a row measured as though nothing had
+  been said about it.
+- **What is drawn over something takes that thing's size.** An overlay was measured among the
+  children it is drawn over, so a tile with a mark in its corner measured as tall as the tile
+  and the mark together.
+- **Space said after a fill is inside it.** Padding written after a size is space around that
+  size, but only where a number was said: counted after a fill it made a docked chip half as
+  tall again as it is drawn.
 - **Bold text reaches every word on iOS.** A weight written by name ignored the reader's Bold
   Text setting the way a size in points ignored Dynamic Type; every weight now moves one step up
   the scale when it is asked for, so the difference a design draws between a name and the line
@@ -24,6 +40,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **SwiftUI lays it out where the solver said it would.** A measuring programme is written from
+  what the solver drew, compiled against the project's own generated Swift with the solver's own
+  stand-ins, and run through SwiftUI's layout engine; every size is held to what the solver says,
+  and a difference somebody looked at is named in an allowed file with its reason rather than
+  skipped. It found five faults on its first run, all of them fixed above.
 - **A browser lays it out where the solver said it would, and the width classes reach the page.**
   The geometry half of the harness opens each component's own snapshot under the project's own
   stylesheet at every cell and holds what the browser measures to what the solver says. It found

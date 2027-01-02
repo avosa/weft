@@ -1,0 +1,5 @@
+# Where SwiftUI and this solver disagree for a reason somebody looked at, one per line as
+# `<component> <cell|*> <why>`. Nothing is skipped silently; a line here is a difference named.
+Panel 844-across the width class settles a frame after the first layout, and one measuring pass reads the narrowest
+Panel 1024 the width class settles a frame after the first layout, and one measuring pass reads the narrowest
+Panel 1366 the width class settles a frame after the first layout, and one measuring pass reads the narrowest

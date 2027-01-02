@@ -15,6 +15,7 @@ fn piece(id: &str, kind: PieceKind, style: Style, children: Vec<Piece>) -> Piece
         says: Semantics::default(),
         at: diag::Span::default(),
         children,
+        over: 0,
     }
 }
 

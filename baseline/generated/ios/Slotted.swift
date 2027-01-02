@@ -13,7 +13,7 @@ struct Slotted<Content: View>: View {
             Text(title)
                 .weftType(WeftType.headline)
                 .foregroundStyle(WeftColor.ink)
-            Spacer()
+            Spacer(minLength: 0)
             content
         }
     }

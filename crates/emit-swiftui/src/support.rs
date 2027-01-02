@@ -402,6 +402,8 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     w.blank();
     width_class(&mut w);
     w.blank();
+    width_key(&mut w);
+    w.blank();
     width_reader(&mut w);
     w.blank();
     window_width_reader(&mut w);
@@ -558,6 +560,23 @@ fn width_class(w: &mut Writer) {
     );
 }
 
+/// The width a parent gave, carried up from behind the content.
+fn width_key(w: &mut Writer) {
+    w.comment(
+        "/// ",
+        "The width read behind a component, which its class is taken from.",
+    );
+    w.block("public struct WeftWidthKey: PreferenceKey {", "}", |w| {
+        w.line("public static let defaultValue: CGFloat = 0");
+        w.blank();
+        w.block(
+            "public static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {",
+            "}",
+            |w| w.line("value = max(value, nextValue())"),
+        );
+    });
+}
+
 /// The reader that turns a parent's width into a class and hands it to the content.
 fn width_reader(w: &mut Writer) {
     w.comment(
@@ -577,14 +596,35 @@ fn width_reader(w: &mut Writer) {
                 |w| w.line("self.content = content"),
             );
             w.blank();
+            w.line("@State private var wide: CGFloat = 0");
+            w.blank();
+            // The width is read behind the content, not around it: a reader wrapped around a
+            // component has no height of its own, so every component asking for a width class
+            // collapsed wherever a parent sized itself to what it held.
             w.block("public var body: some View {", "}", |w| {
-                w.block("GeometryReader { proxy in", "}", |w| {
-                    w.line("content(WeftWidthClass.of(width: proxy.size.width))");
+                w.line("content(WeftWidthClass.of(width: wide))");
+                w.indented(|w| {
+                    w.line(".frame(maxWidth: .infinity, alignment: .topLeading)");
+                    w.line(".background(");
                     w.indented(|w| {
-                        w.line(".frame(width: proxy.size.width, alignment: .topLeading)");
+                        w.block("GeometryReader { proxy in", "}", |w| {
+                            w.line("Color.clear");
+                            w.indented(|w| {
+                                w.line(
+                                    ".preference(key: WeftWidthKey.self, value: proxy.size.width)",
+                                );
+                            });
+                        });
                     });
+                    w.line(")");
+                    w.block(
+                        ".onPreferenceChange(WeftWidthKey.self) { said in",
+                        "}",
+                        |w| {
+                            w.line("Task { @MainActor in wide = said }");
+                        },
+                    );
                 });
-                w.indented(|w| w.line(".frame(maxWidth: .infinity)"));
             });
         },
     );
@@ -984,7 +1024,11 @@ fn fonts(w: &mut Writer) {
             w.line("return (face ?? UIFont.systemFont(ofSize: size)).lineHeight");
             w.line("#elseif canImport(AppKit)");
             w.line("let face = family.flatMap { NSFont(name: $0, size: size) }");
-            w.line("return (face ?? NSFont.systemFont(ofSize: size)).boundingRectForFont.height");
+            w.line("let drawn = face ?? NSFont.systemFont(ofSize: size)");
+            // How far a line takes, which is between baselines: the box a face could draw in is
+            // larger than that, and measuring by the box said every line was already taller than
+            // the design asked for, so nothing was added and a row came out short.
+            w.line("return drawn.ascender - drawn.descender + drawn.leading");
             w.line("#else");
             w.line("return size * 1.2");
             w.line("#endif");

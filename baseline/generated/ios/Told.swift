@@ -11,7 +11,7 @@ struct Told: View {
 
     var body: some View {
         VStack {
-            Spacer()
+            Spacer(minLength: 0)
         }
             .frame(width: 3)
             .frame(height: tall)

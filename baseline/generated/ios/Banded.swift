@@ -12,13 +12,13 @@ struct Banded: View {
     var body: some View {
         WeftShareRow(spacing: WeftSpace.xs) {
             HStack(spacing: WeftSpace.xs) {
-                Spacer()
+                Spacer(minLength: 0)
             }
                 .frame(height: 8)
                 .background(WeftColor.ink)
                 .weftWidthShare(share)
             HStack(spacing: WeftSpace.xs) {
-                Spacer()
+                Spacer(minLength: 0)
             }
                 .frame(height: 8)
                 .background(WeftColor.border)

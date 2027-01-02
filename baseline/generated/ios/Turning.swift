@@ -13,7 +13,7 @@ struct Turning: View {
 
     var body: some View {
         VStack {
-            Spacer()
+            Spacer(minLength: 0)
         }
             .frame(maxWidth: .infinity)
             .background(WeftColor.surface)

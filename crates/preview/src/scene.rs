@@ -331,6 +331,14 @@ pub struct Piece {
     /// What is inside it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<Piece>,
+    /// How many of the last children are drawn over the rest rather than laid out among them:
+    /// what is drawn over something takes that thing's size and adds nothing to it.
+    #[serde(skip_serializing_if = "is_none", default)]
+    pub over: usize,
+}
+
+const fn is_none(over: &usize) -> bool {
+    *over == 0
 }
 
 fn is_quiet(says: &Semantics) -> bool {
@@ -338,6 +346,20 @@ fn is_quiet(says: &Semantics) -> bool {
 }
 
 impl Piece {
+    /// The children laid out among one another.
+    #[must_use]
+    pub fn laid(&self) -> &[Piece] {
+        let over = self.over.min(self.children.len());
+        &self.children[..self.children.len() - over]
+    }
+
+    /// The children drawn over the rest, which take the size the rest settled on.
+    #[must_use]
+    pub fn drawn_over(&self) -> &[Piece] {
+        let over = self.over.min(self.children.len());
+        &self.children[self.children.len() - over..]
+    }
+
     /// This piece and every piece under it, in the order they are drawn.
     pub fn walk(&self) -> impl Iterator<Item = &Piece> {
         let mut out: Vec<&Piece> = Vec::new();

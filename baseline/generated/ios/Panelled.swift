@@ -10,7 +10,7 @@ struct Panelled: View {
 
     var body: some View {
         VStack {
-            Spacer()
+            Spacer(minLength: 0)
         }
             .frame(maxWidth: .infinity)
             .frame(height: 200)

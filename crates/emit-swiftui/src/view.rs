@@ -248,7 +248,10 @@ impl View<'_> {
                 };
                 self.leaf(w, element, &call, modifiers);
             }
-            Primitive::Spacer => self.leaf(w, element, "Spacer()", modifiers),
+            // A spacer takes what is spare and nothing of its own: SwiftUI gives one a least
+            // length of its own, which made a stack holding only a spacer taller than the same
+            // stack on the other targets.
+            Primitive::Spacer => self.leaf(w, element, "Spacer(minLength: 0)", modifiers),
             // A rule is drawn in the colour it is given, and in the separator token where it is
             // given none; the platform's own separator colour was a third grey beside Compose's
             // and the web's.

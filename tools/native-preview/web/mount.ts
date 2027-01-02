@@ -16,10 +16,11 @@ const TOLERANCE = 0.12
 
 const root = resolve(process.argv[2] ?? '.')
 const generated = resolve(root, process.argv[3] ?? 'generated/web')
-const shape = JSON.parse(await readFile(resolve(process.argv[4] ?? 'geometry.json'), 'utf8')) as Record<
-  string,
-  { at: Record<string, { width: number; height: number }>; theirs: boolean }
->
+const report = JSON.parse(await readFile(resolve(process.argv[4] ?? 'geometry.json'), 'utf8')) as {
+  cells: Record<string, { width: number; height: number }>
+  components: Record<string, { at: Record<string, { width: number; height: number }>; theirs: boolean }>
+}
+const shape = report.components
 const stood = JSON.parse(await readFile(resolve(process.argv[5] ?? 'fixtures.json'), 'utf8')) as Record<
   string,
   Record<string, unknown>

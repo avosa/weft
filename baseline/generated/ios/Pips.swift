@@ -12,7 +12,7 @@ struct Pips: View {
         HStack(spacing: WeftSpace.xxs) {
             ForEach(0 ..< places, id: \.self) { at in
                 ZStack {
-                    Spacer()
+                    Spacer(minLength: 0)
                 }
                     .frame(width: 28)
                     .frame(height: 5)

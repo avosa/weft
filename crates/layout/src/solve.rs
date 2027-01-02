@@ -89,6 +89,29 @@ fn place(piece: &Piece, at: Rect, text: &dyn Text, out: &mut BTreeMap<PieceId, P
         return;
     }
     let inner = at.inset(piece.style.padding.unwrap_or_default());
+    // What is drawn over the rest is laid over the room they were given, adding nothing to it.
+    for child in piece.drawn_over() {
+        let held = intrinsic(child, Room::of(inner.width, inner.height), text);
+        place(
+            child,
+            Rect::new(
+                inner.x,
+                inner.y,
+                if fills(child, Way::Across) {
+                    inner.width
+                } else {
+                    held.size.width
+                },
+                if fills(child, Way::Down) {
+                    inner.height
+                } else {
+                    held.size.height
+                },
+            ),
+            text,
+            out,
+        );
+    }
     match &piece.kind {
         PieceKind::Stack { way } => along(piece, *way, inner, text, out),
         PieceKind::Scroll { way } => {
@@ -115,7 +138,7 @@ fn along(
     out: &mut BTreeMap<PieceId, Placed>,
 ) {
     if matches!(way, Way::Over | Way::Both) {
-        for child in &piece.children {
+        for child in piece.laid() {
             let held = intrinsic(child, Room::of(room.width, room.height), text);
             let width = fills(child, Way::Across).then_some(room.width);
             let height = fills(child, Way::Down).then_some(room.height);
@@ -144,9 +167,9 @@ fn along(
         room.height
     };
     // What each child asked for, and which of them will take what is left over.
-    let mut asked: Vec<f64> = Vec::with_capacity(piece.children.len());
+    let mut asked: Vec<f64> = Vec::with_capacity(piece.laid().len());
     let mut greedy: Vec<usize> = Vec::new();
-    for (at, child) in piece.children.iter().enumerate() {
+    for (at, child) in piece.laid().iter().enumerate() {
         let held = intrinsic(child, Room::of(room.width, room.height), text);
         let want = if matches!(way, Way::Across) {
             held.size.width
@@ -164,7 +187,7 @@ fn along(
         clippy::cast_precision_loss,
         reason = "a stack a component draws holds far fewer children than a float counts exactly"
     )]
-    let gaps = gap * (piece.children.len().saturating_sub(1)) as f64;
+    let gaps = gap * (piece.laid().len().saturating_sub(1)) as f64;
     let taken: f64 = asked.iter().sum::<f64>() + gaps;
     // What is left over, shared evenly between whatever asked to fill. Nothing shares a debt: a
     // stack whose children already overflow it gives the greedy ones nothing rather than a
@@ -187,7 +210,7 @@ fn along(
     } else {
         room.y
     };
-    for (at, child) in piece.children.iter().enumerate() {
+    for (at, child) in piece.laid().iter().enumerate() {
         let want = asked[at];
         let held = intrinsic(child, Room::of(room.width, room.height), text);
         let rect = if matches!(way, Way::Across) {
@@ -217,7 +240,7 @@ fn wrapped(piece: &Piece, room: Rect, text: &dyn Text, out: &mut BTreeMap<PieceI
     let mut x = 0.0;
     let mut y = 0.0;
     let mut line_height: f64 = 0.0;
-    for child in &piece.children {
+    for child in piece.laid() {
         let held = intrinsic(
             child,
             Room {

@@ -16,6 +16,7 @@ fn piece(id: &str, kind: PieceKind, style: Style, children: Vec<Piece>) -> Piece
         says: Semantics::default(),
         at: diag::Span::default(),
         children,
+        over: 0,
     }
 }
 
@@ -275,6 +276,7 @@ fn what_could_not_be_reached_is_said_rather_than_passed_over() {
                 says: Semantics::default(),
                 at: diag::Span::default(),
                 children: Vec::new(),
+                over: 0,
             }],
         ),
         100.0,
@@ -326,6 +328,7 @@ fn a_control_the_application_sizes_is_not_called_small_on_a_guess() {
                 ..Semantics::default()
             },
             at: diag::Span::default(),
+            over: 0,
             children: vec![piece(
                 "0.0",
                 PieceKind::Adapted {

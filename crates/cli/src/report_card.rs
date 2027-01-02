@@ -190,7 +190,20 @@ pub fn geometry(root: &Path, color: Color, out: &Path) -> ExitCode {
             serde_json::json!({ "at": by_cell, "theirs": theirs }),
         );
     }
-    let written = serde_json::to_string_pretty(&said).unwrap_or_default();
+    // A cell is named, not measured, so what width it stands for is said here: a harness
+    // measuring through a real engine has to ask for the same room the solver was given.
+    let given: BTreeMap<&str, BTreeMap<&str, f64>> = cells
+        .iter()
+        .map(|cell| {
+            (
+                cell.name.as_str(),
+                BTreeMap::from([("width", cell.width), ("height", cell.height)]),
+            )
+        })
+        .collect();
+    let written =
+        serde_json::to_string_pretty(&serde_json::json!({ "cells": given, "components": said }))
+            .unwrap_or_default();
     if let Err(error) = std::fs::write(out, written) {
         report::fail(
             &format!("{} could not be written: {error}", out.display()),

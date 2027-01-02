@@ -20,7 +20,7 @@ struct ConversationRow: View {
                             Text("\(conversation.name)")
                                 .weftType(WeftType.headline)
                                 .foregroundStyle(WeftColor.ink)
-                            Spacer()
+                            Spacer(minLength: 0)
                             Text("\(conversation.time)")
                                 .weftType(WeftType.footnote)
                                 .foregroundStyle(WeftColor.inkMuted)

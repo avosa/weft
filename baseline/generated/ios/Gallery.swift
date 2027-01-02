@@ -32,7 +32,7 @@ struct Gallery: View {
                         .frame(maxWidth: 320)
                     WeftImage(name: "star", fit: .fit)
                         .accessibilityHidden(true)
-                    Spacer()
+                    Spacer(minLength: 0)
                     Button(action: { onPick() }, label: {
                         Text("Pick")
                             .weftType(WeftType.body)
