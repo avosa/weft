@@ -3,7 +3,7 @@ import { unref as _unref, createVNode as _createVNode, normalizeStyle as _normal
 import { ref } from "vue";
 import Petal from "./Petal.js";
 const WeftBrandMark = { name: "WeftBrandMark", render: () => null };
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "BrandBloom",
   props: {

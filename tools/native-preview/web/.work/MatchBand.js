@@ -53,7 +53,7 @@ const _hoisted_8 = {
   }
 };
 import { ref } from "vue";
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "MatchBand",
   props: {

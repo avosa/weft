@@ -25,7 +25,7 @@ const _hoisted_5 = {
     "justify-content": "center"
   }
 };
-import { useWeftWidth, weftPick } from "./weft-width";
+import { useWeftWidth, weftPick } from "./weft-width.ts";
 export default _defineComponent({
   __name: "DeskShell",
   props: {

@@ -2,7 +2,7 @@ import { defineComponent as _defineComponent } from "vue";
 import { unref as _unref, normalizeStyle as _normalizeStyle, createVNode as _createVNode, toDisplayString as _toDisplayString, openBlock as _openBlock, createElementBlock as _createElementBlock, createCommentVNode as _createCommentVNode } from "vue";
 import { ref } from "vue";
 const WeftFillRing = { name: "WeftFillRing", render: () => null };
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "CharGauge",
   props: {

@@ -31,7 +31,7 @@ const _hoisted_4 = {
 };
 import { ref } from "vue";
 import Tappable from "./Tappable.js";
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "SharedStage",
   props: {

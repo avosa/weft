@@ -7,7 +7,7 @@ const _hoisted_1 = {
 };
 import { ref } from "vue";
 import SoundBar from "./SoundBar.js";
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "SongBars",
   props: {

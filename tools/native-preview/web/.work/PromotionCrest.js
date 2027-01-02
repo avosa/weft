@@ -19,7 +19,7 @@ const _hoisted_4 = {
 };
 import { ref } from "vue";
 const LeagueCrest = { name: "LeagueCrest", render: () => null };
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "PromotionCrest",
   props: {
