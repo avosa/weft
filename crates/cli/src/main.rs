@@ -19,6 +19,7 @@ mod ownership;
 mod pack;
 mod render;
 mod report;
+mod report_card;
 mod targets;
 mod upgrade;
 
@@ -163,6 +164,13 @@ enum Command {
 
         /// Where the pins live; `renders` under the project otherwise.
         #[arg(long, value_name = "DIR")]
+        out: Option<PathBuf>,
+    },
+    /// Write what this project can show for itself: every gate, where it stands, and the
+    /// evidence behind it, as JSON.
+    Report {
+        /// Where to write it; standard output otherwise.
+        #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
     },
     /// Write what a component promises — its geometry, spacing, colours, states, motion,
@@ -339,6 +347,7 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             measured,
             out,
         } => contract::run(root, color, component.as_deref(), measured, out.as_deref()),
+        Command::Report { out } => report_card::run(root, color, out.as_deref()),
         Command::Inspect {
             component,
             width,
@@ -449,7 +458,8 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
         Command::Compare { .. }
         | Command::Contract { .. }
         | Command::Inspect { .. }
-        | Command::Render { .. } => look(command, root, color),
+        | Command::Render { .. }
+        | Command::Report { .. } => look(command, root, color),
     }
 }
 
