@@ -95,14 +95,29 @@ pub fn lay(
     theme: ir::Theme,
 ) -> (preview::Scene, layout::Laid) {
     let fixture = standing(component);
+    drive(open, component, width, height, theme, &fixture, None)
+}
+
+/// One component resolved and placed with the values it was driven to, caught where a turn of its
+/// own had reached: one moment of a component, which is what a state or a motion is checked at.
+pub fn drive(
+    open: &session::Session,
+    component: &ir::Component,
+    width: f64,
+    height: f64,
+    theme: ir::Theme,
+    fixture: &preview::Fixture,
+    moment: Option<f64>,
+) -> (preview::Scene, layout::Laid) {
     let scene = preview::resolve(
         component,
         &preview::Against {
             tokens: &open.tokens,
             adapters: &open.adapters,
             siblings: &open.components,
-            fixture: &fixture,
+            fixture,
             viewport: preview::Viewport::of(width, height, theme),
+            moment,
         },
     );
     let laid = layout::solve(&scene, &layout::Blocks);

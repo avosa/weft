@@ -31,6 +31,7 @@ fn main() {
                     siblings: &read.components,
                     fixture: &fixture,
                     viewport: preview::Viewport::of(390.0, 844.0, ir::Theme::Light),
+                    moment: None,
                 },
             );
             let laid = layout::solve(&scene, &layout::Blocks);

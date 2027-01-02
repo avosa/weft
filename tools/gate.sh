@@ -87,6 +87,10 @@ run "a package is usable with no weft" sh tools/verify-pack.sh
 run "width snapshots" sh tools/snapshot-web.sh
 # Every component of the regression baseline, drawn by the development painter against the render
 # pinned for it: a reader, a pass or an emitter that moves a pixel is a difference somebody blesses.
+# Every moment a component has: held still, caught at four points of a turn, and each piece of
+# its own state at the other value. What each control tells assistive technology is read back
+# from every one of them, and a control nobody can name or nobody can hit fails here.
+run "every moment says what it is" cargo run --quiet --bin weft -- --root baseline simulate --check
 run "pinned renders" cargo run --quiet --bin weft -- --root baseline compare
 # What a release can show for itself: every gate, where it stands and the evidence behind it. A
 # gate waiting on a device says so here rather than being left out, because a gate nobody ran is

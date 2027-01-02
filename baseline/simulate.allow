@@ -1,0 +1,3 @@
+# Controls this project has looked at and answered for, one per line as `<component> <piece|*>
+# <why>`. A line here is a control somebody decided about, which is not a control nobody checked.
+* * the corpus proves a reader, a pass and an emitter rather than a design: a control here is a line of text with nothing around it, and how large a design makes one is the design's to say

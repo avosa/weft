@@ -20,6 +20,7 @@ mod pack;
 mod render;
 mod report;
 mod report_card;
+mod simulate;
 mod targets;
 mod upgrade;
 
@@ -224,6 +225,20 @@ enum Command {
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
     },
+    /// Drive every component through its states and its motion, and say what each moment tells
+    /// assistive technology.
+    Simulate {
+        /// One component's name; every component otherwise.
+        component: Option<String>,
+
+        /// Fail where a control has nothing to call it or is too small to hit.
+        #[arg(long)]
+        check: bool,
+
+        /// Where to write the JSON; nothing is written otherwise.
+        #[arg(long, value_name = "FILE")]
+        out: Option<PathBuf>,
+    },
     /// Draw one component through the development solver and painter, and say what was found.
     Render {
         /// The component's name.
@@ -373,6 +388,11 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             (None, None, Some(path)) => report_card::fixtures(root, color, &path),
             (None, None, None) => report_card::run(root, color, out.as_deref()),
         },
+        Command::Simulate {
+            component,
+            check,
+            out,
+        } => simulate::run(root, color, component.as_deref(), check, out.as_deref()),
         Command::Inspect {
             component,
             width,
@@ -482,6 +502,7 @@ fn run(command: Command, root: &Path, color: Color) -> ExitCode {
         Command::Fmt { check } => manage::fmt(root, color, check),
         Command::Compare { .. }
         | Command::Contract { .. }
+        | Command::Simulate { .. }
         | Command::Inspect { .. }
         | Command::Render { .. }
         | Command::Report { .. } => look(command, root, color),
