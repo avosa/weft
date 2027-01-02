@@ -105,10 +105,11 @@ fn tokens(context: &SupportContext<'_>, target: &Target) -> String {
         if varying.is_empty() {
             continue;
         }
-        w.line(format!(
-            "@container (min-width: {}px) {{",
-            class.min_width()
-        ));
+        // The window, not a container: these are set on the root, and nothing that can be a
+        // query container is ever an ancestor of the root, so written as a container query every
+        // one of them was inert — a browser drew the phone's values on a laptop while every
+        // other target drew the laptop's. The stylesheet reads the window for the same reason.
+        w.line(format!("@media (min-width: {}px) {{", class.min_width()));
         w.indented(|w| {
             w.line(":root, :host {");
             w.indented(|w| {

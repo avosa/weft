@@ -82,6 +82,52 @@ struct TypeStyle {
     weight: u16,
 }
 
+/// What the solver says every component comes out as at every cell, for a harness that measures
+/// the same component on a device: a capture compared against nothing proves nothing.
+pub fn geometry(root: &Path, color: Color, out: &Path) -> ExitCode {
+    let mut diagnostics = Report::new();
+    let Some(mut open) = session::Session::open(root, &mut diagnostics) else {
+        eprintln!("{}", diagnostics.render(color, false));
+        return ExitCode::FAILURE;
+    };
+    open.refresh(&mut diagnostics);
+    let cells = crate::compare::viewports(&open);
+    let mut said: BTreeMap<String, BTreeMap<String, BTreeMap<&'static str, f64>>> = BTreeMap::new();
+    for component in &open.components {
+        let mut by_cell = BTreeMap::new();
+        for cell in &cells {
+            let (scene, _) =
+                crate::render::lay(&open, component, cell.width, cell.height, ir::Theme::Light);
+            let Some(piece) = scene.root.as_ref() else {
+                continue;
+            };
+            let wants = layout::intrinsic(
+                piece,
+                layout::Room {
+                    width: Some(cell.width),
+                    height: None,
+                },
+                &layout::Blocks,
+            );
+            by_cell.insert(
+                cell.name.clone(),
+                BTreeMap::from([("width", wants.size.width), ("height", wants.size.height)]),
+            );
+        }
+        said.insert(component.name.clone(), by_cell);
+    }
+    let written = serde_json::to_string_pretty(&said).unwrap_or_default();
+    if let Err(error) = std::fs::write(out, written) {
+        report::fail(
+            &format!("{} could not be written: {error}", out.display()),
+            "pass --out with a directory that exists",
+        );
+        return ExitCode::FAILURE;
+    }
+    report::done(&format!("wrote {}", out.display()));
+    ExitCode::SUCCESS
+}
+
 /// What the design says, for a device to be held to.
 pub fn expected(root: &Path, color: Color, out: &Path) -> ExitCode {
     let mut diagnostics = Report::new();
@@ -229,9 +275,12 @@ fn standing(unpinned: usize, open: &session::Session) -> Vec<Gate> {
         Gate {
             named: "G4 geometry",
             holds: "a native capture agrees with the solver on every cell",
-            standing: "waiting on a device",
+            standing: "partly green",
             evidence: if unpinned == 0 {
-                "every component pinned at every cell, against the development painter".to_owned()
+                "every component pinned at every cell against the development painter, and a \
+                 browser lays the example out where the solver said it would \
+                 (tools/verify-native-web.sh); the phones are still to come"
+                    .to_owned()
             } else {
                 format!("{unpinned} cells have no pin")
             },

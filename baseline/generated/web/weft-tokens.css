@@ -92,28 +92,28 @@
   }
 }
 
-@container (min-width: 600px) {
+@media (min-width: 600px) {
   :root, :host {
     --weft-space-lg: 20px;
     --weft-space-xl: 32px;
     --weft-type-largeTitle: 700 2.125rem/2.55rem system-ui, sans-serif;
   }
 }
-@container (min-width: 840px) {
+@media (min-width: 840px) {
   :root, :host {
     --weft-space-lg: 28px;
     --weft-space-xl: 44px;
     --weft-type-largeTitle: 700 2.5rem/3rem system-ui, sans-serif;
   }
 }
-@container (min-width: 1200px) {
+@media (min-width: 1200px) {
   :root, :host {
     --weft-space-lg: 28px;
     --weft-space-xl: 44px;
     --weft-type-largeTitle: 700 2.5rem/3rem system-ui, sans-serif;
   }
 }
-@container (min-width: 1600px) {
+@media (min-width: 1600px) {
   :root, :host {
     --weft-space-lg: 28px;
     --weft-space-xl: 44px;
