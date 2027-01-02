@@ -228,6 +228,10 @@ baseline for every target and refuses a leak by line.
 - **No platform theme.** Compose never reads `MaterialTheme`, dynamic colour or the content
   colour a parent set; SwiftUI never reads the accent colour or the semantic primary and
   secondary; the web never leaves a colour or a font to inherit inside a component.
+- **A scroll gives way before its neighbours do.** A scroll inside a column takes at most the
+  room left over, never the room its content wants: a weight that does not force a fill on
+  Compose, and the permission to shrink on the web. A sheet whose rows scroll above a foot keeps
+  the foot and the last row.
 - **No system control.** A button is styled plain on SwiftUI and carries no indication on
   Compose; the web turns the user agent's own control off (`appearance: none`) and draws no
   user-agent focus ring in place of the contract's.

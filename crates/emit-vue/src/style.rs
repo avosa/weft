@@ -90,6 +90,11 @@ fn containers(w: &mut Writer) {
     w.line(".weft-scroll {");
     w.indented(|w| {
         w.line("overflow-y: auto;");
+        // A scroll gives way before its neighbours do. A flex child will not shrink below its
+        // content unless it is told it may, so a scroll in a column overflowed its parent rather
+        // than scrolling, and the rows past the fold could not be reached.
+        w.line("min-height: 0;");
+        w.line("flex-shrink: 1;");
         w.line("-webkit-overflow-scrolling: touch;");
     });
     w.line("}");

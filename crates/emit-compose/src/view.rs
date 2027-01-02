@@ -764,8 +764,17 @@ impl View<'_> {
             .attribute("height")
             .map(|held| self.height_parts(held).join(""))
             .unwrap_or_default();
+        // A scroll gives way before its neighbours do: inside a column it takes at most the room
+        // left over, rather than the room its content wants. Without this a sheet whose rows
+        // scroll above a foot pushed the foot off the bottom and the last row could not be
+        // reached — the reader scrolled and the list ended early.
+        let gives_way = if self.in_column() && !self.root && element.attribute("height").is_none() {
+            ".weight(1f, fill = false)"
+        } else {
+            ""
+        };
         let mut arguments = vec![format!(
-            "modifier = {base}.{way}Scroll({state}){own}{height}"
+            "modifier = {base}.{way}Scroll({state}){own}{height}{gives_way}"
         )];
         let held = if across { "End" } else { "Bottom" };
         match (element.attribute("spacing"), far) {
