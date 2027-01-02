@@ -122,6 +122,8 @@ mod tests {
         assert_eq!(carried.accessibility.named, 1);
         // Nothing here adapts, and nothing here says it is the same at every width.
         assert!(carried.adaptive.is_empty());
+        assert!(carried.rearranged.is_empty());
+        assert_eq!(carried.shadows.count, 0);
         assert!(
             !carried
                 .geometry

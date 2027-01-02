@@ -24,6 +24,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **The contract says what a shadow is cast in, and what differs at each width.** A shadow's
+  colour is a token like any other, counted and named; and a component that draws differently at
+  a width now says which axes change there — spacing, colour, type, edges, geometry — and where
+  the arrangement itself is written again rather than a value inside it. Over the first
+  application: sixty components are confirmed the same at every width, one says anything
+  different at any width, and the rest have never been asked.
 - **Every primitive says which axes it speaks for.** A word has a type and a colour, a rule has
   a colour, a stack has neither; a section a primitive has no axis for is not a section it left
   unsaid. `weft contract` counts what each primitive left unsaid on an axis it does speak for, so

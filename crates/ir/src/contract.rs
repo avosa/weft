@@ -50,6 +50,8 @@ pub struct Contract {
     pub colour: Colour,
     /// Its hairlines and its corners.
     pub edges: Edges,
+    /// What it casts a shadow in, and how far.
+    pub shadows: Shadows,
     /// The states it draws differently.
     pub states: BTreeSet<State>,
     /// How long a change takes and the line it follows.
@@ -58,8 +60,14 @@ pub struct Contract {
     pub interaction: Interaction,
     /// What it tells assistive technology.
     pub accessibility: Accessibility,
-    /// The width classes it says anything different at.
-    pub adaptive: BTreeSet<WidthClass>,
+    /// What it says differently at each width class it speaks for: the axes that change, and
+    /// whether the arrangement itself does. A class nothing is written for is not here at all.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub adaptive: BTreeMap<WidthClass, BTreeSet<Axis>>,
+    /// The width classes where the arrangement itself is written again rather than a value
+    /// changing inside it.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub rearranged: BTreeSet<WidthClass>,
     /// What each primitive in it left unsaid on an axis it speaks for: a word with no type, a
     /// control with nothing to announce. Counted per axis, because one of these is a question and
     /// twenty is a component drawing with the platform's own defaults.
@@ -114,6 +122,18 @@ pub struct Edges {
     pub borders: BTreeSet<TokenRef>,
     /// The corner radii it is clipped with.
     pub radii: BTreeSet<TokenRef>,
+}
+
+/// What a component casts a shadow in. Every target approximates a shadow its own way, which is
+/// the one difference the contract states rather than refuses: iOS draws a blur, Compose draws an
+/// elevation and a browser draws a box shadow, and the colour and the reach are what they agree
+/// on.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shadows {
+    /// The colours they are cast in.
+    pub cast_in: BTreeSet<TokenRef>,
+    /// How many are cast.
+    pub count: usize,
 }
 
 /// A state a component draws differently from its rest.

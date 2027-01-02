@@ -4,7 +4,7 @@
 //! report, a reviewer and a capture can all read. A component that paints with a token names that
 //! token here; one that holds a ratio says so; one that answers a tap says how many times.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ir::{
     Attribute, Axis, Component, Contract, ContractState, Holding, Node, Primitive, TokenRef, Value,
@@ -30,8 +30,24 @@ pub fn contract(component: &Component) -> Contract {
         read_element(&mut out, element);
         read_unsaid(&mut out, element);
     });
-    out.adaptive = widths(component);
+    let (adaptive, rearranged) = widths(component);
+    out.adaptive = adaptive;
+    out.rearranged = rearranged;
     out
+}
+
+/// Which axis an attribute belongs to, where it belongs to one: what changes at a width is said
+/// in the same words the contract's sections are.
+fn axis_of(name: &str) -> Option<Axis> {
+    Some(match name {
+        "spacing" => Axis::Spacing,
+        "foreground" | "color" | "background" => Axis::Colour,
+        "type" | "text-style" => Axis::Type,
+        "border" | "radius" | "corner-radius" | "radius-top" | "radius-bottom" => Axis::Edges,
+        "width" | "height" | "aspect" | "width-share" | "height-share" => Axis::Geometry,
+        other if other.starts_with("padding") => Axis::Spacing,
+        _ => return None,
+    })
 }
 
 /// One attribute's share of the contract: which section it belongs to and what it says there.
@@ -43,6 +59,10 @@ fn read_attribute(out: &mut Contract, attribute: &Attribute) {
         "foreground" | "color" => out.colour.foreground.extend(named),
         "background" => out.colour.background.extend(named),
         "border" => out.edges.borders.extend(named),
+        "shadow" => {
+            out.shadows.cast_in.extend(named);
+            out.shadows.count += 1;
+        }
         "radius" | "corner-radius" | "radius-top" | "radius-bottom" => {
             out.edges.radii.extend(named);
         }
@@ -176,24 +196,34 @@ fn tokens_of(attribute: &Attribute) -> Vec<TokenRef> {
     found
 }
 
-/// The width classes a component says anything different at: an arrangement written for one, or a
-/// value that varies by width.
-fn widths(component: &Component) -> BTreeSet<WidthClass> {
-    let mut found = BTreeSet::new();
+/// What a component says differently at each width: which axes change there, and where the
+/// arrangement itself is written again rather than a value inside it changing.
+fn widths(component: &Component) -> (BTreeMap<WidthClass, BTreeSet<Axis>>, BTreeSet<WidthClass>) {
+    let mut by_class: BTreeMap<WidthClass, BTreeSet<Axis>> = BTreeMap::new();
+    let mut rearranged = BTreeSet::new();
     component.body.visit(&mut |node| match node {
         Node::Adaptive { arms, .. } => {
-            found.extend(arms.entries().map(|(class, _)| class));
+            rearranged.extend(arms.entries().map(|(class, _)| class));
+            for (class, _) in arms.entries() {
+                by_class.entry(class).or_default();
+            }
         }
         Node::Element { element } => {
             for attribute in &element.attributes {
-                // One value written for every width says nothing about adapting; two or more
-                // is the component saying it draws differently somewhere.
-                if attribute.value.entries().count() > 1 {
-                    found.extend(attribute.value.entries().map(|(class, _)| class));
+                // One value written for every width says nothing about adapting; two or more is
+                // the component saying it draws differently somewhere.
+                if attribute.value.entries().count() < 2 {
+                    continue;
+                }
+                let Some(axis) = axis_of(&attribute.name) else {
+                    continue;
+                };
+                for (class, _) in attribute.value.entries() {
+                    by_class.entry(class).or_default().insert(axis);
                 }
             }
         }
         _ => {}
     });
-    found
+    (by_class, rearranged)
 }
