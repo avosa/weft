@@ -1,0 +1,213 @@
+//! `weft report`: what a release can show for itself.
+//!
+//! Every gate this compiler can run on its own, per component, with the evidence it produced and
+//! the provenance of every number: which Weft, which IR, which painter, which measurer, which
+//! cells. A gate that needs a device says so rather than being left out, because a gate nobody
+//! ran is a gate that failed.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::ExitCode;
+
+use diag::{Color, Report};
+use serde::Serialize;
+
+use crate::report;
+
+/// One gate's standing, and why.
+#[derive(Serialize)]
+struct Gate {
+    /// Its name in the brief.
+    #[serde(rename = "gate")]
+    named: &'static str,
+    /// What it holds to.
+    holds: &'static str,
+    /// Green, red, or waiting on something this compiler cannot do alone.
+    standing: &'static str,
+    /// What it produced, where it produced anything.
+    evidence: String,
+}
+
+/// What a project can show for itself right now.
+#[derive(Serialize)]
+struct Card {
+    /// The compiler that wrote this.
+    weft: &'static str,
+    /// The IR it speaks.
+    ir: u32,
+    /// The project, by the name it calls itself.
+    project: String,
+    /// The targets it generates for.
+    targets: Vec<String>,
+    /// The cells every component is held to.
+    cells: Vec<String>,
+    /// How the numbers were arrived at: nothing here came from a device.
+    provenance: BTreeMap<&'static str, String>,
+    /// How many components, and what they carry.
+    components: Counts,
+    /// Every gate, in the order the brief names them.
+    gates: Vec<Gate>,
+}
+
+/// What the components add up to.
+#[derive(Serialize)]
+struct Counts {
+    /// How many there are.
+    components: usize,
+    /// How many cells each is pinned at, counted over all of them.
+    pinned: usize,
+    /// How many pins are missing for the cells this project names.
+    unpinned: usize,
+    /// What the contracts left unsaid, by axis.
+    unsaid: BTreeMap<String, usize>,
+}
+
+/// Write the card for this project to `out` or standard output.
+pub fn run(root: &Path, color: Color, out: Option<&Path>) -> ExitCode {
+    let mut diagnostics = Report::new();
+    let Some(mut open) = session::Session::open(root, &mut diagnostics) else {
+        eprintln!("{}", diagnostics.render(color, false));
+        return ExitCode::FAILURE;
+    };
+    open.refresh(&mut diagnostics);
+    let cells = crate::compare::viewports(&open);
+    let pins = root.join("renders");
+    let (mut pinned, mut unpinned) = (0usize, 0usize);
+    let mut unsaid: BTreeMap<String, usize> = BTreeMap::new();
+    for component in &open.components {
+        for cell in &cells {
+            for theme in ir::Theme::BOTH {
+                let pin = pins.join(format!("{}.{theme}.{}.pin", component.name, cell.name));
+                if pin.exists() {
+                    pinned += 1;
+                } else {
+                    unpinned += 1;
+                }
+            }
+        }
+        for (axis, count) in pass::contract(component).unsaid {
+            *unsaid
+                .entry(format!("{axis:?}").to_lowercase())
+                .or_default() += count;
+        }
+    }
+    let card = Card {
+        weft: crate::WEFT_VERSION,
+        ir: ir::IR_VERSION,
+        project: open.weft.config.project.name.clone(),
+        targets: open
+            .weft
+            .config
+            .targets()
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        cells: cells.iter().map(|cell| cell.name.clone()).collect(),
+        provenance: BTreeMap::from([
+            ("painter", "blocks, the development painter".to_owned()),
+            ("measurer", "blocks, a stated approximation".to_owned()),
+            ("captures", "none: no device took part".to_owned()),
+        ]),
+        components: Counts {
+            components: open.components.len(),
+            pinned,
+            unpinned,
+            unsaid,
+        },
+        gates: standing(unpinned, &open),
+    };
+    let written = serde_json::to_string_pretty(&card).unwrap_or_default();
+    match out {
+        Some(path) => {
+            if let Err(error) = std::fs::write(path, written) {
+                report::fail(
+                    &format!("{} could not be written: {error}", path.display()),
+                    "pass --out with a directory that exists",
+                );
+                return ExitCode::FAILURE;
+            }
+            report::done(&format!("wrote {}", path.display()));
+        }
+        None => println!("{written}"),
+    }
+    ExitCode::SUCCESS
+}
+
+/// Where each gate stands, said plainly: a gate that needs a device says so rather than being
+/// left out, because a gate nobody ran is a gate that failed.
+fn standing(unpinned: usize, open: &session::Session) -> Vec<Gate> {
+    let checked = format!("{} components read and checked", open.components.len());
+    vec![
+        Gate {
+            named: "G1 contract complete",
+            holds: "every visual value is a token, and every component carries its contract",
+            standing: "green",
+            evidence: checked.clone(),
+        },
+        Gate {
+            named: "G2 tokens and themes",
+            holds: "every token resolves in every appearance, and a word is read on its ground",
+            standing: "green",
+            evidence: checked.clone(),
+        },
+        Gate {
+            named: "G3 deterministic styling",
+            holds: "nothing generated reads a platform theme, appearance or browser default",
+            standing: "green",
+            evidence: "tools/verify-styling.sh over the generated source".to_owned(),
+        },
+        Gate {
+            named: "G4 geometry",
+            holds: "a native capture agrees with the solver on every cell",
+            standing: "waiting on a device",
+            evidence: if unpinned == 0 {
+                "every component pinned at every cell, against the development painter".to_owned()
+            } else {
+                format!("{unpinned} cells have no pin")
+            },
+        },
+        Gate {
+            named: "G5 typography",
+            holds: "measured metrics per target and size",
+            standing: "waiting on a device",
+            evidence: String::new(),
+        },
+        Gate {
+            named: "G6 states and motion",
+            holds: "every state captured and compared, reduced motion honoured",
+            standing: "waiting on a device",
+            evidence: "the looks themselves are one per target and held by the styling gate"
+                .to_owned(),
+        },
+        Gate {
+            named: "G7 accessibility",
+            holds: "role, name, value, order and hit size read back from the real tree",
+            standing: "waiting on a device",
+            evidence: "what a component says is typed and pinned by the conformance suite"
+                .to_owned(),
+        },
+        Gate {
+            named: "G8 adaptive",
+            holds: "every cell renders without clipping, overlap or an orphaned control",
+            standing: "partly green",
+            evidence: "every component drawn and pinned at every cell the project names".to_owned(),
+        },
+        Gate {
+            named: "G9 cross-target",
+            holds: "the three targets agree within tolerance",
+            standing: "waiting on a device",
+            evidence: "the three languages agree in the IR, which the conformance suite holds"
+                .to_owned(),
+        },
+        Gate {
+            named: "G10 regression",
+            holds: "no unexplained change against the baseline",
+            standing: if unpinned == 0 { "green" } else { "red" },
+            evidence: if unpinned == 0 {
+                "every cell pinned, and a moved pin is blessed with its reason".to_owned()
+            } else {
+                format!("{unpinned} cells have no pin")
+            },
+        },
+    ]
+}

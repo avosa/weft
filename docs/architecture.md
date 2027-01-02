@@ -50,6 +50,13 @@ Crates are named for what they do, with no prefix: the repository is already cal
 
 Each crate does a single job, and a reader never knows about an emitter: they meet at the IR.
 
+## What a release can show for itself
+
+`weft report` gathers the lot: the compiler and the IR that wrote it, the targets, the cells, the
+provenance of every number, what the contracts left unsaid, and each gate G1–G10 with its standing
+and its evidence. Four of the ten are green from the compiler alone; the rest say what they are
+waiting on, because a gate nobody ran is a gate that failed.
+
 ## The contract a component carries
 
 `weft contract <Component>` writes what the component promises, read off the component rather than

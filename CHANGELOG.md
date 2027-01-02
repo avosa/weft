@@ -24,6 +24,11 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A release carries its evidence.** `weft report` writes what a project can show for itself:
+  which Weft and which IR wrote it, the targets, the cells every component is held to, how the
+  numbers were arrived at, what the contracts left unsaid, and every gate G1–G10 with where it
+  stands and what produced that standing. A gate waiting on a device says so rather than being
+  left out, because a gate nobody ran is a gate that failed.
 - **A scroll gives way before its neighbours do.** Inside a column a scroll takes at most the
   room left over rather than the room its content wants: on Compose it carries a weight that does
   not force it to fill, and on the web it is allowed to shrink (`min-height: 0`), which a flex

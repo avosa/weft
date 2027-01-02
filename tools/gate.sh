@@ -88,6 +88,10 @@ run "width snapshots" sh tools/snapshot-web.sh
 # Every component of the regression baseline, drawn by the development painter against the render
 # pinned for it: a reader, a pass or an emitter that moves a pixel is a difference somebody blesses.
 run "pinned renders" cargo run --quiet --bin weft -- --root baseline compare
+# What a release can show for itself: every gate, where it stands and the evidence behind it. A
+# gate waiting on a device says so here rather than being left out, because a gate nobody ran is
+# a gate that failed.
+run "the report reads" cargo run --quiet --bin weft -- --root baseline report --out "$(mktemp -t weft-report)"
 run "build plugins run" sh tools/verify-plugins.sh
 # Installing packages the release binary, so it rides with the release build rather than with
 # the pre-commit hook.
