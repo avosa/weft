@@ -24,6 +24,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **Every primitive says which axes it speaks for.** A word has a type and a colour, a rule has
+  a colour, a stack has neither; a section a primitive has no axis for is not a section it left
+  unsaid. `weft contract` counts what each primitive left unsaid on an axis it does speak for, so
+  a component drawing with the platform's own defaults is a number a reviewer reads rather than
+  something nobody notices. It is a report and not yet a refusal: a word whose colour the caller
+  paints is a deliberate inheritance, and the count is where that conversation starts.
 - **A component carries its contract.** `weft contract` writes what a component promises, in the
   words the design is written in: how large it is and how it fills, what it holds apart, every
   colour it paints with, its hairlines and corners, the states it draws differently, how long it

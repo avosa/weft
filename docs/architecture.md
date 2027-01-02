@@ -57,6 +57,10 @@ declared beside it: geometry, spacing, type, colour, edges, states, motion, inte
 accessibility and the width classes it adapts at. Every value is the token the design named, so
 the contract says what was decided rather than what one device computed.
 
+Each primitive says which axes it speaks for — a word has a type and a colour, a rule has a
+colour, a stack has neither — and the contract counts what was left unsaid on an axis a primitive
+does speak for. A section a primitive has no axis for is never unsaid.
+
 ## The cells a component is verified at
 
 Every component is drawn and pinned at each viewport the project names under `[[viewports]]` — a
