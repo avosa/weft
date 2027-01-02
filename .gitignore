@@ -66,6 +66,7 @@ GLASS_LEDGER.md
 /tools/web-host/.work/
 /tools/web-host/bun.lock
 /tools/snapshot-host/node_modules/
+/tools/native-preview/web/node_modules/
 /tools/snapshot-host/.work/
 /tools/snapshot-host/bun.lock
 target/

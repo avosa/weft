@@ -50,6 +50,14 @@ Crates are named for what they do, with no prefix: the repository is already cal
 
 Each crate does a single job, and a reader never knows about an emitter: they meet at the IR.
 
+## The browser a gate asks
+
+`tools/verify-native-web.sh` builds one page from the project's own generated token stylesheet,
+opens it in a real browser in both appearances, reads the computed styles back and holds them to
+what the design says. It is the first evidence a gate has that did not come from the compiler
+alone. It is opt in: nothing downloads a browser, and where none is installed it says so and
+stops, because a check nobody ran is a check that failed.
+
 ## What a release can show for itself
 
 `weft report` gathers the lot: the compiler and the IR that wrote it, the targets, the cells, the
