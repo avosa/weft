@@ -1,7 +1,7 @@
 import { defineComponent as _defineComponent } from "vue";
 import { renderSlot as _renderSlot, unref as _unref, openBlock as _openBlock, createElementBlock as _createElementBlock } from "vue";
 const _hoisted_1 = ["aria-label"];
-import { weftTaps } from "./weft-width";
+import { weftTaps } from "./weft-width.ts";
 export default _defineComponent({
   __name: "Tappable",
   props: {

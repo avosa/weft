@@ -54,7 +54,7 @@ const _hoisted_8 = {
 };
 import { ref } from "vue";
 const Icon = { name: "Icon", render: () => null };
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "CrewChip",
   props: {

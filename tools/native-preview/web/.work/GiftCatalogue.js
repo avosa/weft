@@ -20,7 +20,7 @@ const _hoisted_4 = {
 };
 const WeftGiftArt = { name: "WeftGiftArt", render: () => null };
 const Icon = { name: "Icon", render: () => null };
-import { useWeftWidth, weftPick } from "./weft-width";
+import { useWeftWidth, weftPick } from "./weft-width.ts";
 export default _defineComponent({
   __name: "GiftCatalogue",
   props: {

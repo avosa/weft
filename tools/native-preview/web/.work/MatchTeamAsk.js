@@ -53,7 +53,7 @@ const _hoisted_10 = {
 };
 import { ref } from "vue";
 const WeftAvatar = { name: "WeftAvatar", render: () => null };
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "MatchTeamAsk",
   props: {

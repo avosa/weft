@@ -4,7 +4,7 @@ const _hoisted_1 = ["aria-label"];
 import CameraRing from "./CameraRing.js";
 import NameFace from "./NameFace.js";
 const WeftNightGround = { name: "WeftNightGround", render: () => null };
-import { useWeftStillPreferred } from "./weft-width";
+import { useWeftStillPreferred } from "./weft-width.ts";
 export default _defineComponent({
   __name: "CameraOff",
   props: {

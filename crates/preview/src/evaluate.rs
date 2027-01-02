@@ -669,6 +669,18 @@ impl Hand<'_> {
                     (from..to).map(Given::Whole).collect::<Vec<_>>(),
                 ))
             }
+            // A token read where a value goes is what the design says it is: a size written as
+            // a token reached the scene as nothing at all, so a ring drawn twenty-four across
+            // measured the nine-point hole inside it.
+            Expr::Token { token, .. } => match self.token(token) {
+                Some(TokenValue::Dimension { value } | TokenValue::Number { value }) => {
+                    Some(Given::Number(*value))
+                }
+                Some(TokenValue::Duration { milliseconds }) => Some(Given::Number(*milliseconds)),
+                // A colour, a text style and a fill are not numbers: they are named, and what
+                // reads them asks for the token rather than for a figure.
+                _ => Some(Given::Token(token.clone())),
+            },
             // A translated phrase reads as its key here. What the key says is the app's catalogue,
             // which is not the compiler's to hold: a comparison against a reference image is told
             // the key and can be given the phrase by whoever has the catalogue.

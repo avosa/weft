@@ -2,7 +2,7 @@ import { defineComponent as _defineComponent } from "vue";
 import { unref as _unref, createVNode as _createVNode, normalizeStyle as _normalizeStyle, openBlock as _openBlock, createElementBlock as _createElementBlock } from "vue";
 import { ref } from "vue";
 const Icon = { name: "Icon", render: () => null };
-import { useWeftLoop } from "./weft-width";
+import { useWeftLoop } from "./weft-width.ts";
 export default _defineComponent({
   __name: "MarkMoment",
   props: {

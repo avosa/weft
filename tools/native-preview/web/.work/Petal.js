@@ -1,6 +1,6 @@
 import { defineComponent as _defineComponent } from "vue";
 import { unref as _unref, createElementVNode as _createElementVNode, normalizeStyle as _normalizeStyle, openBlock as _openBlock, createElementBlock as _createElementBlock } from "vue";
-import { useWeftStillPreferred } from "./weft-width";
+import { useWeftStillPreferred } from "./weft-width.ts";
 export default _defineComponent({
   __name: "Petal",
   props: {

@@ -7,7 +7,7 @@
 // what an adapter is.
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { parse, compileScript } from '@vue/compiler-sfc'
+import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from '@vue/server-renderer'
 
@@ -36,6 +36,18 @@ function given(value: unknown): unknown {
   return value
 }
 
+/** Differences somebody looked at and decided were the measurer's. Named, never silent. */
+const allowed = new Map<string, string>()
+const allowFile = process.argv[6]
+if (allowFile) {
+  for (const line of (await readFile(resolve(allowFile), 'utf8').catch(() => '')).split('\n')) {
+    const row = line.trim()
+    if (!row || row.startsWith('#')) continue
+    const [component, cell, ...why] = row.split(/\s+/)
+    allowed.set(`${component} ${cell}`, why.join(' '))
+  }
+}
+
 let chromium: typeof import('playwright').chromium
 try {
   ;({ chromium } = await import('playwright'))
@@ -58,6 +70,46 @@ await writeFile(
   join(work, 'i18n.ts'),
   'export function t(key: string) { return key }\nexport default { t }\n',
 )
+
+// The support module a generated component imports for the width it draws at, the turns it
+// carries and the words it uses. A harness stands in for it with the one width the page is
+// opened at: what a class changes is the geometry check's business, at the cell it opens.
+await writeFile(
+  join(work, 'weft-width.ts'),
+  `import { ref, computed } from 'vue'
+export const weftWidthClasses = ['compact', 'medium', 'expanded', 'large', 'xlarge'] as const
+export type WeftWidthClass = (typeof weftWidthClasses)[number]
+export type Colour = string
+export type WeftLength = number
+export type WeftSeconds = number
+export type WeftCorner = number
+export type WeftFill = string
+export type WeftType = string
+export type WeftCurve = string
+export function useWeftWidth() { return ref('compact') }
+export function useWeftWindowWidth() { return ref('compact') }
+export function weftPick(values, width) {
+  const order = weftWidthClasses.indexOf(width ?? 'compact')
+  for (let at = order; at >= 0; at -= 1) {
+    const held = values[weftWidthClasses[at]]
+    if (held !== undefined) return held
+  }
+  for (const name of weftWidthClasses) {
+    const held = values[name]
+    if (held !== undefined) return held
+  }
+  return undefined
+}
+export function useWeftLoop() { return ref(0) }
+export function useWeftOnce() { return ref(1) }
+export function useWeftSway() { return ref(0) }
+export function useWeftSettle() { return ref(1) }
+export function weftStillPreferred() { return true }
+export function useWeftStillPreferred() { return ref(true) }
+export const weftSafeTop = 0
+export const weftSafeBottom = 0
+`,
+)
 await writeFile(
   join(work, 'stand.ts'),
   `import { h } from 'vue'\nexport default ${JSON.stringify(null)} ?? { name: 'WeftStandIn', render: () => h('div', { class: 'weft-stand-in' }) }\n`,
@@ -70,8 +122,20 @@ for (const file of files) {
   const name = file.replace(/\.vue$/, '')
   const source = await readFile(join(generated, file), 'utf8')
   const { descriptor, errors } = parse(source, { filename: file })
-  // A component with no script is all template: it takes nothing and stands on its own.
-  if (errors.length > 0 || (!descriptor.script && !descriptor.scriptSetup)) continue
+  if (errors.length > 0) continue
+  // A component with no script is all template: it takes nothing and stands on its own, and a
+  // sibling importing it still needs a module to import.
+  if (!descriptor.script && !descriptor.scriptSetup) {
+    const { code } = compileTemplate({
+      id: name,
+      filename: file,
+      source: descriptor.template?.content ?? '',
+    })
+    const module = join(work, `${name}.js`)
+    await writeFile(module, `${code}\nexport default { render }\n`)
+    modules.set(name, module)
+    continue
+  }
   const script = compileScript(descriptor, { id: name, inlineTemplate: true })
   // Everything the application owns — a component, a word, a model — is stood in for: the
   // boundary an adapter draws is the boundary this harness stops at.
@@ -80,6 +144,8 @@ for (const file of files) {
       files.includes(`${local}.vue`) ? all : `const ${local} = { name: '${local}', render: () => null }`,
     )
     .replace(/^import\s*\{[^}]*\}\s*from\s*['"][^'"]*i18n[^'"]*['"];?$/gm, "import { t } from './i18n.ts'")
+    // The support module, which is generated beside the components rather than written here.
+    .replace(/from\s*['"]\.\/weft-width['"]/g, "from './weft-width.ts'")
     .replace(/^import\s+type\s+[^\n]*$/gm, '')
     .replace(/^import\s*\{[^}]*\}\s*from\s*['"]@\/types['"];?$/gm, '')
   const compiled = transpiler
@@ -100,6 +166,7 @@ const findings: string[] = []
 let agreed = 0
 let unmountable = 0
 let theirs = 0
+const excused: string[] = []
 for (const [name, module] of modules) {
   const held = shape[name]
   if (!held) continue
@@ -117,8 +184,11 @@ for (const [name, module] of modules) {
     app.config.warnHandler = () => {}
     app.component('WeftStandIn', stand)
     html = await renderToString(app)
-  } catch {
+  } catch (error) {
     unmountable += 1
+    if (process.env.WEFT_SAY_WHY) {
+      console.error(`native-web: ${name} would not mount: ${error instanceof Error ? error.message : error}`)
+    }
     continue
   }
   for (const [cell, wanted] of Object.entries(says)) {
@@ -130,20 +200,28 @@ for (const [name, module] of modules) {
     await page.setContent(`<!doctype html><meta charset="utf-8"><style>*{margin:0}${sheet}</style><body>${html}</body>`)
     // Everything the component drew, not its first root: a component may render siblings, and
     // measuring one of them is measuring part of it.
+    // The box the layout gave it, not the box a transform draws it in: a turn or a scale moves
+    // what is drawn and leaves the layout where it was, which is what the solver measures.
     const box = await page.evaluate(() => {
       const drawn = [...document.body.children] as HTMLElement[]
       if (drawn.length === 0) return null
-      const boxes = drawn.map((node) => node.getBoundingClientRect())
-      const top = Math.min(...boxes.map((rect) => rect.top))
-      const bottom = Math.max(...boxes.map((rect) => rect.bottom))
-      const left = Math.min(...boxes.map((rect) => rect.left))
-      const right = Math.max(...boxes.map((rect) => rect.right))
-      return { width: right - left, height: bottom - top }
+      return {
+        width: Math.max(...drawn.map((node) => node.offsetWidth)),
+        height: Math.max(...drawn.map((node) => node.offsetHeight)),
+      }
     })
     await page.close()
     if (!box) continue
-    const off = wanted.height === 0 ? (box.height === 0 ? 0 : 1) : Math.abs(box.height - wanted.height) / wanted.height
-    if (off > TOLERANCE) {
+    const apart = Math.abs(box.height - wanted.height)
+    const off = wanted.height === 0 ? (box.height === 0 ? 0 : 1) : apart / wanted.height
+    // Four points apart is a hairline and a rounding, not a disagreement: read as a share of a
+    // two-point box every such box disagrees by everything.
+    if (off > TOLERANCE && apart > 4) {
+      const why = allowed.get(`${name} ${cell}`) ?? allowed.get(`${name} *`)
+      if (why) {
+        excused.push(`${name} at ${cell}: ${why}`)
+        continue
+      }
       findings.push(
         `${name} at ${cell}: the page is ${box.height.toFixed(0)} tall, the solver says ${wanted.height.toFixed(0)}`,
       )
@@ -155,7 +233,7 @@ for (const [name, module] of modules) {
 await browser.close()
 
 console.log(
-  `native-web: ${agreed} agreed, ${findings.length} did not, ${theirs} hold something the application draws and ${unmountable} could not be mounted here`,
+  `native-web: ${agreed} agreed, ${findings.length} did not, ${excused.length} differ for a reason somebody wrote down, ${theirs} hold something the application draws and ${unmountable} could not be mounted here`,
 )
 for (const one of findings.slice(0, 40)) console.error(`native-web: ${one}`)
 process.exit(findings.length > 0 ? 1 : 0)

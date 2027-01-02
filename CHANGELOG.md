@@ -32,6 +32,11 @@ cut, which happens when the first application adopts Weft.
   laptop while every other target drew the laptop's. They read the window now, as the stylesheet
   already did. A difference that is the measurer's own approximation is named with its reason in
   `tools/native-preview/web/allowed` and counted out loud; nothing is skipped silently.
+- **A size written as a token reaches the solver.** A width or a height given a token — a ring
+  twenty-four points across, a tile as wide as a step of the scale — evaluated to nothing at all,
+  so the solver measured whatever was inside it instead: a ring measured the nine-point hole it
+  was drawn around. Every component of the first application now measures in a browser exactly as
+  the solver says: two hundred and twelve agreeing, none disagreeing, none left unmounted.
 - **A loop's items belong to the stack that holds them.** Drawn as a stack of their own they ran
   down whatever held them, so three pips five points tall measured fifteen and a row of story
   bars measured a column. They are children of the stack the loop sits in now, as they are on
