@@ -24,6 +24,14 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A browser lays it out where the solver said it would, and the width classes reach the page.**
+  The geometry half of the harness opens each component's own snapshot under the project's own
+  stylesheet at every cell and holds what the browser measures to what the solver says. It found
+  its first fault immediately: the token overrides for a width class were written as container
+  queries on the root, which nothing can ever match, so a browser drew a phone's values on a
+  laptop while every other target drew the laptop's. They read the window now, as the stylesheet
+  already did. A difference that is the measurer's own approximation is named with its reason in
+  `tools/native-preview/web/allowed` and counted out loud; nothing is skipped silently.
 - **A browser reads the tokens back.** The first harness a gate can ask: one page built from the
   project's own generated stylesheet — a swatch per colour, a line per text style — opened in a
   real browser in both appearances, read back through its computed styles and held to what

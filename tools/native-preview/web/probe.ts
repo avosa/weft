@@ -40,7 +40,13 @@ function page(): string {
 /** What the browser ended up with, by token name. */
 async function read(dark: boolean) {
   const browser = await chromium.launch()
-  const context = await browser.newContext({ colorScheme: dark ? 'dark' : 'light' })
+  // The phone's width, because what the design says here is what it says at the phone: a token
+  // written again for a wider class is that class's business, and the geometry check is where a
+  // class is held to its own values.
+  const context = await browser.newContext({
+    colorScheme: dark ? 'dark' : 'light',
+    viewport: { width: 390, height: 844 },
+  })
   const sheet = await context.newPage()
   await sheet.setContent(page())
   const got = await sheet.evaluate(() => {

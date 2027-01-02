@@ -177,6 +177,11 @@ enum Command {
         /// than the card itself.
         #[arg(long, value_name = "FILE")]
         expected: Option<PathBuf>,
+
+        /// Write what the solver says every component comes out as at every cell, for a
+        /// harness that measures the same component on a device.
+        #[arg(long, value_name = "FILE")]
+        geometry: Option<PathBuf>,
     },
     /// Write what a component promises — its geometry, spacing, colours, states, motion,
     /// interaction, accessibility and the widths it adapts at — as JSON.
@@ -352,9 +357,14 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             measured,
             out,
         } => contract::run(root, color, component.as_deref(), measured, out.as_deref()),
-        Command::Report { out, expected } => match expected {
-            Some(path) => report_card::expected(root, color, &path),
-            None => report_card::run(root, color, out.as_deref()),
+        Command::Report {
+            out,
+            expected,
+            geometry,
+        } => match (expected, geometry) {
+            (Some(path), _) => report_card::expected(root, color, &path),
+            (None, Some(path)) => report_card::geometry(root, color, &path),
+            (None, None) => report_card::run(root, color, out.as_deref()),
         },
         Command::Inspect {
             component,

@@ -1,0 +1,5 @@
+# Differences between a browser and the solver that are the solver's own approximation rather
+# than a fault, named one per line as `<component> <cell> <why>`. Nothing is skipped silently:
+# a line here is a difference somebody looked at and decided was the measurer's, not the
+# component's. A component not named here has to agree.
+EmptyChat compact the measurer is a stated approximation and a wrapped paragraph is where it is furthest out: the browser shapes words with a real font and takes one line more

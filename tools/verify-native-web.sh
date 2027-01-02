@@ -11,6 +11,9 @@ cd "$(dirname "$0")/.."
 
 root="${1:-baseline}"
 generated="${2:-generated/web}"
+# Whose components the snapshots under snapshots/web are, which is the example the width check
+# renders: the geometry is held to that project's own numbers, not to another project's.
+snapped="${3:-examples/chat}"
 harness="tools/native-preview/web"
 
 if ! command -v bun >/dev/null 2>&1; then
@@ -23,6 +26,14 @@ if [ ! -d "$harness/node_modules/playwright" ]; then
 fi
 
 says="$(mktemp -t weft-expected)"
+shape="$(mktemp -t weft-geometry)"
 cargo run --quiet --bin weft -- --root "$root" report --expected "$says" >/dev/null
+cargo run --quiet --bin weft -- --root "$snapped" report --geometry "$shape" >/dev/null
 cd "$harness"
 bun run probe.ts "../../../$root" "$generated" "$says"
+# And where the browser puts what it drew, against where the solver said it would go. The pages
+# are the snapshots the width check already writes, so nothing is rendered twice.
+if [ -d ../../../snapshots/web ]; then
+    bun run geometry.ts ../../../snapshots/web "../../../$root/$generated/weft.css" \
+        "../../../$root/$generated/weft-tokens.css" "$shape"
+fi
