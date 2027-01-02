@@ -19,6 +19,7 @@ extension = { workspace = true }
 emit-compose = { workspace = true }
 emit-swiftui = { workspace = true }
 emit-vue = { workspace = true }
+emit = { workspace = true }
 ir = { workspace = true }
 pass = { workspace = true }
 plugin = { workspace = true }

@@ -172,6 +172,11 @@ enum Command {
         /// Where to write it; standard output otherwise.
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
+
+        /// Write what the design says a token is, for a harness to hold a device to, rather
+        /// than the card itself.
+        #[arg(long, value_name = "FILE")]
+        expected: Option<PathBuf>,
     },
     /// Write what a component promises — its geometry, spacing, colours, states, motion,
     /// interaction, accessibility and the widths it adapts at — as JSON.
@@ -347,7 +352,10 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             measured,
             out,
         } => contract::run(root, color, component.as_deref(), measured, out.as_deref()),
-        Command::Report { out } => report_card::run(root, color, out.as_deref()),
+        Command::Report { out, expected } => match expected {
+            Some(path) => report_card::expected(root, color, &path),
+            None => report_card::run(root, color, out.as_deref()),
+        },
         Command::Inspect {
             component,
             width,

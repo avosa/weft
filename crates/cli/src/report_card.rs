@@ -62,6 +62,73 @@ struct Counts {
     unsaid: BTreeMap<String, usize>,
 }
 
+/// What the design says a token is, for a harness that reads the same token back off a device.
+/// Written beside the card, because a capture compared against nothing proves nothing.
+#[derive(Serialize)]
+struct Expected {
+    /// Every colour, in both appearances, as the hex the design wrote.
+    colours: BTreeMap<String, BTreeMap<&'static str, String>>,
+    /// Every text style, at the size and weight the design wrote.
+    #[serde(rename = "type")]
+    type_styles: BTreeMap<String, TypeStyle>,
+}
+
+/// One text style as the design wrote it.
+#[derive(Serialize)]
+struct TypeStyle {
+    /// How large, in density-independent units.
+    size: f64,
+    /// How heavy, on the hundred scale every platform shares.
+    weight: u16,
+}
+
+/// What the design says, for a device to be held to.
+pub fn expected(root: &Path, color: Color, out: &Path) -> ExitCode {
+    let mut diagnostics = Report::new();
+    let Some(open) = session::Session::open(root, &mut diagnostics) else {
+        eprintln!("{}", diagnostics.render(color, false));
+        return ExitCode::FAILURE;
+    };
+    let set = &open.tokens;
+    let mut colours = BTreeMap::new();
+    for token in set.in_group(ir::TokenKind::Color) {
+        let Some((light, dark)) = emit::color_pair(set, token, ir::WidthClass::Compact) else {
+            continue;
+        };
+        colours.insert(
+            token.name.clone(),
+            BTreeMap::from([("light", light.hex()), ("dark", dark.hex())]),
+        );
+    }
+    let mut type_styles = BTreeMap::new();
+    for token in set.in_group(ir::TokenKind::Typography) {
+        let Some(style) = emit::typography_at(set, token, ir::WidthClass::Compact) else {
+            continue;
+        };
+        type_styles.insert(
+            token.name.clone(),
+            TypeStyle {
+                size: style.size,
+                weight: style.weight.0,
+            },
+        );
+    }
+    let written = serde_json::to_string_pretty(&Expected {
+        colours,
+        type_styles,
+    })
+    .unwrap_or_default();
+    if let Err(error) = std::fs::write(out, written) {
+        report::fail(
+            &format!("{} could not be written: {error}", out.display()),
+            "pass --out with a directory that exists",
+        );
+        return ExitCode::FAILURE;
+    }
+    report::done(&format!("wrote {}", out.display()));
+    ExitCode::SUCCESS
+}
+
 /// Write the card for this project to `out` or standard output.
 pub fn run(root: &Path, color: Color, out: Option<&Path>) -> ExitCode {
     let mut diagnostics = Report::new();
@@ -148,7 +215,10 @@ fn standing(unpinned: usize, open: &session::Session) -> Vec<Gate> {
             named: "G2 tokens and themes",
             holds: "every token resolves in every appearance, and a word is read on its ground",
             standing: "green",
-            evidence: checked.clone(),
+            evidence: format!(
+                "{checked}, and a browser reads every colour back in both appearances \
+                 (tools/verify-native-web.sh)"
+            ),
         },
         Gate {
             named: "G3 deterministic styling",
@@ -169,8 +239,10 @@ fn standing(unpinned: usize, open: &session::Session) -> Vec<Gate> {
         Gate {
             named: "G5 typography",
             holds: "measured metrics per target and size",
-            standing: "waiting on a device",
-            evidence: String::new(),
+            standing: "partly green",
+            evidence: "a browser reads every text style back at the size and weight the design \
+                       wrote (tools/verify-native-web.sh); the phones are still to come"
+                .to_owned(),
         },
         Gate {
             named: "G6 states and motion",

@@ -24,6 +24,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **A browser reads the tokens back.** The first harness a gate can ask: one page built from the
+  project's own generated stylesheet — a swatch per colour, a line per text style — opened in a
+  real browser in both appearances, read back through its computed styles and held to what
+  `weft report --expected` says the design decided. Over the first application it reads sixty-seven
+  colours in both appearances and thirteen text styles, and they all hold. It is opt in, and
+  where no browser driver is installed it says so and stops rather than passing quietly.
 - **A release carries its evidence.** `weft report` writes what a project can show for itself:
   which Weft and which IR wrote it, the targets, the cells every component is held to, how the
   numbers were arrived at, what the contracts left unsaid, and every gate G1–G10 with where it

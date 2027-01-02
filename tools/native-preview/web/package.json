@@ -1,0 +1,11 @@
+{
+  "name": "weft-native-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "probe": "bun run probe.ts"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}
