@@ -232,6 +232,7 @@ for (const [name, module] of modules) {
 }
 await browser.close()
 
+for (const one of excused) console.log(`native-web: allowed — ${one}`)
 console.log(
   `native-web: ${agreed} agreed, ${findings.length} did not, ${excused.length} differ for a reason somebody wrote down, ${theirs} hold something the application draws and ${unmountable} could not be mounted here`,
 )

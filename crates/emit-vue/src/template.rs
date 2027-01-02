@@ -839,6 +839,13 @@ impl Template<'_> {
         // A slot's name is the slot's own, written where the element is opened; nothing further
         // is said about it here.
         let is_slot = element.kind.primitive() == Some(Primitive::Slot);
+        // Space said after a size is space around it, which is what the other two targets draw:
+        // a box framed and then padded is the frame plus the padding. A browser takes a padding
+        // out of a stated size instead unless it is told the size is the content's, so a pull's
+        // three dots came out half as tall here as on a phone.
+        if padding_outside(element) {
+            style.push("'box-sizing': 'content-box'".to_owned());
+        }
         for attribute in element
             .attributes
             .iter()
@@ -1595,6 +1602,22 @@ fn is_plain_number(attribute: &Attribute) -> bool {
             expr: Expr::Number { .. } | Expr::Int { .. }
         })
     )
+}
+
+/// Whether the space around an element was written after its size, which puts it outside.
+fn padding_outside(element: &Element) -> bool {
+    let ends = |names: &[&str]| {
+        element
+            .attributes
+            .iter()
+            .filter(|attribute| names.iter().any(|name| attribute.name.starts_with(name)))
+            .map(|attribute| attribute.span.end)
+            .max()
+    };
+    match (ends(&["padding"]), ends(&["width", "height"])) {
+        (Some(padded), Some(sized)) => padded > sized,
+        _ => false,
+    }
 }
 
 /// The CSS property a Weft attribute maps to.

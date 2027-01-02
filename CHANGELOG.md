@@ -32,6 +32,11 @@ cut, which happens when the first application adopts Weft.
   laptop while every other target drew the laptop's. They read the window now, as the stylesheet
   already did. A difference that is the measurer's own approximation is named with its reason in
   `tools/native-preview/web/allowed` and counted out loud; nothing is skipped silently.
+- **Space written after a size is space around it, on the web as well.** A box framed and then
+  padded is the frame plus the padding: SwiftUI and Compose both draw it that way, and a browser
+  took the padding out of the stated size instead, so a pull's three dots came out half as tall
+  in a browser as on a phone. The generated style says whose the size is now. The solver learnt
+  the same rule, per axis: an axis nobody sized already counts the space around it.
 - **A line of text is as tall as the design says on SwiftUI too.** A line set at one and a third
   of its size is taller than the face's own, and this platform gave a single line the face's
   height and nothing else: every other target gave the first line the design's height, so the

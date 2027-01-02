@@ -15,6 +15,7 @@ const props = withDefaults(defineProps<{
   <div
     class="weft-dashed weft-vstack"
     :style="{
+      'box-sizing': 'content-box',
       'width': '100%',
       'padding': 'var(--weft-space-md)',
       'border-radius': 'var(--weft-radius-lg)',

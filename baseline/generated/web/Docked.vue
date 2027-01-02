@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
   <span
     class="weft-docked weft-text"
     :style="{
+      'box-sizing': 'content-box',
       'font': 'var(--weft-type-body)',
       'color': 'var(--weft-color-ink)',
       'width': '100%',

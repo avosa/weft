@@ -170,6 +170,11 @@ pub struct Style {
     /// How wide it is against how tall, where the component said so rather than sizing both.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aspect: Option<f64>,
+    /// Whether the space around it was said after its size rather than before: a frame then a
+    /// padding is a box of that size with the padding around it, which is what every target
+    /// draws, and a padding then a frame is the size with the space taken out of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub padding_outside: bool,
 }
 
 /// A space on each of four sides.

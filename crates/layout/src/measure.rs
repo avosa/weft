@@ -54,16 +54,27 @@ pub fn intrinsic(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
     // A size the component stated is the whole of it, edge to edge, which is what a stated frame
     // means on every platform: the space inside it is taken out of that rather than added to it.
     // Where nothing was stated, the size is what is inside plus the space around it.
-    let width = stated(
+    let mut width = stated(
         piece.style.width,
         held.size.width + padding.across(),
         room.width,
     );
-    let height = stated(
+    let mut height = stated(
         piece.style.height,
         held.size.height + padding.down(),
         room.height,
     );
+    // Space said after a size is space around it, as every target draws it — and only where a
+    // size was said at all: an axis nobody sized already counts what is around it, and counting
+    // it twice made a cell half as tall again as it is drawn.
+    if piece.style.padding_outside {
+        if piece.style.width.is_some() {
+            width += padding.across();
+        }
+        if piece.style.height.is_some() {
+            height += padding.down();
+        }
+    }
     // How wide against how tall, where the component said one and let the other follow: a tile
     // that fills its row and keeps its shape is as tall as its width divided by its ratio.
     let (width, height) = shaped(piece, width, height);
