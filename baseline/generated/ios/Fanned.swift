@@ -12,7 +12,7 @@ struct Fanned: View {
     var body: some View {
         ZStack {
             ZStack {
-                Spacer()
+                Spacer(minLength: 0)
             }
                 .frame(width: 88)
                 .frame(height: 88)

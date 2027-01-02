@@ -25,6 +25,7 @@ fn main() {
         },
         says: Semantics::default(),
         at: diag::Span::default(),
+        over: 0,
         children: Vec::new(),
     };
     let root = Piece {
@@ -39,6 +40,7 @@ fn main() {
         },
         says: Semantics::default(),
         at: diag::Span::default(),
+        over: 0,
         children: vec![words],
     };
     let scene = Scene {

@@ -64,10 +64,11 @@ def order_of(source: str) -> list:
 
 
 def main() -> int:
-    geometry = json.load(open(sys.argv[1]))
+    said = json.load(open(sys.argv[1]))
+    geometry, room = said["components"], said["cells"]
     fixtures = json.load(open(sys.argv[2]))
     generated = sys.argv[4] if len(sys.argv) > 4 else None
-    cells = sorted({cell for held in geometry.values() for cell in held["at"]}, key=float)
+    cells = sorted(room, key=lambda name: room[name]["width"])
     lines = [
         "import SwiftUI",
         "#if canImport(AppKit)",
@@ -111,7 +112,8 @@ def main() -> int:
         for cell in cells:
             if cell not in held["at"]:
                 continue
-            lines.append(f'    say("{name}", "{cell}", measured({name}({made}), width: {cell}))')
+            wide = room[cell]["width"]
+            lines.append(f'    say("{name}", "{cell}", measured({name}({made}), width: {wide}))')
         drawn += 1
     lines += [
         "}",

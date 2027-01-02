@@ -89,6 +89,7 @@ impl Hand<'_> {
                 says: Semantics::default(),
                 at: *span,
                 children: Vec::new(),
+                over: 0,
             }),
             Node::Conditional {
                 branches,
@@ -144,6 +145,7 @@ impl Hand<'_> {
                     says: Semantics::default(),
                     at: *span,
                     children: drawn,
+                    over: 0,
                 })
             }
         }
@@ -198,6 +200,7 @@ impl Hand<'_> {
             says: Semantics::default(),
             at: span,
             children: drawn,
+            over: 0,
         })
     }
 
@@ -245,16 +248,20 @@ impl Hand<'_> {
                 says: self.semantics(element, id),
                 at: span,
                 children,
+                over: 0,
             };
         }
         let mut children = self.children(&element.children, id);
-        // What is drawn over something takes that thing's own size, so it is a child here and the
-        // solver is told which one it is by its place rather than by a flag.
+        // What is drawn over something takes that thing's own size and adds nothing to it. They
+        // are the last children, and how many there are is said, so the solver measures the rest
+        // and lays these over what they settled on.
+        let laid = children.len();
         for (at, over) in element.overlay.iter().enumerate() {
-            if let Some(piece) = self.node(&over.body, &id.child(children.len() + at)) {
+            if let Some(piece) = self.node(&over.body, &id.child(laid + at)) {
                 children.push(piece);
             }
         }
+        let over = children.len() - laid;
         if matches!(owner, Owner::App) {
             // An adapter's insides are the application's. Saying nothing about them is the whole
             // point: a preview that drew a guess at somebody else's component would be comparing
@@ -275,6 +282,7 @@ impl Hand<'_> {
             says: self.semantics(element, id),
             at: span,
             children,
+            over,
         }
     }
 
@@ -704,6 +712,20 @@ impl Hand<'_> {
         }
     }
 
+    /// What a value counts as where a number is wanted: a token standing for a length or a
+    /// count is the number the design gave it, so a property handed one can be measured by and
+    /// multiplied like any other number.
+    fn counted(&self, given: &Given) -> Option<f64> {
+        match given {
+            Given::Token(token) => match self.token(token)? {
+                TokenValue::Dimension { value } | TokenValue::Number { value } => Some(*value),
+                TokenValue::Duration { milliseconds } => Some(*milliseconds),
+                _ => None,
+            },
+            _ => given.as_number(),
+        }
+    }
+
     /// Arithmetic and comparison, read as a value.
     fn arithmetic(&mut self, op: ir::BinaryOp, left: &Expr, right: &Expr) -> Option<Given> {
         use ir::BinaryOp as Op;
@@ -727,7 +749,7 @@ impl Hand<'_> {
         {
             return Some(Given::Text(format!("{a}{b}")));
         }
-        let (a, b) = (a.as_number()?, b.as_number()?);
+        let (a, b) = (self.counted(&a)?, self.counted(&b)?);
         Some(Given::Number(match op {
             Op::Add => a + b,
             Op::Subtract => a - b,
@@ -761,13 +783,14 @@ impl Hand<'_> {
             Call::Trim => Given::Text(on.as_text()?.trim().to_owned()),
             Call::Uppercase => Given::Text(on.as_text()?.to_uppercase()),
             Call::Lowercase => Given::Text(on.as_text()?.to_lowercase()),
-            Call::Round => Given::Number(on.as_number()?.round()),
-            Call::Min => Given::Number(on.as_number()?.min(first?.as_number()?)),
-            Call::Max => Given::Number(on.as_number()?.max(first?.as_number()?)),
+            Call::Round => Given::Number(self.counted(&on)?.round()),
+            Call::Min => Given::Number(self.counted(&on)?.min(self.counted(&first?)?)),
+            Call::Max => Given::Number(self.counted(&on)?.max(self.counted(&first?)?)),
             Call::Clamp => {
-                let low = first?.as_number()?;
-                let high = args.get(1).and_then(|arg| self.read(arg))?.as_number()?;
-                Given::Number(on.as_number()?.clamp(low, high))
+                let low = self.counted(&first?)?;
+                let held = args.get(1).and_then(|arg| self.read(arg))?;
+                let high = self.counted(&held)?;
+                Given::Number(self.counted(&on)?.clamp(low, high))
             }
             Call::Text => Given::Text(written(&on)),
             Call::Contains => Given::Bool(match (&on, &first) {
@@ -782,10 +805,14 @@ impl Hand<'_> {
 
     /// An attribute's value as a length, in the units a solver measures in.
     fn length_of(&mut self, attribute: &Attribute, id: &PieceId) -> Option<f64> {
-        match self.resolved(attribute)? {
-            TokenValue::Dimension { value } | TokenValue::Number { value } => Some(*value),
-            _ => self.number_of(attribute, id),
-        }
+        // A length the design named is what the design says; anything else is read as the number
+        // it is. Asking the design first and giving up when it had nothing to say dropped every
+        // length a component wrote as a plain number or took from a property of its own.
+        let named = match self.resolved(attribute) {
+            Some(TokenValue::Dimension { value } | TokenValue::Number { value }) => Some(*value),
+            _ => None,
+        };
+        named.or_else(|| self.number_of(attribute, id))
     }
 
     /// An attribute's value as a colour.
@@ -862,12 +889,18 @@ impl Hand<'_> {
                 }
                 ir::Width::Fixed { value } => Measure::Fixed { at: *value },
                 ir::Width::Max { limit } => Measure::Most { at: *limit },
-                ir::Width::Given { value } => Measure::Fixed {
-                    at: self.read(value)?.as_number()?,
-                },
-                ir::Width::GivenMax { value } => Measure::Most {
-                    at: self.read(value)?.as_number()?,
-                },
+                ir::Width::Given { value } => {
+                    let held = self.read(value)?;
+                    Measure::Fixed {
+                        at: self.counted(&held)?,
+                    }
+                }
+                ir::Width::GivenMax { value } => {
+                    let held = self.read(value)?;
+                    Measure::Most {
+                        at: self.counted(&held)?,
+                    }
+                }
             });
         }
         self.length_of(attribute, id)
@@ -877,7 +910,10 @@ impl Hand<'_> {
     /// An attribute's value as a plain number.
     fn number_of(&mut self, attribute: &Attribute, _id: &PieceId) -> Option<f64> {
         match attribute.value.base()? {
-            Value::Expr { expr } => self.read(expr)?.as_number(),
+            Value::Expr { expr } => {
+                let held = self.read(expr)?;
+                self.counted(&held)
+            }
             Value::Token { token } => match self.token(token)? {
                 TokenValue::Dimension { value } | TokenValue::Number { value } => Some(*value),
                 TokenValue::Duration { milliseconds } => Some(*milliseconds),

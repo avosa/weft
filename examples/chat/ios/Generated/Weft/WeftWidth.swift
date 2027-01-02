@@ -58,6 +58,15 @@ public enum WeftWidthClass: Int, CaseIterable, Sendable {
     }
 }
 
+/// The width read behind a component, which its class is taken from.
+public struct WeftWidthKey: PreferenceKey {
+    public static let defaultValue: CGFloat = 0
+
+    public static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /// Reads the width a parent gave, and hands its class to the content. Container width is the
 /// default, so a component adapts to the space it has rather than to the screen.
 public struct WeftWidthReader<Content: View>: View {
@@ -67,12 +76,20 @@ public struct WeftWidthReader<Content: View>: View {
         self.content = content
     }
 
+    @State private var wide: CGFloat = 0
+
     public var body: some View {
-        GeometryReader { proxy in
-            content(WeftWidthClass.of(width: proxy.size.width))
-                .frame(width: proxy.size.width, alignment: .topLeading)
-        }
-            .frame(maxWidth: .infinity)
+        content(WeftWidthClass.of(width: wide))
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear
+                        .preference(key: WeftWidthKey.self, value: proxy.size.width)
+                }
+            )
+            .onPreferenceChange(WeftWidthKey.self) { said in
+                Task { @MainActor in wide = said }
+            }
     }
 }
 

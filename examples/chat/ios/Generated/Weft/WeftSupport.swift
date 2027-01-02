@@ -101,7 +101,8 @@ public struct WeftTextStyle: Sendable {
         return (face ?? UIFont.systemFont(ofSize: size)).lineHeight
         #elseif canImport(AppKit)
         let face = family.flatMap { NSFont(name: $0, size: size) }
-        return (face ?? NSFont.systemFont(ofSize: size)).boundingRectForFont.height
+        let drawn = face ?? NSFont.systemFont(ofSize: size)
+        return drawn.ascender - drawn.descender + drawn.leading
         #else
         return size * 1.2
         #endif

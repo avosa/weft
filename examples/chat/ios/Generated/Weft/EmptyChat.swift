@@ -13,7 +13,7 @@ struct EmptyChat: View {
     var body: some View {
         WeftWidthReader { weftWidth in
             VStack(spacing: WeftSpace.md) {
-                Spacer()
+                Spacer(minLength: 0)
                 WeftImage(name: "")
                     .accessibilityHidden(true)
                 Text(title)
@@ -33,7 +33,7 @@ struct EmptyChat: View {
                     .buttonStyle(WeftPress())
                     .accessibilityLabel(action)
                     .weftTarget()
-                Spacer()
+                Spacer(minLength: 0)
             }
                 .padding(WeftSpace.xl(weftWidth))
                 .background(WeftColor.surface)

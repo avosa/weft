@@ -18,16 +18,21 @@ const CELLS: Record<string, { width: number; height: number }> = {
   large: { width: 1366, height: 1024 },
 }
 
-/** Which cell of the project's own set a width class stands for. */
-const NAMED: Record<string, string> = { compact: '390', medium: '744', expanded: '1024', large: '1366' }
 
 const snapshots = resolve(process.argv[2] ?? 'snapshots/web')
 const styles = resolve(process.argv[3] ?? 'baseline/generated/web/weft.css')
 const tokens = resolve(process.argv[4] ?? 'baseline/generated/web/weft-tokens.css')
-const said = JSON.parse(await readFile(resolve(process.argv[5] ?? 'geometry.json'), 'utf8')) as Record<
-  string,
-  Record<string, { width: number; height: number }>
->
+const said = JSON.parse(await readFile(resolve(process.argv[5] ?? 'geometry.json'), 'utf8')) as {
+  cells: Record<string, { width: number; height: number }>
+  components: Record<string, { at: Record<string, { width: number; height: number }>; theirs: boolean }>
+}
+
+/** Which cell of the project's own set a width class stands for, by the room it was given. */
+const NAMED: Record<string, string> = {}
+for (const [width, cell] of Object.entries(CELLS)) {
+  const found = Object.entries(said.cells).find(([, room]) => room.width === cell.width)
+  if (found) NAMED[width] = found[0]
+}
 
 /** Differences somebody looked at and decided were the measurer's. Named, never silent. */
 const allowed = new Map<string, string>()
@@ -60,7 +65,7 @@ let held = 0
 for (const file of files) {
   const [component, width] = file.replace(/\.html$/, '').split('.')
   const cell = CELLS[width]
-  const wanted = said[component]?.[NAMED[width] ?? '']
+  const wanted = said.components[component]?.at[NAMED[width] ?? '']
   if (!cell || !wanted) continue
   const body = await readFile(join(snapshots, file), 'utf8')
   const page = await browser.newPage({ viewport: cell })
@@ -99,6 +104,10 @@ await browser.close()
 if (findings.length > 0) {
   for (const one of findings) console.error(`native-web: ${one}`)
   console.error(`native-web: ${findings.length} of ${findings.length + held} did not agree`)
+  process.exit(1)
+}
+if (held === 0) {
+  console.error('native-web: no component was measured; the snapshots and the report name different components')
   process.exit(1)
 }
 for (const one of excused) console.log(`native-web: allowed — ${one}`)

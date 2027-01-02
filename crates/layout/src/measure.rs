@@ -68,10 +68,10 @@ pub fn intrinsic(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
     // size was said at all: an axis nobody sized already counts what is around it, and counting
     // it twice made a cell half as tall again as it is drawn.
     if piece.style.padding_outside {
-        if piece.style.width.is_some() {
+        if numbered(piece.style.width) {
             width += padding.across();
         }
-        if piece.style.height.is_some() {
+        if numbered(piece.style.height) {
             height += padding.down();
         }
     }
@@ -82,6 +82,12 @@ pub fn intrinsic(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
         size: Size::new(width, height),
         elsewhere: held.elsewhere,
     }
+}
+
+/// Whether a size says a number rather than how to share what there is: space said after a
+/// number is space around that number, and space said after a fill is inside what it filled.
+const fn numbered(said: Option<Measure>) -> bool {
+    matches!(said, Some(Measure::Fixed { .. } | Measure::Most { .. }))
 }
 
 /// A size held to the ratio the component stated, where it stated one. The dimension the layout
@@ -176,7 +182,7 @@ fn wrapped(piece: &Piece, room: Room, text: &dyn Text) -> Measured {
     let mut across = 0.0;
     let mut line = 0.0;
     let mut line_height: f64 = 0.0;
-    for child in &piece.children {
+    for child in piece.laid() {
         let held = intrinsic(
             child,
             Room {
@@ -211,7 +217,9 @@ fn stack(piece: &Piece, way: Way, room: Room, text: &dyn Text) -> Measured {
     let mut across: f64 = 0.0;
     let mut elsewhere = false;
     let mut counted = 0usize;
-    for child in &piece.children {
+    // What is drawn over the rest takes the size they settled on: it is measured where it is
+    // placed, never among them. Counting it made a tile as tall as the tile and its mark.
+    for child in piece.laid() {
         let held = intrinsic(child, room, text);
         elsewhere |= held.elsewhere;
         counted += 1;
