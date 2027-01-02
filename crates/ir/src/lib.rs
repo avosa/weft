@@ -17,7 +17,7 @@ mod width;
 pub use component::{Component, Computed, Event, Import, Param, Prop, State};
 pub use contract::{
     Accessibility as ContractAccessibility, Axis, Colour, Contract, Edges, Geometry, Holding,
-    Interaction, Motion, Spacing, State as ContractState,
+    Interaction, Motion, Shadows, Spacing, State as ContractState,
 };
 pub use expr::{BinaryOp, Binding, Builtin, Expr, Turning, UnaryOp};
 pub use node::{
