@@ -5,6 +5,8 @@ import Combine
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
 #endif
 
 /// How much width a view has been given. One set of five classes on every platform, in points

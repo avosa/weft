@@ -396,6 +396,8 @@ fn width(context: &SupportContext<'_>, target: &Target) -> String {
     // builds for macOS compiles this file there, where there is no UIKit at all.
     w.line("#if canImport(UIKit)");
     w.line("import UIKit");
+    w.line("#elseif canImport(AppKit)");
+    w.line("import AppKit");
     w.line("#endif");
     w.blank();
     width_class(&mut w);
@@ -903,11 +905,21 @@ fn typed(w: &mut Writer) {
         w.block("func body(content: Content) -> some View {", "}", |w| {
             w.line("let size = style.scaledSize");
             w.line("let scale = style.size > 0 ? size / style.size : 1");
+            // The line height the design wrote, against the one the face itself keeps: a line
+            // set at one and a third of its size is taller than the face's own, and this
+            // platform gives a single line the face's height and nothing else. Every other
+            // target gives the first line the design's height too, so a row of one line came
+            // out shorter here than the same row everywhere else. The difference is shared
+            // above and below, which is where a line box puts it.
+            w.line("let asked = (style.lineHeight ?? style.size) * scale");
+            w.line("let natural = style.naturalLineHeight(at: size)");
+            w.line("let over = max(0, asked - natural)");
             w.line("content");
             w.indented(|w| {
                 w.line(".font(style.font(at: size, bolder: legibility == .bold))");
                 w.line(".tracking((style.tracking ?? 0) * scale)");
-                w.line(".lineSpacing(((style.lineHeight ?? style.size) - style.size) * scale)");
+                w.line(".lineSpacing(over)");
+                w.line(".padding(.vertical, over / 2)");
             });
         });
     });
@@ -954,6 +966,28 @@ fn fonts(w: &mut Writer) {
                 w.line("case .bold: return .heavy");
                 w.line("default: return .black");
             });
+        },
+    );
+    w.blank();
+    w.comment(
+        "/// ",
+        "What the face itself keeps between baselines at this size, which the design's own line \
+         height is measured against. A family the app has not loaded falls back to the system \
+         face, and this asks for what is actually drawn rather than what was asked for.",
+    );
+    w.block(
+        "public func naturalLineHeight(at size: CGFloat) -> CGFloat {",
+        "}",
+        |w| {
+            w.line("#if canImport(UIKit)");
+            w.line("let face = family.flatMap { UIFont(name: $0, size: size) }");
+            w.line("return (face ?? UIFont.systemFont(ofSize: size)).lineHeight");
+            w.line("#elseif canImport(AppKit)");
+            w.line("let face = family.flatMap { NSFont(name: $0, size: size) }");
+            w.line("return (face ?? NSFont.systemFont(ofSize: size)).boundingRectForFont.height");
+            w.line("#else");
+            w.line("return size * 1.2");
+            w.line("#endif");
         },
     );
     w.blank();
