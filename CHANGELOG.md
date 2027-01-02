@@ -32,6 +32,11 @@ cut, which happens when the first application adopts Weft.
   laptop while every other target drew the laptop's. They read the window now, as the stylesheet
   already did. A difference that is the measurer's own approximation is named with its reason in
   `tools/native-preview/web/allowed` and counted out loud; nothing is skipped silently.
+- **What the application draws is not measured here.** The geometry report says which components
+  hold something the application owns, and the harness leaves those to it: comparing its own
+  stand-in against the solver's is two guesses held to each other, not a gate. Over the first
+  application that is a hundred and twenty-four components measured and agreeing, sixteen to read
+  through, and a hundred and forty-two that are the application's to answer for.
 - **A stand-in names the token a prop defaults to.** A property whose default is a text style,
   a colour or a length was stood in for by a made-up number, so the solver drew a component in
   whatever face it reaches for rather than the one written — and a harness mounting the same
