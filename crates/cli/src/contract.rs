@@ -12,8 +12,50 @@ use diag::{Color, Report};
 
 use crate::report;
 
-/// Write the contract for `name`, or for every component, to `out` or standard output.
-pub fn run(root: &Path, color: Color, name: Option<&str>, out: Option<&Path>) -> ExitCode {
+/// What a component comes out as at every cell the project is held to, in the light: what it
+/// wants at that width rather than the box it was placed in, because every root is placed in the
+/// whole viewport and a box says nothing about the component. A size that never changes is a
+/// component that draws the same at every width, said or not.
+fn measure(open: &session::Session, component: &ir::Component) -> ir::Measured {
+    let mut at = std::collections::BTreeMap::new();
+    for cell in crate::compare::viewports(open) {
+        let (scene, _) =
+            crate::render::lay(open, component, cell.width, cell.height, ir::Theme::Light);
+        let Some(root) = scene.root.as_ref() else {
+            continue;
+        };
+        let wants = layout::intrinsic(
+            root,
+            layout::Room {
+                width: Some(cell.width),
+                height: None,
+            },
+            &layout::Blocks,
+        );
+        at.insert(
+            cell.name.clone(),
+            ir::ContractSize {
+                width: wants.size.width,
+                height: wants.size.height,
+            },
+        );
+    }
+    let steady = at
+        .values()
+        .all(|size| at.values().next().is_some_and(|first| first == size));
+    ir::Measured { at, steady }
+}
+
+/// Write the contract for `name`, or for every component, to `out` or standard output. With
+/// `measured`, each one is resolved and placed at every cell the project names, so the contract
+/// says what the component does as well as what it promises.
+pub fn run(
+    root: &Path,
+    color: Color,
+    name: Option<&str>,
+    measured: bool,
+    out: Option<&Path>,
+) -> ExitCode {
     let mut diagnostics = Report::new();
     let Some(mut open) = session::Session::open(root, &mut diagnostics) else {
         eprintln!("{}", diagnostics.render(color, false));
@@ -33,7 +75,14 @@ pub fn run(root: &Path, color: Color, name: Option<&str>, out: Option<&Path>) ->
         );
         return ExitCode::FAILURE;
     }
-    let contracts: Vec<ir::Contract> = chosen.into_iter().map(pass::contract).collect();
+    let mut contracts: Vec<ir::Contract> = Vec::with_capacity(chosen.len());
+    for component in &chosen {
+        let mut carried = pass::contract(component);
+        if measured {
+            carried.measured = Some(measure(&open, component));
+        }
+        contracts.push(carried);
+    }
     let written = if name.is_some() {
         serde_json::to_string_pretty(&contracts[0])
     } else {

@@ -85,15 +85,15 @@ pub fn run(
     ExitCode::SUCCESS
 }
 
-/// One component resolved, placed and painted at a width and an appearance, by the development
-/// solver and painter, with every prop given a stand-in.
-pub fn draw(
+/// One component resolved and placed at a width and an appearance, with every prop given a
+/// stand-in: what it comes out as, without painting it.
+pub fn lay(
     open: &session::Session,
     component: &ir::Component,
     width: f64,
     height: f64,
     theme: ir::Theme,
-) -> (preview::Scene, layout::Laid, render::Image) {
+) -> (preview::Scene, layout::Laid) {
     let fixture = standing(component);
     let scene = preview::resolve(
         component,
@@ -106,6 +106,19 @@ pub fn draw(
         },
     );
     let laid = layout::solve(&scene, &layout::Blocks);
+    (scene, laid)
+}
+
+/// One component resolved, placed and painted at a width and an appearance, by the development
+/// solver and painter, with every prop given a stand-in.
+pub fn draw(
+    open: &session::Session,
+    component: &ir::Component,
+    width: f64,
+    height: f64,
+    theme: ir::Theme,
+) -> (preview::Scene, layout::Laid, render::Image) {
+    let (scene, laid) = lay(open, component, width, height, theme);
     let image = render::paint(&scene, &laid, &render::Blocks, 2.0);
     (scene, laid, image)
 }

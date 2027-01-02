@@ -36,7 +36,7 @@ pub enum Axis {
 
 /// A component's whole contract: one section per axis the engineering brief names, each holding
 /// what the component actually says about that axis.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Contract {
     /// What it is called.
     pub component: String,
@@ -68,6 +68,11 @@ pub struct Contract {
     /// changing inside it.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub rearranged: BTreeSet<WidthClass>,
+    /// What it came out as at each cell it was measured at, where it was measured: a contract
+    /// says what a component promises, and this is what it does. Absent until asked for, because
+    /// measuring means resolving and placing the whole component at every cell.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measured: Option<Measured>,
     /// What each primitive in it left unsaid on an axis it speaks for: a word with no type, a
     /// control with nothing to announce. Counted per axis, because one of these is a question and
     /// twenty is a component drawing with the platform's own defaults.
@@ -122,6 +127,30 @@ pub struct Edges {
     pub borders: BTreeSet<TokenRef>,
     /// The corner radii it is clipped with.
     pub radii: BTreeSet<TokenRef>,
+}
+
+/// What a component came out as when it was drawn: what it wanted at each cell, and whether those
+/// agree.
+///
+/// A size that never changes is not the same claim as an arrangement that never changes: a row
+/// whose arrangement is fixed still takes the width it is given, and a badge that comes out
+/// eighteen points wide everywhere has said nothing about its arrangement. Both are facts, and
+/// the contract carries them apart.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Measured {
+    /// How large it came out at each cell, by the cell's own name.
+    pub at: BTreeMap<String, Size>,
+    /// Whether it wanted the same size at every cell.
+    pub steady: bool,
+}
+
+/// How large something came out, in density-independent units.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Size {
+    /// How wide.
+    pub width: f64,
+    /// How tall.
+    pub height: f64,
 }
 
 /// What a component casts a shadow in. Every target approximates a shadow its own way, which is

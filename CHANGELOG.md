@@ -24,6 +24,12 @@ cut, which happens when the first application adopts Weft.
 
 ### Added
 
+- **The contract is measured, not only promised.** `weft contract --measured` resolves and places
+  a component at every cell the project is held to and says what it wanted at each, so a contract
+  carries what a component does beside what it says. A size that never changes is not the same
+  claim as an arrangement that never changes — a row whose arrangement is fixed still takes the
+  width it is given — and the two are carried apart. Over the first application: sixty components
+  come out the same size at every width, and forty-two of those had never said so.
 - **The contract says what a shadow is cast in, and what differs at each width.** A shadow's
   colour is a token like any other, counted and named; and a component that draws differently at
   a width now says which axes change there — spacing, colour, type, edges, geometry — and where

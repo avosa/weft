@@ -13,7 +13,7 @@ use crate::report;
 /// The cells a project is pinned against: its own where it names them, and the four a preview
 /// covers where it names none. A layout that only holds at one width fails here rather than on
 /// somebody's tablet.
-fn viewports(open: &session::Session) -> Vec<config::Viewport> {
+pub fn viewports(open: &session::Session) -> Vec<config::Viewport> {
     if open.weft.config.viewports.is_empty() {
         config::Viewport::preview()
     } else {

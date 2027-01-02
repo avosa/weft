@@ -171,6 +171,11 @@ enum Command {
         /// The component's name. Every component when it is left out.
         component: Option<String>,
 
+        /// Also resolve and place each one at every cell, so the contract says what the
+        /// component does as well as what it promises.
+        #[arg(long)]
+        measured: bool,
+
         /// Where to write it; standard output otherwise.
         #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
@@ -329,9 +334,11 @@ fn look(command: Command, root: &Path, color: Color) -> ExitCode {
             bless,
             out,
         } => compare::run(root, color, component.as_deref(), bless, out.as_deref()),
-        Command::Contract { component, out } => {
-            contract::run(root, color, component.as_deref(), out.as_deref())
-        }
+        Command::Contract {
+            component,
+            measured,
+            out,
+        } => contract::run(root, color, component.as_deref(), measured, out.as_deref()),
         Command::Inspect {
             component,
             width,
