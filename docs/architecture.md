@@ -282,6 +282,10 @@ baseline for every target and refuses a leak by line.
 - **Bold text is followed where a platform has it.** A reader who asked for bold text gets every
   weight one step up the scale on iOS, which Compose does itself when it resolves a font. A
   browser has no such setting, which is the one deliberate difference here.
+- **A line is as tall as the design says.** A typography token's line height is the height of
+  every line, the first one included, on all three: CSS and Compose give it by themselves, and
+  SwiftUI is given the difference between the design's line and the face's own, shared above and
+  below.
 - **Type follows the reader's setting.** A style's size is scaled by Dynamic Type on SwiftUI
   (body for body), is `sp` on Compose, and is `rem` on the web, so the text size a person chose
   on their device or in their browser reaches every word; a font asked for by points alone on

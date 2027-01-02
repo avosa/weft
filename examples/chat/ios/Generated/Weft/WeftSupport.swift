@@ -92,6 +92,21 @@ public struct WeftTextStyle: Sendable {
         }
     }
 
+    /// What the face itself keeps between baselines at this size, which the design's own line
+    /// height is measured against. A family the app has not loaded falls back to the system
+    /// face, and this asks for what is actually drawn rather than what was asked for.
+    public func naturalLineHeight(at size: CGFloat) -> CGFloat {
+        #if canImport(UIKit)
+        let face = family.flatMap { UIFont(name: $0, size: size) }
+        return (face ?? UIFont.systemFont(ofSize: size)).lineHeight
+        #elseif canImport(AppKit)
+        let face = family.flatMap { NSFont(name: $0, size: size) }
+        return (face ?? NSFont.systemFont(ofSize: size)).boundingRectForFont.height
+        #else
+        return size * 1.2
+        #endif
+    }
+
     /// The style's size as the reader's type setting scales it, body for body.
     public var scaledSize: CGFloat {
         #if canImport(UIKit)
@@ -283,10 +298,14 @@ private struct WeftTyped: ViewModifier {
     func body(content: Content) -> some View {
         let size = style.scaledSize
         let scale = style.size > 0 ? size / style.size : 1
+        let asked = (style.lineHeight ?? style.size) * scale
+        let natural = style.naturalLineHeight(at: size)
+        let over = max(0, asked - natural)
         content
             .font(style.font(at: size, bolder: legibility == .bold))
             .tracking((style.tracking ?? 0) * scale)
-            .lineSpacing(((style.lineHeight ?? style.size) - style.size) * scale)
+            .lineSpacing(over)
+            .padding(.vertical, over / 2)
     }
 }
 

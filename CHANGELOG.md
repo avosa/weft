@@ -32,6 +32,13 @@ cut, which happens when the first application adopts Weft.
   laptop while every other target drew the laptop's. They read the window now, as the stylesheet
   already did. A difference that is the measurer's own approximation is named with its reason in
   `tools/native-preview/web/allowed` and counted out loud; nothing is skipped silently.
+- **A line of text is as tall as the design says on SwiftUI too.** A line set at one and a third
+  of its size is taller than the face's own, and this platform gave a single line the face's
+  height and nothing else: every other target gave the first line the design's height, so the
+  same row came out shorter on a phone than in a browser. The difference is shared above and
+  below the line, where a line box puts it. Measured through SwiftUI's own layout engine against
+  the solver, the first application went from a hundred and twenty agreements to a hundred and
+  forty-eight.
 - **A size written as a token reaches the solver.** A width or a height given a token — a ring
   twenty-four points across, a tile as wide as a step of the scale — evaluated to nothing at all,
   so the solver measured whatever was inside it instead: a ring measured the nine-point hole it
